@@ -1,0 +1,27 @@
+# macOS / Xcode generated & build artifacts
+.DS_Store
+*.xcodeproj/
+*.xcworkspace/
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+
+# Node.js / TypeScript (Phase 1+)
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local database & runtime secrets
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.local
+
+# IDE & OS clutter
+.vscode/
+Thumbs.db
