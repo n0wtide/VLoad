@@ -25,13 +25,12 @@ targets:
         excludes:
           - "**/*.plist"
           - "**/*.entitlements"
-    info:
-      path: iOSApp/Info.plist
-    entitlements:
-      path: iOSApp/iOSApp.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ming9od.climbprobe
+        INFOPLIST_FILE: iOSApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: iOSApp/iOSApp.entitlements
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Manual
@@ -51,13 +50,12 @@ targets:
         excludes:
           - "**/*.plist"
           - "**/*.entitlements"
-    info:
-      path: WatchApp/Info.plist
-    entitlements:
-      path: WatchApp/WatchApp.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ming9od.climbprobe.watchkitapp
+        INFOPLIST_FILE: WatchApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: WatchApp/WatchApp.entitlements
         SWIFT_VERSION: "5.0"
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "4"

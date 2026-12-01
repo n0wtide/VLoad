@@ -74,13 +74,21 @@ jobs:
           IOS_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "build/Payload/ClimbProbe.app/Info.plist")
           COMPANION_ID=$(/usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$TARGET_WATCH/Info.plist")
           WATCH_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$TARGET_WATCH/Info.plist")
+          WK_BG_MODE=$(/usr/libexec/PlistBuddy -c "Print :WKBackgroundModes:0" "$TARGET_WATCH/Info.plist")
+          HEALTH_SHARE=$(/usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$TARGET_WATCH/Info.plist")
+          HEALTH_UPDATE=$(/usr/libexec/PlistBuddy -c "Print :NSHealthUpdateUsageDescription" "$TARGET_WATCH/Info.plist")
 
           echo "iOS Bundle ID:       $IOS_BUNDLE_ID"
           echo "Watch Bundle ID:     $WATCH_BUNDLE_ID"
           echo "Companion Bundle ID: $COMPANION_ID"
+          echo "WKBackgroundMode[0]: $WK_BG_MODE"
 
           if [ "$IOS_BUNDLE_ID" != "com.ming9od.climbprobe" ] || [ "$COMPANION_ID" != "com.ming9od.climbprobe" ]; then
             echo "ERROR: Bundle ID / WKCompanionAppBundleIdentifier mismatch"
+            exit 1
+          fi
+          if [ "$WK_BG_MODE" != "workout-processing" ] || [ -z "$HEALTH_SHARE" ] || [ -z "$HEALTH_UPDATE" ]; then
+            echo "ERROR: Missing workout-processing background mode or HealthKit usage descriptions"
             exit 1
           fi
 
@@ -101,9 +109,14 @@ jobs:
             "$IOS_APP"
 
           echo "--- Watch App Entitlements ---"
-          codesign -d --entitlements - "$WATCH_APP"
+          WATCH_ENT=$(codesign -d --entitlements - "$WATCH_APP" 2>&1)
+          echo "$WATCH_ENT"
+          echo "$WATCH_ENT" | grep -q "com.apple.developer.healthkit"
+
           echo "--- iOS App Entitlements ---"
-          codesign -d --entitlements - "$IOS_APP"
+          IOS_ENT=$(codesign -d --entitlements - "$IOS_APP" 2>&1)
+          echo "$IOS_ENT"
+          echo "$IOS_ENT" | grep -q "com.apple.developer.healthkit"
 
       - name: Package ClimbProbe-unsigned.ipa
         run: |
