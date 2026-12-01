@@ -11,6 +11,7 @@
 | [AGENTS.md](AGENTS.md) | 协作宪章、工具分工（GitHub CI + `/neat` + `AOCI`）与 4 条开发铁律 |
 | [docs/STATUS.md](docs/STATUS.md) | 当前进度与下一步交接卡 |
 | [docs/specs/phase0-probe.md](docs/specs/phase0-probe.md) | Phase 0 探针规格书与验收标准 |
+| [docs/specs/phase1-roadmap.md](docs/specs/phase1-roadmap.md) | Phase 1 近期垂直切片执行路线图 |
 | [docs/architecture-skeleton.md](docs/architecture-skeleton.md) | 整体产品与系统架构骨架（v0.4） |
 | [docs/watch-app-findings.md](docs/watch-app-findings.md) | Windows 开发机 + Apple Watch 侧载探路记录 |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | 需求防火墙 / 后续阶段待办蓄水池 |

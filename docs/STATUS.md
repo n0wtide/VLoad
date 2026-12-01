@@ -17,4 +17,5 @@
 ## 下次开工第一步
 1. 打开 `D:\Pi\tools\iloader-official\iloader-windows-x64.exe`（v2.4.3），用冷却后的小号测试是否已解除 `-22411`。
 2. 确认 Windows 服务 `Apple Mobile Device Service` 处于 `Running` 状态。
-3. 通过更新版或补丁版 `WatchBridge` 签名安装 `D:\Pi\tools\WatchBridge\ipa\ClimbProbe-unsigned.ipa`，在 Apple Watch SE 上验收 AC-2 ~ AC-4。
+3. 通过更新版或补丁版 `WatchBridge` 签名安装 `D:\Pi\tools\WatchBridge\ipa\ClimbProbe-unsigned.ipa`，在 Apple Watch SE 上验收 AC-2 ~ AC-3（不干等 7 天，7 天后顺手验 AC-4）。
+4. Phase 0 通过后按 [phase1-roadmap.md](specs/phase1-roadmap.md) 的 4 个垂直切片依次推进，优先尽早上墙攒真实数据。
