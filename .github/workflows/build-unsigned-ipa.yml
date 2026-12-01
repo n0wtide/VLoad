@@ -1,0 +1,120 @@
+name: Build Unsigned Watch Companion IPA
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "ci/**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version & install XcodeGen
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate --spec watch/project.yml --project watch
+
+      - name: Build unsigned Release iOS + WatchOS companion app
+        run: |
+          xcodebuild build \
+            -project watch/ClimbProbe.xcodeproj \
+            -scheme ClimbProbe \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Assemble Payload and verify Watch bundle structure
+        run: |
+          set -euo pipefail
+          IOS_APP="build/DerivedData/Build/Products/Release-iphoneos/ClimbProbe.app"
+          WATCH_APP_IN_IOS="${IOS_APP}/Watch/ClimbProbeWatch.app"
+          WATCH_APP_FALLBACK="build/DerivedData/Build/Products/Release-watchos/ClimbProbeWatch.app"
+
+          if [ ! -d "$IOS_APP" ]; then
+            echo "ERROR: Missing built iOS app at $IOS_APP"
+            find build/DerivedData/Build/Products -maxdepth 3
+            exit 1
+          fi
+
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$IOS_APP" build/Payload/ClimbProbe.app
+
+          TARGET_WATCH="build/Payload/ClimbProbe.app/Watch/ClimbProbeWatch.app"
+          if [ ! -d "$TARGET_WATCH" ]; then
+            if [ -d "$WATCH_APP_FALLBACK" ]; then
+              echo "Watch app was not embedded automatically; copying from $WATCH_APP_FALLBACK"
+              mkdir -p "build/Payload/ClimbProbe.app/Watch"
+              cp -R "$WATCH_APP_FALLBACK" "$TARGET_WATCH"
+            else
+              echo "ERROR: Missing embedded Watch app at $WATCH_APP_IN_IOS and fallback $WATCH_APP_FALLBACK"
+              find build/DerivedData/Build/Products -maxdepth 4
+              exit 1
+            fi
+          fi
+
+          rm -rf "build/Payload/ClimbProbe.app/_CodeSignature" "$TARGET_WATCH/_CodeSignature"
+
+          IOS_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "build/Payload/ClimbProbe.app/Info.plist")
+          COMPANION_ID=$(/usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$TARGET_WATCH/Info.plist")
+          WATCH_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$TARGET_WATCH/Info.plist")
+
+          echo "iOS Bundle ID:       $IOS_BUNDLE_ID"
+          echo "Watch Bundle ID:     $WATCH_BUNDLE_ID"
+          echo "Companion Bundle ID: $COMPANION_ID"
+
+          if [ "$IOS_BUNDLE_ID" != "com.ming9od.climbprobe" ] || [ "$COMPANION_ID" != "com.ming9od.climbprobe" ]; then
+            echo "ERROR: Bundle ID / WKCompanionAppBundleIdentifier mismatch"
+            exit 1
+          fi
+
+      - name: Apply ad-hoc codesign with DER entitlements
+        run: |
+          set -euo pipefail
+          WATCH_APP="build/Payload/ClimbProbe.app/Watch/ClimbProbeWatch.app"
+          IOS_APP="build/Payload/ClimbProbe.app"
+
+          codesign --force --sign - \
+            --entitlements watch/WatchApp/WatchApp.entitlements \
+            --generate-entitlement-der \
+            "$WATCH_APP"
+
+          codesign --force --sign - \
+            --entitlements watch/iOSApp/iOSApp.entitlements \
+            --generate-entitlement-der \
+            "$IOS_APP"
+
+          echo "--- Watch App Entitlements ---"
+          codesign -d --entitlements - "$WATCH_APP"
+          echo "--- iOS App Entitlements ---"
+          codesign -d --entitlements - "$IOS_APP"
+
+      - name: Package ClimbProbe-unsigned.ipa
+        run: |
+          set -euo pipefail
+          (cd build && zip -qry ClimbProbe-unsigned.ipa Payload)
+          ls -lh build/ClimbProbe-unsigned.ipa
+          shasum -a 256 build/ClimbProbe-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClimbProbe-unsigned-ipa
+          path: build/ClimbProbe-unsigned.ipa
+          retention-days: 30
