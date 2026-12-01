@@ -15,7 +15,7 @@
 - `AOCI` 索引接入（待 Phase 1 多模块成型后启用）。
 
 ## 3. 验收标准（AC）
-- [ ] **AC-1（CI 构建合法性）**：GitHub Actions `macos-15` 成功产出 `ClimbProbe-unsigned.ipa`，包内 `Payload/ClimbProbe.app/Watch/ClimbProbeWatch.app` 结构完整、`WKCompanionAppBundleIdentifier` 等于 `com.ming9od.climbprobe`，且内外两层 `.app` 均包含 `com.apple.developer.healthkit` entitlement。
+- [x] **AC-1（CI 构建合法性）**：GitHub Actions `macos-15` 成功产出 `ClimbProbe-unsigned.ipa`，包内 `Payload/ClimbProbe.app/Watch/ClimbProbeWatch.app` 结构完整、`WKCompanionAppBundleIdentifier` 等于 `com.ming9od.climbprobe`，且内外两层 `.app` 均包含 `com.apple.developer.healthkit` entitlement。（2026-12-01 已于 `n0wtide/VLoad` 跑绿并下载至 `D:\Pi\tools\WatchBridge\ipa\ClimbProbe-unsigned.ipa`，SHA-256 `849f25e4ecb10a31ef6d2e7c159a1e79cb47d5809adc4f01a15ecfa73b51b6f7`）
 - [ ] **AC-2（Windows 签名安装）**：在 Windows 使用 `WatchBridge` + 免费 Apple ID 成功签名并安装到配对 iPhone 与 Apple Watch SE，手表端图标出现且可正常冷启动。
 - [ ] **AC-3（HealthKit + 霸屏核心闭环）**：
   - 点击「请求 HealthKit 授权」成功弹出系统权限页并完成授权；

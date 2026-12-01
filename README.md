@@ -1,6 +1,6 @@
-# watch-app（攀岩负荷与伤病管理系统）
+# VLoad（攀岩负荷与伤病管理系统）
 
-纯个人自用的抱石数据采集与负荷管理系统：以 Apple Watch 极简盲操采集为基础，同步至 iPhone 宿主及 Windows 本机 TypeScript + SQLite 后端，逐步演进双轨负荷预警、跨馆硬度校准与伤病恢复追踪。
+纯个人自用的抱石数据采集与负荷管理系统（远端仓库：`https://github.com/n0wtide/VLoad`，Phase 0 探针包暂用代号 `ClimbProbe`）：以 Apple Watch 极简盲操采集为基础，同步至 iPhone 宿主及 Windows 本机 TypeScript + SQLite 后端，逐步演进双轨负荷预警、跨馆硬度校准与伤病恢复追踪。
 
 **当前阶段**：`Phase 0` — Apple Watch 真机权限探针（验证免费 Apple ID + `WatchBridge` 下的 HealthKit 读写、`HKWorkoutSession` 霸屏及 7 天覆盖重签）。
 

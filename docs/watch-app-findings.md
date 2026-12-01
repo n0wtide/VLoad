@@ -46,3 +46,8 @@ Apple 的 **Watch-only App** 只包含手表 App。**Watch App with New Companio
 若愿意付费且想减少维护，Apple Developer Program 配合 Xcode 开发签名或 Ad Hoc 可安装到登记过的设备。此路线无需公开上架，避开免费账号的七天周期，描述文件仍有自己的到期日。
 
 资料：[Apple HealthKit 授权](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data) · [Apple Ad Hoc 描述文件](https://developer.apple.com/help/account/provisioning-profiles/create-an-ad-hoc-provisioning-profile/)
+
+## 2026-12-01 真机探路实测补充
+
+1. **WatchBridge v0.1.8 登录 503 根因**：`WatchBridge v0.1.8`（2026-11-24）尚未合入上游 `nab138/iloader v2.4.3`（2026-11-29）的登录请求头覆盖补丁（`client_info: <MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>` 与 `user_agent: akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`），直接登录易触发 `gsa.apple.com` HTTP 503（对应 WatchBridge Issue #18）。
+2. **新注册小号令牌被拒（`-22411`）**：全新网页注册的免费 Apple ID 在 `iloader v2.4.3` 申请 Xcode 开发者令牌时返回 `-22411`（同一客户端下老账号可正常通过）。需先在 iPhone App Store 实机登录一次激活并冷却 24 小时后再试；主力 Apple ID 出于安全考虑不用于第三方侧载工具。

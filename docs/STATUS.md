@@ -1,18 +1,20 @@
 # STATUS — 现役状态与交接卡
 
 - **更新日期**：2026-12-01
-- **当前阶段**：Phase 0 — 最小真机权限探针（仓库初始化与 CI 搭建完成，等待 GitHub 远端构建与真机验收）
+- **当前阶段**：Phase 0 — 最小真机权限探针（AC-1 已完成，等待小号冷却后推进真机安装与验收）
 
 ## 刚完成
-- 在 `D:\Pi\watch-app` 建立正式 Git 仓库，完成治理底座（`README.md`、`AGENTS.md`、`docs/BACKLOG.md`、`docs/specs/phase0-probe.md`），并迁入 `docs/watch-app-findings.md` 与 `docs/architecture-skeleton.md`（v0.4）。
-- 搭建最小 `ClimbProbe`（iOS Companion + single-target watchOS App）探针工程（XcodeGen + SwiftUI + `HealthKit` + `HKWorkoutSession` 30 秒攀岩测试）。
-- 配置 `.github/workflows/build-unsigned-ipa.yml`，在 `macos-15` 上无签名构建、校验 `Watch/*.app` 嵌套与 `WKCompanionAppBundleIdentifier`、注入 DER entitlements 并上传 `ClimbProbe-unsigned.ipa`。
+- 正式定名 **`VLoad`** 并推送仓库至 `https://github.com/n0wtide/VLoad`。
+- 修复 XcodeGen 覆写 `Info.plist`/entitlements 问题，GitHub Actions `macos-15` 编译全绿，已下载合法未签名包至 `D:\Pi\tools\WatchBridge\ipa\ClimbProbe-unsigned.ipa`（**AC-1 通过**）。
+- 本机安装配置 `WatchBridge v0.1.8`（`D:\Pi\tools\WatchBridge\WatchBridge.exe`）与对照工具 `iloader v2.4.3`（`D:\Pi\tools\iloader-official\iloader-windows-x64.exe`），排查并实锤两个阻塞原因：
+  1. `WatchBridge v0.1.8` 缺少 `iloader v2.4.3` 的最新 macOS 请求头覆盖补丁，直接登录易遇 `gsa.apple.com` 503；
+  2. 新注册小号在 `iloader v2.4.3` 领 Xcode 令牌时报 `-22411`（老账号可过），需在 iPhone App Store 实机激活并冷却约 24 小时。
 
 ## 当前阻塞 / 待验证
-- 尚未推送至 GitHub 远端执行 CI 编译。
-- 尚未在自己的 Apple Watch SE 上执行 [Phase 0 验收标准 AC-1 ~ AC-4](specs/phase0-probe.md)。
+- 等待新小号完成 App Store 实机激活并冷却 ~24 小时（主 Apple ID 不暴露给侧载工具）。
+- 待小号在 `iloader v2.4.3` 确认可通过后，若 `WatchBridge` 尚未发新版，则为其补丁那 2 行登录请求头并本地编译后再验收 [AC-2 ~ AC-4](specs/phase0-probe.md)。
 
-## 下一步行动
-1. 在 GitHub 创建一个空仓库，关联 `origin` 并推送 `main` 分支。
-2. 等待 Actions 工作流跑绿后，下载产物 `ClimbProbe-unsigned.ipa`（建议长期保存一份本地副本用于 7 天重签测试）。
-3. 用 Windows `WatchBridge` 签名安装至 iPhone 与 Apple Watch SE，跑通 AC-1 ~ AC-3 后把实际结果回填进本文件及 `docs/specs/phase0-probe.md`。
+## 下次开工第一步
+1. 打开 `D:\Pi\tools\iloader-official\iloader-windows-x64.exe`（v2.4.3），用冷却后的小号测试是否已解除 `-22411`。
+2. 确认 Windows 服务 `Apple Mobile Device Service` 处于 `Running` 状态。
+3. 通过更新版或补丁版 `WatchBridge` 签名安装 `D:\Pi\tools\WatchBridge\ipa\ClimbProbe-unsigned.ipa`，在 Apple Watch SE 上验收 AC-2 ~ AC-4。
