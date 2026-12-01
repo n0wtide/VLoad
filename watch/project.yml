@@ -1,0 +1,67 @@
+name: ClimbProbe
+options:
+  bundleIdPrefix: com.ming9od
+  deploymentTarget:
+    iOS: "16.0"
+    watchOS: "10.0"
+
+schemes:
+  ClimbProbe:
+    build:
+      targets:
+        ClimbProbe: all
+        ClimbProbeWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+targets:
+  ClimbProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: iOSApp
+        excludes:
+          - "**/*.plist"
+          - "**/*.entitlements"
+    info:
+      path: iOSApp/Info.plist
+    entitlements:
+      path: iOSApp/iOSApp.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ming9od.climbprobe
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+    dependencies:
+      - target: ClimbProbeWatch
+        embed: true
+        codeSign: false
+
+  ClimbProbeWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: WatchApp
+        excludes:
+          - "**/*.plist"
+          - "**/*.entitlements"
+    info:
+      path: WatchApp/Info.plist
+    entitlements:
+      path: WatchApp/WatchApp.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ming9od.climbprobe.watchkitapp
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
