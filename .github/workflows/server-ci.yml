@@ -9,6 +9,7 @@ on:
       - "ci/**"
     paths:
       - "server/**"
+      - "watch/Shared/DefaultGyms.swift"
       - "aoci.txt"
       - "aoci.meta.txt"
       - "aoci.code.txt"
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - "server/**"
+      - "watch/Shared/DefaultGyms.swift"
       - "aoci.txt"
       - "aoci.meta.txt"
       - "aoci.code.txt"
