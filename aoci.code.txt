@@ -8,11 +8,11 @@ README.md[SG4T]: F:介绍 VLoad 并提供项目文档入口和 Phase 0 真机快
 
 ===D:/Pi/watch-app/.github/workflows/===
 build-unsigned-ipa.yml[OV7S]: F:在 macOS CI 生成、构建并封装可供 Windows 侧载的 ClimbProbe 双端 IPA | R:code:watch/project.yml,code:watch/WatchApp/WatchApp.entitlements,code:watch/iOSApp/iOSApp.entitlements,code:docs/specs/phase0-probe.md | A:workflow_dispatch,ClimbProbe-unsigned.ipa | S:仅 Watch 路径触发自动构建；缺内嵌 Watch 包时尝试从 Release-watchos 补齐；内外均以 DER HealthKit entitlements 临时签名并验证
-server-ci.yml[OQ7T]: F:分别执行后端类型与单测门禁及 AOCI 对齐检查 | R:code:server/package.json,code:server/package-lock.json | A:server-check,aoci-check | S:索引相关路径可直接触发检查；Linux 校验发布包 SHA256 后才运行固定版 v0.1.1
+server-ci.yml[OQ7T]: F:在 Linux 运行后端类型检查、单测及独立 AOCI 门禁 | R:code:server/package.json,code:watch/Shared/DefaultGyms.swift | A:server-check,aoci-check | S:Swift 种子改动也会触发单测；校验 SHA256 后运行固定版 AOCI v0.1.1
 
 ===D:/Pi/watch-app/docs/===
-BACKLOG.md[SW4T]: F:按阶段收纳当前切片之外的需求，记录后端初始化与 AOCI 接入已完成 | R:code:AGENTS.md,code:docs/STATUS.md,code:docs/specs/phase1-roadmap.md,code:.github/workflows/server-ci.yml,code:server/migrations/0001_init.sql | A:Phase 1–3 待办 | S:当前切片新增想法先登记；SQLite DDL 由 Code 卷覆盖
-STATUS.md[SW6T]: F:交接已通过本地验收的 Phase 1 Slice 1、待验证的远端 CI 及 Slice 2 开工顺序 | R:code:docs/specs/phase1-slice1-server.md,code:docs/specs/phase1-roadmap.md,code:docs/retro/phase0.md,code:docs/BACKLOG.md,code:.github/workflows/server-ci.yml | A:Slice 1 本地 AC-1–AC-5,Slice 2 交接,Phase 0 AC-4 备忘 | S:先核验远端 Server & AOCI CI 再启动自动认馆和离线同步；Phase 0 AC-4 独立安排，同一原始 IPA 与补丁工具跨首签七天复验
+BACKLOG.md[SW4T]: F:按阶段登记后续需求、Slice 2 真机验收与两家岩馆色标校准 | R:code:docs/STATUS.md,code:docs/specs/phase1-roadmap.md | A:Phase 1–3 待办 | S:切片途中新增想法先登记
+STATUS.md[SW6T]: F:交接 Slice 2 本地实现、服务器验证和双端真机验收清单 | R:code:docs/specs/phase1-slice2-sync.md,code:docs/BACKLOG.md,code:docs/retro/phase0.md | A:Slice 2 AC-1–AC-5,Phase 0 AC-4 | S:记录认馆时效、HealthKit 缓存封存及恢复 Windows 后的补馆；Phase 0 续签仍需原 IPA 跨描述文件到期验证
 architecture-skeleton.md[SG8M]: F:描述抱石记录体验、Watch 到 Windows 的离线优先架构、数据模型及后续负荷分析 | R:code:docs/specs/phase1-roadmap.md,code:docs/specs/phase0-probe.md,code:docs/watch-app-findings.md,code:docs/specs/phase1-slice1-server.md,code:server/src/domain/vocabulary.ts | A:双页录入和撤销,三段同步设计,核心实体,双轨负荷模型 | S:Page 1 两列选完即落盘，Page 2 可选补充；接旧线跨场复用 Problem；热身页不入正式记录库，可留场次时长元数据
 watch-app-findings.md[SH5T]: F:记录 Windows 签装 Apple Watch 配套包的工具调查与 HealthKit 真机结果 | R:code:docs/specs/phase0-probe.md,code:.github/workflows/build-unsigned-ipa.yml,code:docs/retro/phase0.md | A:手动续签流程,真机排查记录 | S:开发者模式须双端分别完成；原版 WatchBridge 用描述文件覆盖 entitlements，缺 HealthKit capability；跨旧描述文件到期再确认续签
 
@@ -21,11 +21,13 @@ phase0.md[SQ3T]: F:记录 Phase 0 真机探针的成功做法、排查损耗及�
 
 ===D:/Pi/watch-app/docs/specs/===
 phase0-probe.md[SH6T]: F:限定 Apple Watch 权限探针范围并列出构建、双端安装、HealthKit 及续签验收 | R:code:.github/workflows/build-unsigned-ipa.yml,code:docs/watch-app-findings.md,code:watch/project.yml | A:AC-1–AC-4,失败退路 | S:AC-3 回调曾报错但健康库已保存记录；AC-4 需跨七天后用同一 IPA 和 Apple ID 覆盖验收
-phase1-roadmap.md[SW6T]: F:安排从后端入库到自动认馆、Watch 录入和热身的四个可验收切片 | R:code:docs/architecture-skeleton.md,code:docs/specs/phase1-slice1-server.md,code:docs/specs/phase0-probe.md,code:docs/BACKLOG.md | A:Slice 1–4 验收,v0.1.0 与 v0.2.0 里程碑 | S:先通过 Slice 3 上墙积累实测记录；Phase 2 在积累约 5–10 场以上时启动分析验证
+phase1-roadmap.md[SW6T]: F:安排从后端入库到自动认馆、Watch 正式录入和热身的四个切片 | R:code:docs/specs/phase1-slice1-server.md,code:docs/specs/phase1-slice2-sync.md,code:docs/BACKLOG.md | A:Slice 1–4 验收,v0.1.0,v0.2.0 | S:Slice 2 自动汇总时长、平均与峰值心率、活动能量；以 Slice 3 开始积累上墙记录，约 5–10 场后验证 Phase 2
 phase1-slice1-server.md[SD7S]: F:规定已通过本地验收的首个后端切片的 SQLite 模型、馆级种子、同步核对 API 和 CI 门禁 | R:code:server/migrations/0001_init.sql,code:server/src/db/seed-gyms.json,code:server/src/db/repositories.ts,code:server/src/app.ts,code:.github/workflows/server-ci.yml | A:AC-1–AC-5 本地验收,HTTP 端点契约,SQLite 字段与枚举 | S:连锁模板可克隆，各门店独立坐标、色标及偏移；香蕉馆内数字等级不映射为 V 值；重试、补录和软撤回复用 UUID
+phase1-slice2-sync.md[SW7T]: F:定义双端认馆、Watch 轻量攀爬记录、HealthKit 与离线链路的切片范围和验收标准 | R:code:docs/specs/phase1-roadmap.md,code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/iOSApp/iOSSyncCoordinator.swift | A:AC-1–AC-5 | S:正式手表双页录入留到 Slice 3；场次发布不能以 HealthKit 写入成功为前置条件；保留双端 Bundle ID 与签名权限
 
 ===D:/Pi/watch-app/server/migrations/===
 0001_init.sql[PD8T]: F:定义岩馆、训练、线路、攀爬记录的 SQLite 表、约束和查询索引 | R:code:server/src/db/database.ts,code:server/src/db/repositories.ts,code:server/src/domain/vocabulary.ts | A:gyms,sessions,boulder_problems,climb_attempts | S:删除场次仅级联其攀爬记录，线路独立保留；undone_at 标记软撤回；风格和细分 JSON 的重复与数量限制在 API schema 校验
+0002_upper_seed_geofences.sql[PD6T]: F:把已部署的宝安 UPPER 与龙华 UPPER 初始围栏升级到 300 米与 400 米 | R:code:server/src/db/database.ts,code:server/src/db/seed-gyms.json | A:gyms.geofence_radius_m | S:仅处理当前半径仍等于对应旧种子值的行；迁移记录保证用户随后改回旧值时不重置
 
 ===D:/Pi/watch-app/server/===
 package-lock.json[FV4L]: F:锁定后端运行和开发依赖的解析版本与完整性供 npm ci 复现安装 | R:code:server/package.json,code:.github/workflows/server-ci.yml | A:npm lockfileVersion 3 | S:保留 esbuild 与 Rollup 的可选平台二进制以支持不同构建主机
@@ -38,32 +40,47 @@ sim-sync.ts[TN5S]: F:向运行中的服务重放同一训练并验证补录、�
 
 ===D:/Pi/watch-app/server/src/===
 app.ts[EN8S]: F:将 Hono HTTP 路由、请求校验、SQLite 读写和核对页组合成应用 | R:code:server/src/db/database.ts,code:server/src/db/repositories.ts,code:server/src/domain/schemas.ts,code:server/src/web/inspect-page.ts | A:createApp,GET /,GET /api/health,/api/gyms,/api/sessions,POST /api/sync/session | S:创建馆返回 201；Zod 错误以点分字段路径和 400 返回，AppError 保留业务状态码，其余错误为 500
-index.ts[EN6T]: F:打开实库并将 Hono 应用挂到 Node HTTP 监听端口 | R:code:server/src/app.ts,code:server/src/db/database.ts,code:server/package.json | A:HOST,PORT,VLOAD_DB_PATH | S:默认监听 0.0.0.0:8787 供局域网访问，默认库路径相对源码模块解析而非当前目录
+index.ts[EN6T]: F:打开 SQLite 并启动 Hono HTTP 服务，打印实际监听端口与局域网 IPv4 地址 | R:code:server/src/app.ts,code:server/src/db/database.ts | A:HOST,PORT,VLOAD_DB_PATH | S:默认监听 0.0.0.0:8787；默认数据库路径相对源码模块解析；LAN 输出排除内部接口
 
 ===D:/Pi/watch-app/server/src/db/===
-database.ts[PD8S]: F:打开 SQLite，配置约束与日志模式，执行有序迁移并导入预置岩馆 | R:code:server/migrations/0001_init.sql,code:server/src/db/seed-gyms.json,code:server/src/domain/schemas.ts,code:server/src/index.ts | A:openDatabase,runMigrations,seedDefaultGyms,getCurrentMigrationVersion | S:SQL 和版本记录在同一事务，按文件名跳过已应用版本；种子按 ID INSERT OR IGNORE 保留已编辑馆配置；内存库不切 WAL
+database.ts[PD8S]: F:打开 SQLite 并执行版本迁移、默认岩馆导入与旧库坐标回填 | R:code:server/migrations/0001_init.sql,code:server/migrations/0002_upper_seed_geofences.sql,code:server/src/db/seed-gyms.json | A:openDatabase,runMigrations,seedDefaultGyms,getCurrentMigrationVersion | S:迁移 SQL 与版本记录同事务；按 ID 忽略已存在的种子；仅坐标均空时回填，且仅替换早期默认 250 米半径；内存库不切 WAL
 repositories.ts[PD9L]: F:实现岩馆维护、训练与线路及把数的原子同步，以及场次摘要和详情查询 | R:code:server/migrations/0001_init.sql,code:server/src/domain/schemas.ts,code:server/src/domain/vocabulary.ts,code:server/src/app.ts | A:syncSession,listSessions,getSessionDetail,listGyms,createGym,updateGym | S:按 UUID 更新且遗漏行保留，syncVersion 未作新旧比较；显式 null 保留未知 V 值，省略才推导；旧线 first_seen_at 不被更新，撤回仍计入总数
-seed-gyms.json[FD6M]: F:提供岩浪馆、Upper 与香蕉攀岩门店模板的初始馆配置，含各难度带的底色与文字色 | R:code:server/src/db/database.ts,code:server/src/domain/schemas.ts,code:server/src/db/repositories.ts | A:yanlang,upper-template,banana-template | S:只有岩浪预置 V 区间，香蕉数字是馆内标签；启动时不覆盖已有同 ID 的馆记录
+seed-gyms.json[FD6M]: F:提供深圳与珠海 18 家实店的 WGS-84 坐标、围栏及馆级色标 | R:code:server/src/db/database.ts,code:watch/Shared/DefaultGyms.swift | A:18 个稳定馆 ID,gradeBands,geofenceRadiusM | S:普岚和方程式暂用岩浪色标等照片校准；UPPER 与香蕉的 V 级上下界为 null；宝安与龙华 UPPER 为 300 米与 400 米
 
 ===D:/Pi/watch-app/server/src/domain/===
 schemas.ts[DN8S]: F:约束馆维护及训练同步请求并导出推断输入类型 | R:code:server/src/domain/vocabulary.ts,code:server/src/app.ts,code:server/src/db/repositories.ts,code:server/src/db/database.ts | A:gradeBandSchema,gymCreateSchema,gymUpdateSchema,syncSessionPayloadSchema,GymCreateInput,SyncSessionPayload | S:时间用 Date.parse 判定；线路名义与等效 V 允许省略或显式 null，前者交给仓储推导；风格和细分各最多两项且不可重复
 vocabulary.ts[DB7T]: F:统一攀爬仰角、风格、细分、把数档、结果和线路状态的存储枚举及中文标签 | R:code:server/src/domain/schemas.ts,code:server/src/web/inspect-page.ts,code:server/migrations/0001_init.sql | A:WALL_ANGLES,CLIMB_STYLES,CLIMB_TECHNIQUES,ATTEMPT_BUCKETS,ATTEMPT_RESULTS,PROBLEM_STATUSES | S:变更仰角、把数、结果与线路状态代码时须同步 SQLite CHECK；把数的 project 与线路状态 projecting 属于不同字段
 
 ===D:/Pi/watch-app/server/src/web/===
-inspect-page.ts[AU6M]: F:服务端渲染岩馆色标和训练场次、指标及逐条攀爬明细 | R:code:server/src/app.ts,code:server/src/db/repositories.ts,code:server/src/domain/vocabulary.ts | A:renderInspectPage | S:等级色块按场次所属馆查色标；软撤回仍展示为划线行；动态文本经 HTML 转义，色值格式由输入 schema 约束
+inspect-page.ts[AU6M]: F:服务端渲染岩馆围栏坐标、训练指标与逐条攀爬明细 | R:code:server/src/app.ts,code:server/src/db/repositories.ts,code:server/src/domain/vocabulary.ts | A:renderInspectPage | S:同时具备经纬度时展示 WGS-84 与半径；等级色标取自场次所属馆；软撤回保留为删除线行，动态文本经 HTML 转义
 
 ===D:/Pi/watch-app/watch/WatchApp/===
-ClimbProbeWatchApp.swift[EH5T]: F:启动 watchOS 探针并把由入口持有的 HealthProbeManager 注入根视图 | R:code:watch/WatchApp/ContentView.swift,code:watch/WatchApp/HealthProbeManager.swift,code:watch/project.yml | A:ClimbProbeWatchApp | S:以 StateObject 跨视图重新计算保留训练状态
-ContentView.swift[AU6T]: F:呈现手表端 HealthKit 授权、最近心率、30 秒训练及实时心率操作 | R:code:watch/WatchApp/ClimbProbeWatchApp.swift,code:watch/WatchApp/HealthProbeManager.swift,code:docs/specs/phase0-probe.md | A:ContentView(manager:) | S:运行中且已有起始时间才展示计时和提前结束；视图不持有训练会话
-HealthProbeManager.swift[IH8M]: F:桥接 watchOS HealthKit 授权与心率查询，驱动 30 秒室内攀岩训练的采集和保存 | R:code:watch/WatchApp/ContentView.swift,code:watch/WatchApp/Info.plist,code:watch/WatchApp/WatchApp.entitlements,code:docs/watch-app-findings.md | A:requestAuthorization,fetchLatestHeartRate,startClimbProbeWorkout,stopClimbProbeWorkout | S:结束先调 session.end，收到 ended 后才 endCollection 和 finishWorkout；真机回调报错时健康库仍可能已有记录；委托的 UI 状态更新回主 actor
-Info.plist[FH7T]: F:声明 watchOS 探针标识、配套宿主和 HealthKit 读写用途 | R:code:watch/project.yml,code:watch/iOSApp/Info.plist,code:.github/workflows/build-unsigned-ipa.yml | A:WKCompanionAppBundleIdentifier,WKBackgroundModes,NSHealthShareUsageDescription,NSHealthUpdateUsageDescription | S:宿主标识须与 iOS Bundle ID 一致；保留 workout-processing 支持训练后台采集，手表包声明依赖宿主
+ClimbProbeWatchApp.swift[EH6T]: F:启动手表应用并由 WatchKit 委托持有训练管理器及同步储存 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/WatchSessionStore.swift,code:watch/WatchApp/ContentView.swift | A:ClimbProbeWatchApp,ClimbProbeWatchDelegate | S:正常启动有草稿时、或系统发出崩溃恢复回调时尝试恢复；已有摘要的草稿直接封存待传
+ContentView.swift[AU7M]: F:呈现手表认馆和攀爬录入，协调开始、训练计时及本地封存 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/WatchSessionStore.swift,code:watch/WatchApp/WatchGymSheets.swift,code:watch/Shared/GymLocation.swift | A:开始攀岩,重新定位,结束并同步 | S:准备页前台匹配到期只发起一次定位；手选馆优先，开始时重新验自动匹配的定位时效，否则至多等三秒；草稿标记结束后才结束 HealthKit
+Info.plist[FH7T]: F:声明手表配套标识、HealthKit 和定位用途及训练后台模式 | R:code:watch/project.yml,code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/Shared/GymLocation.swift | A:WKCompanionAppBundleIdentifier,WKBackgroundModes,NSLocationWhenInUseUsageDescription,NSHealthShareUsageDescription,NSHealthUpdateUsageDescription | S:宿主标识须与 iOS Bundle ID 一致；保留 workout-processing 支持训练后台采集
 WatchApp.entitlements[FI6T]: F:为 watchOS 探针签名声明 HealthKit capability | R:code:watch/project.yml,code:watch/WatchApp/HealthProbeManager.swift,code:.github/workflows/build-unsigned-ipa.yml,code:docs/watch-app-findings.md | A:com.apple.developer.healthkit | S:CI 临时签名后仍需侧载工具申请含 HealthKit 的描述文件，否则重签可能剥离该权限
+ClimbWorkoutManager.swift[IH9M]: F:驱动与恢复室内攀岩训练，缓存实时心率和活动能量，为本地场次交付摘要 | R:code:watch/WatchApp/ClimbProbeWatchApp.swift,code:watch/WatchApp/WatchSessionStore.swift,code:watch/WatchApp/ContentView.swift | A:startWorkout,recoverActiveWorkout,finishWorkout,WorkoutSummary,WorkoutPhase | S:仅 stopped 可结束采集并在封存时读统计；4 秒停止或 10 秒保存超时直接使用回调缓存，禁止查询 builder；心率优先用缓存汇总以覆盖合并回调，缺失时用已观测样本
+WatchGymSheets.swift[AU5T]: F:提供手表选馆、新馆信息输入与当前坐标准确度展示，以及色标点选条 | R:code:watch/WatchApp/ContentView.swift,code:watch/Shared/GymLocation.swift,code:watch/Shared/SyncModels.swift | A:WatchGymPicker,WatchAddGymSheet,WatchBandStrip | S:保存时重新读取经过验证的坐标；已授权但暂无有效定位时可先建立无坐标新馆
+WatchLocationMatcher.swift[IH4T]: F:为手表端引用共用的单次认馆定位类型 | R:code:watch/Shared/GymLocation.swift | A:WatchLocationMatcher | S:-
+WatchSessionStore.swift[PR9M]: F:持久保存手表草稿、训练与岩馆出站队列和目录，处理 WatchConnectivity 重传与确认 | R:code:watch/Shared/SyncDisk.swift,code:watch/Shared/WatchSyncProtocol.swift,code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/iOSApp/iOSSyncCoordinator.swift | A:ActiveClimbDraft,startDraft,recordQuickAttempt,markEnded,complete,retryPendingUploads | S:新增和撤销立即原子落盘；完成时先保存摘要并发布出站场次，再删除草稿和清空手选馆；传输失败保留本地记录，只有 iPhone ACK 才移除出站文件，窗口随 ACK 推进
 
 ===D:/Pi/watch-app/watch/iOSApp/===
-ClimbProbeApp.swift[EU4T]: F:启动 ClimbProbe 的 iPhone 宿主并加载根视图 | R:code:watch/iOSApp/ContentView.swift,code:watch/project.yml | A:ClimbProbeApp | S:-
-ContentView.swift[AU5T]: F:展示 iPhone 宿主标识和 HealthKit 可用性并发起本端权限探针 | R:code:watch/iOSApp/ClimbProbeApp.swift,code:watch/iOSApp/Info.plist,code:watch/iOSApp/iOSApp.entitlements | A:ContentView | S:按钮仅请求训练、心率和活动能量的读写权限；实际采样与训练测试在配对手表完成
-Info.plist[FI5T]: F:配置 iPhone 宿主的安装属性、竖屏与 HealthKit 用途提示 | R:code:watch/project.yml,code:watch/iOSApp/ContentView.swift,code:watch/WatchApp/Info.plist | A:NSHealthShareUsageDescription,NSHealthUpdateUsageDescription,UILaunchScreen | S:宿主 Bundle ID 从构建设置注入，修改时须同步手表 plist 的硬编码配套标识
+ClimbProbeApp.swift[EU5T]: F:启动 iPhone 宿主并跨 SwiftUI 重绘持有同步协调器与定位助手 | R:code:watch/iOSApp/iOSSyncCoordinator.swift,code:watch/iOSApp/ContentView.swift | A:ClimbProbeApp | S:-
+ContentView.swift[AU7M]: F:呈现 iPhone 认馆、Windows 服务设置、持久化场次队列与设备权限 | R:code:watch/iOSApp/iOSSyncCoordinator.swift,code:watch/iOSApp/AddGymSheet.swift,code:watch/Shared/GymLocation.swift | A:岩馆识别,测试连接,拉取岩馆并推给手表,立即同步待传,重推幂等验证 | S:前后台变化传给协调器控制自动同步；重推使用原场次 UUID；历史模板保留用于场次显示，排除于新场次选择
+Info.plist[FI6T]: F:声明宿主的启动属性、HealthKit、定位和局域网访问用途及 ATS 本地联网例外 | R:code:watch/project.yml,code:watch/iOSApp/ServerSyncClient.swift,code:watch/WatchApp/Info.plist | A:NSLocalNetworkUsageDescription,NSAllowsLocalNetworking,NSLocationWhenInUseUsageDescription,NSHealthShareUsageDescription,NSHealthUpdateUsageDescription | S:宿主产品标识需与手表声明的配套标识一致
 iOSApp.entitlements[FI6T]: F:为 iPhone 宿主签名声明本端 HealthKit capability | R:code:watch/project.yml,code:watch/iOSApp/ContentView.swift,code:.github/workflows/build-unsigned-ipa.yml | A:com.apple.developer.healthkit | S:CI 使用宿主自己的 entitlements 对外层 App 临时签名，并分别检查内外两层的 HealthKit 权限
+AddGymSheet.swift[AU6S]: F:提供 iPhone 新馆表单、岩馆目录与当前位置校准，展示色标和定位精度 | R:code:watch/iOSApp/iOSSyncCoordinator.swift,code:watch/Shared/GymLocation.swift,code:watch/Shared/SyncModels.swift | A:AddGymSheet,GymDirectoryView,GymBandPreview | S:校准先发单次定位，收到符合精度和时间限制的坐标才写入；测试模板旧 ID 不显示在目录
+ServerSyncClient.swift[IN7T]: F:校验 Windows 服务根地址并封装健康检查、岩馆维护与场次同步 HTTP 调用 | R:code:watch/iOSApp/iOSSyncCoordinator.swift,code:server/src/app.ts | A:checkHealth,fetchGyms,createGym,updateGym,syncSession,ServerHTTPError | S:创建同 ID 岩馆时 409 等同 201；状态码与服务端错误消息用于区分缺馆与普通校验错误
+iOSLocationHelper.swift[IH4T]: F:为 iPhone 端引用共用的单次认馆定位类型 | R:code:watch/Shared/GymLocation.swift | A:iOSLocationHelper | S:-
+iOSSyncCoordinator.swift[AM9L]: F:持久化手表记录，推送有界回执与岩馆目录，调度 Windows 上传和恢复重试 | R:code:watch/Shared/SyncDisk.swift,code:watch/Shared/WatchSyncProtocol.swift,code:watch/iOSApp/ServerSyncClient.swift,code:watch/WatchApp/WatchSessionStore.swift | A:pullGymsFromServer,calibrateGymLocation,syncAllPending,resyncSession,PhoneSessionEntry | S:手表记录先落盘再回执；已确认自建馆单独保存；校准 PUT 遇 404 时从校准队列的完整定义补建并仅重试一次；岩馆未同步时延后场次，场次缺馆 400 时补建后只重推一次原载荷
 
 ===D:/Pi/watch-app/watch/===
-project.yml[FV7T]: F:用 XcodeGen 定义 iOS 与 watchOS 探针目标、共享方案和嵌入关系 | R:code:watch/iOSApp/Info.plist,code:watch/iOSApp/iOSApp.entitlements,code:watch/WatchApp/Info.plist,code:watch/WatchApp/WatchApp.entitlements,code:.github/workflows/build-unsigned-ipa.yml | A:ClimbProbe 方案,ClimbProbe 目标,ClimbProbeWatch 目标 | S:两端使用独立显式 plist 与 entitlements；构建禁用签名，宿主嵌入 Watch 目标时也不签名，由 CI 封包时再处理
+project.yml[FV7T]: F:用 XcodeGen 定义 iOS 与 watchOS 双端目标、共享源码、方案及嵌入关系 | R:code:watch/WatchApp/Info.plist,code:watch/iOSApp/Info.plist,code:.github/workflows/build-unsigned-ipa.yml | A:ClimbProbe,ClimbProbeWatch,Shared | S:目标分别使用 iOS 16 与 watchOS 10、Swift 5；双端显式 plist 和 entitlements，构建及嵌入时禁签名，CI 打包再处理
+
+===D:/Pi/watch-app/watch/Shared/===
+DefaultGyms.swift[CD6L]: F:给 Watch 与 iPhone 提供初次离线可用的同源岩馆目录 | R:code:server/src/db/seed-gyms.json,code:watch/Shared/SyncModels.swift | A:DefaultGyms.all,BEGIN_SEED_GYMS_JSON,END_SEED_GYMS_JSON | S:标记内 Swift 原始字符串的 JSON 须与服务端种子逐字一致；打包 JSON 无效时立即报错
+GymLocation.swift[IH8S]: F:在双端管理定位授权、单次定位、最近匹配、有效坐标及精度展示 | R:code:watch/Shared/GymMatcher.swift,code:watch/WatchApp/ContentView.swift,code:watch/iOSApp/AddGymSheet.swift | A:locateOnce,isCurrentFixUsable,currentMatch,lastCoordinate,accuracyText | S:默认定位至多三秒；旧请求回调不能覆盖当前结果；匹配和写入坐标共用有效定位门槛，匹配满 60 秒清除定位并切回 idle，真正失败进入未匹配或错误态
+GymMatcher.swift[KB7T]: F:验证定位结果并用 Haversine 距离选择最近的围栏命中门店 | R:code:watch/Shared/GymLocation.swift,code:watch/Shared/SyncModels.swift | A:isUsable,match,distanceMeters,maximumFixAgeSeconds | S:时间偏差绝对值最多 60 秒，精度限于 0–150 米；定位控制器沿用同一时限；历史模板不参与匹配，最近门店可能在围栏外
+SyncDisk.swift[PD7T]: F:为双端提供 Application Support JSON 原子落盘、目录加载和岩馆合并 | R:code:watch/Shared/SyncModels.swift,code:watch/WatchApp/WatchSessionStore.swift,code:watch/iOSApp/iOSSyncCoordinator.swift | A:SyncDisk,GymRecord.custom,GymRecord.merging,QueuedWatchSession | S:队列按文件加载，坏条目单独报错且保留其余数据；同 ID 目录合并以后传数据覆盖先传数据
+SyncModels.swift[CB8L]: F:定义双端共用岩馆、色标、时长与心率指标及场次同步载荷的 Codable 契约 | R:code:server/src/domain/schemas.ts,code:watch/Shared/WatchSyncProtocol.swift,code:watch/Shared/DefaultGyms.swift | A:GymRecord,GradeBand,GymColorTemplate,SyncSessionPayload,VLoadDateCodec,GymSlugGenerator | S:色标中的可空级别字段和场次 hrZones 明确编码为 null；两种已退役模板 ID 供历史关联，不进入训练选择
+WatchSyncProtocol.swift[CM8T]: F:定义 WatchConnectivity 消息键、JSON 载荷编码及 iPhone 的压缩目录和回执快照 | R:code:watch/WatchApp/WatchSessionStore.swift,code:watch/iOSApp/iOSSyncCoordinator.swift | A:session_sync_v1,gym_create_v1,buildPhoneContext,compressGyms,decompressGyms | S:馆目录用 LZFSE；两类 ACK 各保留 64 个，属性列表超过 60 KiB 时仅发送 ACK，手表保留已缓存目录
