@@ -21,6 +21,7 @@ targets:
     type: application
     platform: iOS
     sources:
+      - path: Shared
       - path: iOSApp
         excludes:
           - "**/*.plist"
@@ -46,6 +47,7 @@ targets:
     type: application
     platform: watchOS
     sources:
+      - path: Shared
       - path: WatchApp
         excludes:
           - "**/*.plist"

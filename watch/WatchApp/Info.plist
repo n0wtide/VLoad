@@ -24,6 +24,8 @@
 	<string>Phase 0 探针：读取心率以验证手表端 HealthKit 授权与续签状态。</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Phase 0 探针：写入 30 秒攀岩体能训练以验证 HKWorkoutSession 霸屏与落盘。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>使用当前位置识别附近岩馆，或为新岩馆记录坐标。</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>

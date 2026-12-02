@@ -1,0 +1,345 @@
+import HealthKit
+import SwiftUI
+
+enum WorkoutPhase {
+    case idle, starting, running, finishing
+}
+
+struct WorkoutSummary: Codable {
+    let startedAt: Date
+    let endedAt: Date
+    let durationSec: Int
+    let avgHr: Double?
+    let maxHr: Double?
+    let activeKcal: Double?
+
+    init(startedAt: Date, endedAt: Date, avgHr: Double? = nil, maxHr: Double? = nil, activeKcal: Double? = nil) {
+        self.startedAt = startedAt
+        self.endedAt = max(startedAt, endedAt)
+        durationSec = Int(self.endedAt.timeIntervalSince(startedAt).rounded())
+        self.avgHr = avgHr
+        self.maxHr = maxHr
+        self.activeKcal = activeKcal
+    }
+}
+
+@MainActor
+final class ClimbWorkoutManager: NSObject, ObservableObject {
+    @Published private(set) var phase: WorkoutPhase = .idle
+    @Published private(set) var workoutStartDate: Date?
+    @Published private(set) var liveHeartRate: Double?
+    @Published private(set) var status = "可先请求 HealthKit 授权"
+
+    var isWorkoutRunning: Bool { phase == .running }
+
+    private let healthStore = HKHealthStore()
+    private let heartRateType = HKQuantityType(.heartRate)
+    private let energyType = HKQuantityType(.activeEnergyBurned)
+    private let bpm = HKUnit.count().unitDivided(by: .minute())
+    private var hrSamples: [Double] = []
+    private var lastHeartRateInterval: DateInterval?
+    private var averageHeartRate: Double?
+    private var maximumHeartRate: Double?
+    private var capturedActiveKcal: Double?
+
+    private var session: HKWorkoutSession?
+    private var builder: HKLiveWorkoutBuilder?
+    private var startTimeout: Task<Void, Never>?
+    private var stopTimeout: Task<Void, Never>?
+    private var builderTimeout: Task<Void, Never>?
+    private var recoveryID: UUID?
+    private var endDate: Date?
+    private var finalizingBuilder = false
+    private var healthWarning: String?
+    private var saveSummary: ((WorkoutSummary) -> Void)?
+
+    func requestAuthorization() {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            status = "当前设备不支持 HealthKit"
+            return
+        }
+        let workout = HKObjectType.workoutType()
+        healthStore.requestAuthorization(toShare: [workout], read: [workout, heartRateType, energyType]) { success, error in
+            Task { @MainActor in
+                if let error {
+                    self.status = "HealthKit 授权失败：\(error.localizedDescription)"
+                } else if success {
+                    let granted = self.healthStore.authorizationStatus(for: workout) == .sharingAuthorized
+                    self.status = granted ? "HealthKit 训练写入已授权" : "请在设置中允许 HealthKit 训练写入"
+                } else {
+                    self.status = "HealthKit 授权流程未完成"
+                }
+            }
+        }
+    }
+
+    func startWorkout(at date: Date) {
+        guard phase == .idle else { return }
+        phase = .starting
+        workoutStartDate = date
+
+        guard HKHealthStore.isHealthDataAvailable() else {
+            useLocalRecording("当前设备不支持 HealthKit")
+            return
+        }
+
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .climbing
+        configuration.locationType = .indoor
+        do {
+            let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
+            let builder = attach(to: session, configuration: configuration)
+            status = "正在开始采集"
+            session.startActivity(with: date)
+            builder.beginCollection(withStart: date) { success, error in
+                Task { @MainActor in
+                    guard self.builder === builder, self.phase == .starting else { return }
+                    self.startTimeout?.cancel()
+                    if success, error == nil {
+                        self.phase = .running
+                        self.status = "正在采集 HealthKit 数据"
+                    } else {
+                        self.useLocalRecording(error?.localizedDescription ?? "HealthKit 采集启动失败")
+                    }
+                }
+            }
+            startTimeout = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                self?.useLocalRecording("HealthKit 采集启动超时")
+            }
+        } catch {
+            useLocalRecording(error.localizedDescription)
+        }
+    }
+
+    func recoverActiveWorkout(startedAt: Date?, endedAt: Date?, save: @escaping (WorkoutSummary) -> Void) {
+        guard phase == .idle else { return }
+        phase = .starting
+        workoutStartDate = startedAt
+        endDate = endedAt
+        saveSummary = save
+        status = "正在恢复训练"
+        let id = UUID()
+        recoveryID = id
+
+        startTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            self?.restoreWorkout(nil, id: id, warning: "HealthKit 训练恢复超时")
+        }
+        healthStore.recoverActiveWorkoutSession { [weak self] recovered, error in
+            Task { @MainActor in self?.restoreWorkout(recovered, id: id, warning: error?.localizedDescription) }
+        }
+    }
+
+    private func restoreWorkout(_ recovered: HKWorkoutSession?, id: UUID, warning: String?) {
+        guard recoveryID == id else {
+            if session == nil, let recovered, recovered.state != .ended { recovered.end() }
+            return
+        }
+        recoveryID = nil
+        startTimeout?.cancel()
+
+        guard let startedAt = workoutStartDate else {
+            if let recovered, recovered.state != .ended { recovered.end() }
+            status = "可先请求 HealthKit 授权"
+            reset()
+            return
+        }
+        if let recovered, recovered.state != .ended {
+            let builder = attach(to: recovered, configuration: recovered.workoutConfiguration)
+            workoutStartDate = recovered.startDate ?? startedAt
+            readStatistics(from: builder)
+            phase = .running
+            status = "已恢复 HealthKit 训练"
+        } else {
+            useLocalRecording(warning ?? "未找到可恢复的 HealthKit 训练")
+        }
+        if let endDate, let saveSummary {
+            finishWorkout(startedAt: startedAt, endedAt: endDate, save: saveSummary)
+        }
+    }
+
+    private func attach(to session: HKWorkoutSession, configuration: HKWorkoutConfiguration) -> HKLiveWorkoutBuilder {
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: configuration)
+        self.session = session
+        self.builder = builder
+        session.delegate = self
+        builder.delegate = self
+        return builder
+    }
+
+    func finishWorkout(startedAt: Date, endedAt: Date, save: @escaping (WorkoutSummary) -> Void) {
+        guard phase == .running || phase == .idle else { return }
+        phase = .finishing
+        let start = workoutStartDate ?? startedAt
+        let date = max(start, endedAt)
+        workoutStartDate = start
+        endDate = date
+        saveSummary = save
+
+        guard let session else {
+            finishWithSummary(warning: healthWarning ?? "训练仅保存在本地")
+            return
+        }
+        status = "正在保存 HealthKit 训练"
+        if session.state == .stopped {
+            finishBuilder(at: session.endDate ?? date)
+            return
+        }
+        session.stopActivity(with: date)
+        stopTimeout = Task { [weak self, weak session] in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            guard let self, let session, self.session === session, self.phase == .finishing else { return }
+            if session.state == .stopped {
+                self.finishBuilder(at: session.endDate ?? date)
+            } else {
+                self.finishWithSummary(warning: "HealthKit 停止超时", allowBuilderRead: false)
+            }
+        }
+    }
+
+    private func finishBuilder(at date: Date) {
+        guard phase == .finishing, !finalizingBuilder, session?.state == .stopped,
+              let workoutStartDate, let builder else { return }
+        finalizingBuilder = true
+        stopTimeout?.cancel()
+        let stoppedAt = max(workoutStartDate, date)
+        endDate = stoppedAt
+        builderTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            self?.finishWithSummary(warning: "HealthKit 保存超时", allowBuilderRead: false)
+        }
+
+        builder.endCollection(withEnd: stoppedAt) { success, error in
+            Task { @MainActor in
+                guard self.builder === builder, self.phase == .finishing else { return }
+                guard success, error == nil else {
+                    self.finishWithSummary(warning: error?.localizedDescription ?? "HealthKit 结束采集失败")
+                    return
+                }
+                builder.finishWorkout { workout, error in
+                    Task { @MainActor in
+                        guard self.builder === builder, self.phase == .finishing else { return }
+                        self.finishWithSummary(warning: error?.localizedDescription ?? (workout == nil ? "HealthKit 未返回训练" : nil))
+                    }
+                }
+            }
+        }
+    }
+
+    private func finishWithSummary(warning: String?, allowBuilderRead: Bool = true) {
+        guard let workoutStartDate, let endDate, let saveSummary else { return }
+        if allowBuilderRead, session?.state == .stopped, let builder {
+            readStatistics(from: builder)
+        }
+        // Prefer cached HealthKit aggregates, which include samples coalesced into one callback.
+        let average = averageHeartRate ?? (hrSamples.isEmpty ? nil : hrSamples.reduce(0, +) / Double(hrSamples.count))
+        let summary = WorkoutSummary(
+            startedAt: workoutStartDate, endedAt: endDate, avgHr: average,
+            maxHr: maximumHeartRate ?? hrSamples.max(), activeKcal: capturedActiveKcal
+        )
+        let warning = warning ?? healthWarning
+        if let session, session.state != .ended { session.end() }
+        status = warning.map { "HealthKit：\($0)（攀爬记录仍可同步）" } ?? "已写入苹果健康"
+        reset()
+        saveSummary(summary)
+    }
+
+    private func useLocalRecording(_ reason: String) {
+        startTimeout?.cancel()
+        if let session, session.state != .ended { session.end() }
+        session = nil
+        builder = nil
+        phase = .running
+        healthWarning = reason
+        status = "HealthKit：\(reason)（继续本地记录）"
+    }
+
+    private func reset() {
+        startTimeout?.cancel()
+        stopTimeout?.cancel()
+        builderTimeout?.cancel()
+        recoveryID = nil
+        session = nil
+        builder = nil
+        saveSummary = nil
+        endDate = nil
+        workoutStartDate = nil
+        finalizingBuilder = false
+        healthWarning = nil
+        liveHeartRate = nil
+        hrSamples.removeAll()
+        lastHeartRateInterval = nil
+        averageHeartRate = nil
+        maximumHeartRate = nil
+        capturedActiveKcal = nil
+        phase = .idle
+    }
+
+    private func readStatistics(from builder: HKLiveWorkoutBuilder, collectedTypes: Set<HKSampleType>? = nil) {
+        if collectedTypes?.contains(heartRateType) ?? true, let heartRate = builder.statistics(for: heartRateType) {
+            if let latest = heartRate.mostRecentQuantity()?.doubleValue(for: bpm) {
+                liveHeartRate = latest
+                if let interval = heartRate.mostRecentQuantityDateInterval() {
+                    if interval != lastHeartRateInterval {
+                        hrSamples.append(latest)
+                        lastHeartRateInterval = interval
+                    }
+                } else if collectedTypes != nil || hrSamples.isEmpty {
+                    hrSamples.append(latest)
+                }
+            }
+            averageHeartRate = heartRate.averageQuantity()?.doubleValue(for: bpm) ?? averageHeartRate
+            maximumHeartRate = heartRate.maximumQuantity()?.doubleValue(for: bpm) ?? maximumHeartRate
+        }
+        if collectedTypes?.contains(energyType) ?? true,
+           let energy = builder.statistics(for: energyType)?.sumQuantity() {
+            capturedActiveKcal = energy.doubleValue(for: .kilocalorie())
+        }
+    }
+}
+
+extension ClimbWorkoutManager: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(
+        _ workoutSession: HKWorkoutSession,
+        didChangeTo toState: HKWorkoutSessionState,
+        from fromState: HKWorkoutSessionState,
+        date: Date
+    ) {
+        Task { @MainActor in
+            guard workoutSession === session else { return }
+            if toState == .stopped {
+                finishBuilder(at: date)
+            } else if toState == .ended, phase != .finishing {
+                useLocalRecording("训练会话已结束")
+            }
+        }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in
+            guard workoutSession === session else { return }
+            if phase == .finishing {
+                if finalizingBuilder {
+                    healthWarning = error.localizedDescription
+                } else {
+                    finishWithSummary(warning: error.localizedDescription, allowBuilderRead: false)
+                }
+            } else {
+                useLocalRecording(error.localizedDescription)
+            }
+        }
+    }
+}
+
+extension ClimbWorkoutManager: HKLiveWorkoutBuilderDelegate {
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        Task { @MainActor in
+            guard workoutBuilder === builder else { return }
+            readStatistics(from: workoutBuilder, collectedTypes: collectedTypes)
+        }
+    }
+}

@@ -26,6 +26,15 @@
 	<string>Phase 0 探针：用于与配套手表共享并验证 HealthKit 心率权限。</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Phase 0 探针：用于写入攀岩体能训练记录。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>使用当前位置识别附近岩馆，并添加或校准岩馆坐标。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>连接你的 Windows 本机服务，同步攀岩记录和岩馆资料。</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

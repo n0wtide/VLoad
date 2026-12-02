@@ -1,12 +1,42 @@
 import SwiftUI
+import WatchKit
+
+@MainActor
+final class ClimbProbeWatchDelegate: NSObject, WKApplicationDelegate {
+    let workout = ClimbWorkoutManager()
+    let store = WatchSessionStore()
+
+    nonisolated func applicationDidFinishLaunching() {
+        Task { @MainActor in
+            if store.draft != nil { recoverWorkout() }
+        }
+    }
+
+    nonisolated func handleActiveWorkoutRecovery() {
+        Task { @MainActor in recoverWorkout() }
+    }
+
+    private func recoverWorkout() {
+        if let summary = store.draft?.summary {
+            store.complete(summary)
+            return
+        }
+
+        workout.recoverActiveWorkout(
+            startedAt: store.draft?.startedAt, endedAt: store.draft?.endedAt, save: store.complete
+        )
+    }
+}
 
 @main
+@MainActor
 struct ClimbProbeWatchApp: App {
-    @StateObject private var probeManager = HealthProbeManager()
+    @WKApplicationDelegateAdaptor(ClimbProbeWatchDelegate.self) private var lifecycle
+    @StateObject private var location = WatchLocationMatcher()
 
     var body: some Scene {
         WindowGroup {
-            ContentView(manager: probeManager)
+            ContentView(workout: lifecycle.workout, store: lifecycle.store, location: location)
         }
     }
 }
