@@ -45,7 +45,7 @@ export function renderInspectPage(params: {
     .map((gym) => {
       const coords =
         gym.latitude !== null && gym.longitude !== null
-          ? `${gym.latitude.toFixed(5)}, ${gym.longitude.toFixed(5)} (r=${gym.geofenceRadiusM}m)`
+          ? `WGS-84: ${gym.latitude.toFixed(6)}, ${gym.longitude.toFixed(6)} (r=${gym.geofenceRadiusM}m)`
           : "未录入坐标";
       const offsetText =
         gym.hardnessOffset === 0

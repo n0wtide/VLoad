@@ -19,6 +19,42 @@ afterEach(() => {
 });
 
 describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () => {
+  it("allows the phone to restore a missing custom gym then retry a session idempotently", async () => {
+    const { db, app } = createTestContext();
+    const gymId = "custom-0123456789ab";
+    const headers = { "content-type": "application/json" };
+    const payload = {
+      session: {
+        id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        gymId,
+        startedAt: "2026-12-02T20:00:00+08:00",
+        durationSec: 60,
+        hrZones: null,
+      },
+    };
+    const sendSession = () => app.request("/api/sync/session", {
+      method: "POST", headers, body: JSON.stringify(payload),
+    });
+
+    const missing = await sendSession();
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ error: "Unknown gymId: " + gymId });
+    expect(db.prepare("SELECT COUNT(*) AS count FROM sessions").get()?.count).toBe(0);
+
+    const { gyms } = await (await app.request("/api/gyms")).json() as {
+      gyms: Array<{ id: string; gradeBands: unknown[] }>;
+    };
+    const gradeBands = gyms.find((gym) => gym.id === "yanlang")!.gradeBands;
+    const createGym = () => app.request("/api/gyms", {
+      method: "POST", headers, body: JSON.stringify({ id: gymId, name: "离线新增馆", gradeBands }),
+    });
+    expect((await createGym()).status).toBe(201);
+    expect((await createGym()).status).toBe(409);
+    expect((await sendSession()).status).toBe(200);
+    expect((await sendSession()).status).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM sessions WHERE gym_id = ?").get(gymId)?.count).toBe(1);
+  });
+
   it("AC-2: deduplicates identical sync payloads and supports in-place updates for sRPE & undo", async () => {
     const { db, app } = createTestContext();
 
@@ -214,7 +250,7 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
     const gymsBody = (await gymsRes.json()) as {
       gyms: Array<{ id: string; gradeBands: unknown[] }>;
     };
-    const upperTemplate = gymsBody.gyms.find((g) => g.id === "upper-template")!;
+    const upperTemplate = gymsBody.gyms.find((g) => g.id === "upper-sz-shenkang")!;
 
     const branch1Res = await app.request("/api/gyms", {
       method: "POST",
@@ -275,7 +311,7 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
       body: JSON.stringify({
         session: {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-          gymId: "banana-template",
+          gymId: "banana-sz-houhai",
           startedAt: "2026-12-02T20:00:00+08:00",
           durationSec: 3600,
           avgHr: 129,

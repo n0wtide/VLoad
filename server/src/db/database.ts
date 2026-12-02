@@ -97,6 +97,15 @@ export function seedDefaultGyms(db: DatabaseSync): void {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
+  // Migration 0002 updates deployed UPPER seed radii if they still equal the former defaults.
+  // Coordinate backfill can also upgrade the older 250 m default, while keeping custom radii.
+  const backfillCoordinates = db.prepare(`
+    UPDATE gyms
+    SET latitude = ?, longitude = ?,
+        geofence_radius_m = CASE WHEN geofence_radius_m = 250 THEN ? ELSE geofence_radius_m END
+    WHERE id = ? AND latitude IS NULL AND longitude IS NULL
+  `);
+
   for (const gym of gyms) {
     stmt.run(
       gym.id,
@@ -112,6 +121,9 @@ export function seedDefaultGyms(db: DatabaseSync): void {
       now,
       now
     );
+    if (gym.latitude != null && gym.longitude != null) {
+      backfillCoordinates.run(gym.latitude, gym.longitude, gym.geofenceRadiusM, gym.id);
+    }
   }
 }
 

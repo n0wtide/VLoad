@@ -1,4 +1,5 @@
 import { serve } from "@hono/node-server";
+import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
@@ -20,4 +21,11 @@ serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   console.log(
     `VLoad server listening on http://${host}:${info.port} (db: ${dbPath})`
   );
+  for (const addresses of Object.values(networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      if (address.family === "IPv4" && !address.internal) {
+        console.log(`LAN: http://${address.address}:${info.port}`);
+      }
+    }
+  }
 });
