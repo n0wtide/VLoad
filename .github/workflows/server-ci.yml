@@ -1,0 +1,72 @@
+name: Server & AOCI CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "ci/**"
+    paths:
+      - "server/**"
+      - "aoci.txt"
+      - "aoci.meta.txt"
+      - "aoci.code.txt"
+      - "aoci.database.txt"
+      - ".aoci/**"
+      - ".github/workflows/server-ci.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "aoci.txt"
+      - "aoci.meta.txt"
+      - "aoci.code.txt"
+      - "aoci.database.txt"
+      - ".aoci/**"
+      - ".github/workflows/server-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  server-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest suite
+        run: npm test
+
+  aoci-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned aoci v0.1.1 and verify SHA256
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/aoci_0.1.1_linux_amd64.tar.gz \
+            "https://github.com/aoci-spec/aoci-code/releases/download/v0.1.1/aoci_0.1.1_linux_amd64.tar.gz"
+          echo "99f4ec4a23c22ce8eee3b8c158cfd5b32ecd213b47125c9c3bf277a4ef814664  /tmp/aoci_0.1.1_linux_amd64.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/aoci_0.1.1_linux_amd64.tar.gz -C /tmp aoci
+          chmod +x /tmp/aoci
+          /tmp/aoci --version
+
+      - name: Run AOCI governance check
+        run: /tmp/aoci --repo . check --json
