@@ -2,15 +2,16 @@
 
 > **规则**：当前 Phase 推进过程中冒出的任何新想法、美化或扩展能力，一律先登记在这里，**严禁中途插队**进当前正在实现的垂直切片。
 
-## Phase 1 待办（Phase 0 核心闭环已通过，就绪启动）
-- [ ] 加固手表端 `HKWorkoutSession` 结束时序（`stopActivity` → `endCollection` → `finishWorkout` → `end`）并消除 `finishWorkout` 回调误报 `transaction block failed without an error`
+## Phase 1 待办
+- [ ] 真机验收已实现的 `HKWorkoutSession` 结束时序，核对苹果健康写入、同步指标及错误回调。验收见 [STATUS.md](STATUS.md)。
 - [x] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查（`v0.1.1` 已启用并接入 `server-ci.yml`；SQLite DDL `server/migrations/0001_init.sql` 已索引于 `aoci.code.txt`）
 - [x] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
 - [ ] 设计并定稿「接之前的」选中历史未完攀线路进入 Page 2 时的把数与完攀标记微交互
 - [ ] 手表独立热身界面：5 条进度条依次填满 + 粒子流动渐变背景（按时间单调推进）
 - [ ] 手表主记录交互：全屏等级背景色 + 表冠切换 + 双页两列五项 + 即时落盘 + 顶部 1 键撤销
-- [ ] 手表 `WatchConnectivity` → iPhone 宿主持久化队列 → 局域网 HTTP 幂等同步至 Windows SQLite
-- [ ] 爬后 sRPE（1–10）收尾卡 & 本机最简数据核对 Web 页
+- [ ] 真机验收已实现的 Watch → iPhone → Windows 离线恢复和幂等重推，以及自动认馆与坐标校准。
+- [ ] 通过现场照片校准普岚永新汇与方程式珠海的占位色标。
+- [ ] 爬后 sRPE（1–10）收尾卡。
 
 ## Phase 2（负荷大脑与伤病闭环）
 - [ ] 岩馆（`Gym`）管理与跨馆硬度校准偏移量
