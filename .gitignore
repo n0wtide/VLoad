@@ -11,12 +11,17 @@ DerivedData/
 
 # Node.js / TypeScript (Phase 1+)
 node_modules/
+server/node_modules/
 dist/
+server/dist/
+server/data/
 coverage/
 *.tsbuildinfo
 
 # Local database & runtime secrets
 *.sqlite
+*.sqlite-shm
+*.sqlite-wal
 *.sqlite3
 *.db
 .env
@@ -28,3 +33,7 @@ Thumbs.db
 
 # Local personal notes
 同频锚点/
+
+# AOCI agent host integration (machine-bound; do not commit)
+.codex/config.toml
+.codex/config.toml.backup.*

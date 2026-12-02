@@ -1,0 +1,327 @@
+[
+  {
+    "id": "yanlang",
+    "name": "岩浪",
+    "brand": null,
+    "branchName": "主馆",
+    "latitude": null,
+    "longitude": null,
+    "geofenceRadiusM": 250,
+    "hardnessOffset": 0.0,
+    "notes": "独立馆：8 色贴条直接对应 V0–V7+ 区间。",
+    "gradeBands": [
+      {
+        "code": "pink",
+        "colorName": "粉",
+        "gymGradeLabel": "V0-V1",
+        "label": "粉 (V0-V1)",
+        "colorHex": "#e574a1",
+        "textColorHex": "#111827",
+        "nominalVMin": 0,
+        "nominalVMax": 1,
+        "sortOrder": 0
+      },
+      {
+        "code": "green",
+        "colorName": "绿",
+        "gymGradeLabel": "V1-V2",
+        "label": "绿 (V1-V2)",
+        "colorHex": "#79a878",
+        "textColorHex": "#052e16",
+        "nominalVMin": 1,
+        "nominalVMax": 2,
+        "sortOrder": 1
+      },
+      {
+        "code": "yellow",
+        "colorName": "黄",
+        "gymGradeLabel": "V2-V3",
+        "label": "黄 (V2-V3)",
+        "colorHex": "#ebd042",
+        "textColorHex": "#111827",
+        "nominalVMin": 2,
+        "nominalVMax": 3,
+        "sortOrder": 2
+      },
+      {
+        "code": "orange",
+        "colorName": "橙",
+        "gymGradeLabel": "V3-V4",
+        "label": "橙 (V3-V4)",
+        "colorHex": "#f08420",
+        "textColorHex": "#111827",
+        "nominalVMin": 3,
+        "nominalVMax": 4,
+        "sortOrder": 3
+      },
+      {
+        "code": "red",
+        "colorName": "红",
+        "gymGradeLabel": "V4-V5",
+        "label": "红 (V4-V5)",
+        "colorHex": "#c4243b",
+        "textColorHex": "#ffffff",
+        "nominalVMin": 4,
+        "nominalVMax": 5,
+        "sortOrder": 4
+      },
+      {
+        "code": "purple",
+        "colorName": "紫",
+        "gymGradeLabel": "V5-V6",
+        "label": "紫 (V5-V6)",
+        "colorHex": "#a65ea8",
+        "textColorHex": "#ffffff",
+        "nominalVMin": 5,
+        "nominalVMax": 6,
+        "sortOrder": 5
+      },
+      {
+        "code": "blue",
+        "colorName": "蓝",
+        "gymGradeLabel": "V6-V7",
+        "label": "蓝 (V6-V7)",
+        "colorHex": "#5798d6",
+        "textColorHex": "#0f172a",
+        "nominalVMin": 6,
+        "nominalVMax": 7,
+        "sortOrder": 6
+      },
+      {
+        "code": "black",
+        "colorName": "黑",
+        "gymGradeLabel": "V7-V7+",
+        "label": "黑 (V7-V7+)",
+        "colorHex": "#292328",
+        "textColorHex": "#ffffff",
+        "nominalVMin": 7,
+        "nominalVMax": 8,
+        "sortOrder": 7
+      }
+    ]
+  },
+  {
+    "id": "upper-template",
+    "name": "Upper 攀岩（门店模板）",
+    "brand": "Upper",
+    "branchName": "门店模板",
+    "latitude": null,
+    "longitude": null,
+    "geofenceRadiusM": 250,
+    "hardnessOffset": 0.0,
+    "notes": "连锁门店模板（10 色）：白→粉→绿→黄→棕→红→紫→深绿→蓝→黑。请按常去分店各自新建门店记录，独立设置坐标与 hardnessOffset。",
+    "gradeBands": [
+      {
+        "code": "white",
+        "colorName": "白",
+        "gymGradeLabel": null,
+        "label": "白",
+        "colorHex": "#f4f4f6",
+        "textColorHex": "#0f172a",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 0
+      },
+      {
+        "code": "pink",
+        "colorName": "粉",
+        "gymGradeLabel": null,
+        "label": "粉",
+        "colorHex": "#ea1882",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 1
+      },
+      {
+        "code": "green",
+        "colorName": "绿",
+        "gymGradeLabel": null,
+        "label": "绿",
+        "colorHex": "#35c633",
+        "textColorHex": "#052e16",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 2
+      },
+      {
+        "code": "yellow",
+        "colorName": "黄",
+        "gymGradeLabel": null,
+        "label": "黄",
+        "colorHex": "#f4ee24",
+        "textColorHex": "#111827",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 3
+      },
+      {
+        "code": "brown",
+        "colorName": "棕",
+        "gymGradeLabel": null,
+        "label": "棕",
+        "colorHex": "#9c3318",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 4
+      },
+      {
+        "code": "red",
+        "colorName": "红",
+        "gymGradeLabel": null,
+        "label": "红",
+        "colorHex": "#e3061a",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 5
+      },
+      {
+        "code": "purple",
+        "colorName": "紫",
+        "gymGradeLabel": null,
+        "label": "紫",
+        "colorHex": "#7b0870",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 6
+      },
+      {
+        "code": "dark_green",
+        "colorName": "深绿",
+        "gymGradeLabel": null,
+        "label": "深绿",
+        "colorHex": "#02712c",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 7
+      },
+      {
+        "code": "blue",
+        "colorName": "蓝",
+        "gymGradeLabel": null,
+        "label": "蓝",
+        "colorHex": "#0a2887",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 8
+      },
+      {
+        "code": "black",
+        "colorName": "黑",
+        "gymGradeLabel": null,
+        "label": "黑",
+        "colorHex": "#141413",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 9
+      }
+    ]
+  },
+  {
+    "id": "banana-template",
+    "name": "香蕉攀岩（门店模板）",
+    "brand": "香蕉攀岩",
+    "branchName": "门店模板",
+    "latitude": null,
+    "longitude": null,
+    "geofenceRadiusM": 250,
+    "hardnessOffset": 0.0,
+    "notes": "连锁门店模板（8 色 + 自有 0–20 数字体系，注意数字不是 V 级）。请按常去分店各自新建门店记录，独立设置坐标与 hardnessOffset。",
+    "gradeBands": [
+      {
+        "code": "gray",
+        "colorName": "灰",
+        "gymGradeLabel": "0",
+        "label": "灰 (0)",
+        "colorHex": "#a0a0a0",
+        "textColorHex": "#111827",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 0
+      },
+      {
+        "code": "pink",
+        "colorName": "粉",
+        "gymGradeLabel": "1-2",
+        "label": "粉 (1-2)",
+        "colorHex": "#cd4b8b",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 1
+      },
+      {
+        "code": "red",
+        "colorName": "红",
+        "gymGradeLabel": "3-4",
+        "label": "红 (3-4)",
+        "colorHex": "#d51918",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 2
+      },
+      {
+        "code": "yellow",
+        "colorName": "黄",
+        "gymGradeLabel": "5-6",
+        "label": "黄 (5-6)",
+        "colorHex": "#e3c62d",
+        "textColorHex": "#111827",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 3
+      },
+      {
+        "code": "green",
+        "colorName": "绿",
+        "gymGradeLabel": "7-8",
+        "label": "绿 (7-8)",
+        "colorHex": "#59ac50",
+        "textColorHex": "#052e16",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 4
+      },
+      {
+        "code": "blue",
+        "colorName": "蓝",
+        "gymGradeLabel": "9-10",
+        "label": "蓝 (9-10)",
+        "colorHex": "#419bcf",
+        "textColorHex": "#0f172a",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 5
+      },
+      {
+        "code": "purple",
+        "colorName": "紫",
+        "gymGradeLabel": "11-12",
+        "label": "紫 (11-12)",
+        "colorHex": "#7b4590",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 6
+      },
+      {
+        "code": "black",
+        "colorName": "黑",
+        "gymGradeLabel": "13-20",
+        "label": "黑 (13-20)",
+        "colorHex": "#0d0b0c",
+        "textColorHex": "#ffffff",
+        "nominalVMin": null,
+        "nominalVMax": null,
+        "sortOrder": 7
+      }
+    ]
+  }
+]
