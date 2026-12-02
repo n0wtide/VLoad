@@ -4,8 +4,8 @@
 
 ## Phase 1 待办（Phase 0 核心闭环已通过，就绪启动）
 - [ ] 加固手表端 `HKWorkoutSession` 结束时序（`stopActivity` → `endCollection` → `finishWorkout` → `end`）并消除 `finishWorkout` 回调误报 `transaction block failed without an error`
-- [ ] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查
-- [ ] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
+- [x] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查（`v0.1.1` 已启用并接入 `server-ci.yml`；SQLite DDL `server/migrations/0001_init.sql` 已索引于 `aoci.code.txt`）
+- [x] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
 - [ ] 设计并定稿「接之前的」选中历史未完攀线路进入 Page 2 时的把数与完攀标记微交互
 - [ ] 手表独立热身界面：5 条进度条依次填满 + 粒子流动渐变背景（按时间单调推进）
 - [ ] 手表主记录交互：全屏等级背景色 + 表冠切换 + 双页两列五项 + 即时落盘 + 顶部 1 键撤销
