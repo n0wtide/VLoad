@@ -51,3 +51,11 @@ Apple 的 **Watch-only App** 只包含手表 App。**Watch App with New Companio
 
 1. **WatchBridge v0.1.8 登录 503 根因**：`WatchBridge v0.1.8`（2026-11-24）尚未合入上游 `nab138/iloader v2.4.3`（2026-11-29）的登录请求头覆盖补丁（`client_info: <MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>` 与 `user_agent: akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`），直接登录易触发 `gsa.apple.com` HTTP 503（对应 WatchBridge Issue #18）。
 2. **新注册小号令牌被拒（`-22411`）**：全新网页注册的免费 Apple ID 在 `iloader v2.4.3` 申请 Xcode 开发者令牌时返回 `-22411`（同一客户端下老账号可正常通过）。需先在 iPhone App Store 实机登录一次激活并冷却 24 小时后再试；主力 Apple ID 出于安全考虑不用于第三方侧载工具。
+
+## 2026-12-02 真机闭环突破实测
+
+1. **原版 `WatchBridge v0.1.8` 剥离 HealthKit 根因**：原版 `vendor/isideload` 仅请求 `APG3427HIY`（App Groups），未向苹果请求 `HK421J6T7P`（HealthKit capability），重签时直接使用描述文件 entitlements 覆盖签名，导致手表运行时报 `missing com.apple.developer.healthkit entitlement`。
+2. **补丁验证**：在 `https://github.com/n0wtide/WatchBridge`（分支 `feat/healthkit-capability`，commit `6b0dc89`）移植 `Rzbck/isideload` 的 HealthKit capability 补丁（依据 `NSHealthShareUsageDescription` / `NSHealthUpdateUsageDescription` 为对应 App ID 启用 `HK421J6T7P`），经 GitHub Actions `windows-latest` 云端编出补丁版 `WatchBridge.exe`。
+3. **实锤结论（$0/年可行）**：免费 Apple ID（Personal Team）在苹果服务端可正常签发 `HK421J6T7P` / `com.apple.developer.healthkit`；Apple Watch SE 真机通过 HealthKit 授权、最近心率读取、训练中实时心率、30s `.climbing` `HKWorkoutSession` 抬腕霸屏，并在 iPhone「健身/健康」实测落盘 3 条各 30s 攀岩记录（每条含 6–7 次心率采样）。
+4. **已知细节**：手表端 `finishWorkout` 回调曾报 `transaction block failed without an error` 但健康库已实际保存成功；Phase 1 正式版需将结束时序改为 watchOS 10+ 规范的 `stopActivity(with:)` → `endCollection(at:)` → `finishWorkout()` → `end()` 并做好防重入。
+5. **开发者模式备忘**：iPhone 与 Apple Watch 本机的「设置 → 隐私与安全性 → 开发者模式」相互独立，均须完整走完「打开 → 重启 → 解锁后弹窗点打开并输密码」。

@@ -3,6 +3,7 @@
 > **规则**：当前 Phase 推进过程中冒出的任何新想法、美化或扩展能力，一律先登记在这里，**严禁中途插队**进当前正在实现的垂直切片。
 
 ## Phase 1 候选切片（待 Phase 0 探针通过后启动）
+- [ ] 加固手表端 `HKWorkoutSession` 结束时序（`stopActivity` → `endCollection` → `finishWorkout` → `end`）并消除 `finishWorkout` 回调误报 `transaction block failed without an error`
 - [ ] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查
 - [ ] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
 - [ ] 设计并定稿「接之前的」选中历史未完攀线路进入 Page 2 时的把数与完攀标记微交互
