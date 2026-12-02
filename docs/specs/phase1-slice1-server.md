@@ -1,6 +1,6 @@
 # Phase 1 Slice 1 规格书：本机 TS 后端、SQLite 核心表、幂等同步与 CI 升级
 
-- **状态**：已完成（AC-1 ~ AC-5 本地全绿，待提交并验证远端 CI）
+- **状态**：已完成（2026-12-02 AC-1 ~ AC-5 本地与远端 CI 全绿，已合并 main）
 - **所属阶段**：Phase 1 / Slice 1（搭好「收数据的桶」）
 - **关联文档**：[Phase 1 路线图](phase1-roadmap.md) · [整体骨架 v0.4](../architecture-skeleton.md) · [BACKLOG](../BACKLOG.md)
 

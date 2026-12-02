@@ -1,6 +1,6 @@
 # Phase 1 Slice 2 规格书：自动认馆、全链路离线同步与 HKWorkoutSession 加固
 
-- **状态**：进行中（规格定稿，准备编码与真机验证）
+- **状态**：已完成（2026-12-02 远端双端 CI 与 Watch SE / iPhone 真机端到端验证全部通过）
 - **所属阶段**：Phase 1 / Slice 2（打通「自动认馆 + Watch → iPhone → Windows」全链路管子）
 - **关联文档**：[Phase 1 路线图](phase1-roadmap.md) · [Slice 1 规格](phase1-slice1-server.md) · [整体骨架 v0.4](../architecture-skeleton.md) · [BACKLOG](../BACKLOG.md)
 
@@ -37,8 +37,8 @@
 
 ## 3. 验收标准（AC）
 
-- [ ] **AC-1（双端 CI 门禁全绿）**：`.github/workflows/build-unsigned-ipa.yml`（`macos-15`）编出含 `WatchConnectivity` / `CoreLocation` / `HealthKit` 的未签名 IPA，`.github/workflows/server-ci.yml`（`ubuntu-latest`）跑通 `tsc` + `Vitest` + `AOCI check`。
-- [ ] **AC-2（`HKWorkoutSession` 加固真机通过）**：Watch SE 开启并结束 1 分钟模拟攀岩，无 `transaction block failed without an error` 报错，苹果健康正常记录且同步载荷携带正确 `durationSec` / `avgHr` / `maxHr` / `activeKcal`。
-- [ ] **AC-3（自动认馆 + 未匹配兜底流程）**：预置 18 家门店 WGS-84 坐标；在家未命中时显示「未匹配到附近岩馆」并给出「1. 手动选馆 / 2. 添加新馆」两个选项；绑定测试坐标或新增当前位置门店后可自动命中并载入对应色标。
-- [ ] **AC-4（端到端离线防丢数 + 幂等同步）**：在 Watch 上开启 ~1 分钟模拟会话，快速记 2 条测试线路后结束；断网/关闭 Windows 服务时数据安全驻留 iPhone 持久化队列（杀后台重开不丢）；打开 Windows 服务同步后，在 `http://127.0.0.1:8787/` 核对页完整看到「岩馆 + 心率时长 + 2 条明细」；重复点击同步 SQLite 行数不变。
-- [ ] **AC-5（索引与文档收尾）**：`server` 单测（含 `DefaultGyms.swift` 与 `seed-gyms.json` 一致性校验）全绿，`aoci check` 退出码 `0`。
+- [x] **AC-1（双端 CI 门禁全绿）**：`Server & AOCI CI`（run `46899504630`，`ubuntu-latest`）与 `Build Unsigned Watch Companion IPA`（run `46899504315`，`macos-15`）均全绿通过。
+- [x] **AC-2（`HKWorkoutSession` 加固真机通过）**：Watch SE 实测开启并结束 47s 模拟攀岩，无 `transaction block failed without an error` 报错，同步载荷实测携带 `durationSec: 47`、`avgHr: 74.7`、`maxHr: 81`、`activeKcal: 0.512`、`hrZones: null`。
+- [x] **AC-3（自动认馆 + 未匹配兜底流程）**：预置深圳/珠海 18 家门店 WGS-84 坐标；未命中时双端严格显示「未匹配到附近岩馆」及「1. 手动选馆 / 2. 添加新馆」，离线新增门店（`宿 舍`，`custom-c33650ab9dee`）可自动载入色标并随队列同步建库（室内精度 `>150m` 的漂移坐标已被安全拦截）。
+- [x] **AC-4（端到端离线防丢数 + 幂等同步）**：Watch 实测记录 7 条测试明细（5 条有效 + 2 条撤销，Slice 2 临时快捷按钮默认填 `wallAngle = vertical`，正式 5 项仰角选择器留 Slice 3），先建自定义岩馆再幂等落盘 `POST /api/sync/session`；校园网（`SYSU-SECURE-2.4G`）存在 >1400B MTU 黑洞，切个人热点后同步秒通并在 `http://127.0.0.1:8787/` 完整可见。
+- [x] **AC-5（索引与文档收尾）**：`tsc --noEmit` 0 错误、`vitest run` 9/9 通过（含 `DefaultGyms.swift` 与 `seed-gyms.json` 一致性校验）、`aoci check --quiet` 与 `verify --json` 退出码 `0`。

@@ -1,13 +1,13 @@
 # AGENTS.md — 项目协作宪章
 
 ## 定位与技术栈
-- **项目**：纯自用抱石数据采集与负荷管理系统（当前：Phase 0 核心闭环已通过，进入 `Phase 1`；AC-4 待 2026-12-09 顺手验）。
-- **技术栈**：采集端 `SwiftUI + HealthKit`（Watch + Companion iOS）；本机后端与看板 `TypeScript + Node.js + Hono + SQLite + Vitest`（Phase 1 启用）。
+- **项目**：纯自用抱石数据采集与负荷管理系统（当前：`Phase 1` Slice 1–2 已验收合并 `main`，进入 **Slice 3**；Phase 0 AC-4 待 2026-12-09 顺手验）。
+- **技术栈**：采集端 `SwiftUI + HealthKit + WatchConnectivity + CoreLocation`（Watch + Companion iOS）；本机后端与核对页 `TypeScript + Node.js 24 + Hono + node:sqlite + Zod + Vitest`（已启用）。
 
 ## 工程治理分工（不重复干活）
 - **GitHub CI**：自动化构建未签名 IPA、运行单测/类型检查、校验索引新鲜度。
 - **`/neat`（neat-freak）**：收尾对齐顶层文档（`README`/`AGENTS.md`/specs）、运行态与会话残留清场。
-- **`AOCI`**（Phase 1 多模块后启用）：维护代码与数据库 Schema 机器索引；不在 `README.md` 手抄文件目录树。
+- **`AOCI`**（`v0.1.1` 已启用）：维护代码与数据库 Schema 机器索引；不在 `README.md` 手抄文件目录树。
 
 ## 4 条核心铁律
 1. **先切片定界再动手**：开工前先写简短规格（做什么、不做啥、怎么验收），冒出的新想法一律丢进 `docs/BACKLOG.md`，严禁中途插队。
