@@ -1,7 +1,7 @@
 # AGENTS.md — 项目协作宪章
 
 ## 定位与技术栈
-- **项目**：纯自用抱石数据采集与负荷管理系统（当前：`Phase 0` 真机探针）。
+- **项目**：纯自用抱石数据采集与负荷管理系统（当前：Phase 0 核心闭环已通过，进入 `Phase 1`；AC-4 待 2026-12-09 顺手验）。
 - **技术栈**：采集端 `SwiftUI + HealthKit`（Watch + Companion iOS）；本机后端与看板 `TypeScript + Node.js + Hono + SQLite + Vitest`（Phase 1 启用）。
 
 ## 工程治理分工（不重复干活）

@@ -2,7 +2,7 @@
 
 > **规则**：当前 Phase 推进过程中冒出的任何新想法、美化或扩展能力，一律先登记在这里，**严禁中途插队**进当前正在实现的垂直切片。
 
-## Phase 1 候选切片（待 Phase 0 探针通过后启动）
+## Phase 1 待办（Phase 0 核心闭环已通过，就绪启动）
 - [ ] 加固手表端 `HKWorkoutSession` 结束时序（`stopActivity` → `endCollection` → `finishWorkout` → `end`）并消除 `finishWorkout` 回调误报 `transaction block failed without an error`
 - [ ] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查
 - [ ] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
@@ -25,4 +25,3 @@
 - [ ] 接入 Apple Health 睡眠时长 / 静息心率 / HRV 辅助恢复评估
 - [ ] 爬后 15 秒语音吐槽 AI 转结构化补录入口
 - [ ] 独立 Python 姿态/重心分析插件（MediaPipe / OpenCV）
-- [ ] 正式应用名称敲定

@@ -8,7 +8,7 @@
 
 - **开发可行。** Windows 可以写 Swift/SwiftUI 代码和测试纯 Swift 逻辑。首次编译 watchOS 安装包使用 Mac 上的 Xcode，借用或远程使用 Mac 均可。
 - **免费签名 7 天与电脑无关。** Xcode 的免费 Personal Team 描述文件从签发起有效 7 天。全程在 Mac 上开发也有这个限制。描述文件到期后，已安装的构建无法启动，通常可重新签名并安装同一版本。
-- **没有确认现成工具同时满足免费账号、手表端 HealthKit 和手表自动续签。** Windows 上手动装手表 App 有真机记录。自动续签和 HealthKit 权限能否在同一条流程里长期稳定工作，仍缺验证。
+- **免费账号 + 手表端 HealthKit 真机已打通，自动续签仍缺失。** 2026-12-02 已在 Apple Watch SE 实测确认：免费 Apple ID（Personal Team）配合补丁版 `WatchBridge`（开启 `HK421J6T7P`）可稳定完成安装、HealthKit 读写与 `HKWorkoutSession` 霸屏；目前仅剩 7 天到期后的手动覆盖重签（AC-4，预计 2026-12-09 核验）待跑，手表端全自动后台续签尚无现成工具支持。
 
 资料：[Apple Xcode 系统要求](https://developer.apple.com/xcode/system-requirements/) · [Apple 免费开发账号规则](https://developer.apple.com/help/account/basics/about-your-developer-account/) · [Swift on Windows](https://www.swift.org/install/windows/)
 
@@ -41,7 +41,7 @@ Apple 的 **Watch-only App** 只包含手表 App。**Watch App with New Companio
 
 ## 最小真机验证
 
-优先做一个只有「读最近一条心率」按钮的 Watch App。用免费账号在手表端申请心率读取授权，显示样本的 BPM 与时间戳。依次确认首次安装能读、手动重签并覆盖后能读、旧有效期过去后还能读。这样可以区分签名是否续上、App 是否能启动、HealthKit 是否真的授权可用。目前这三步尚未在自己的设备上执行。
+优先做一个只有「读最近一条心率」按钮的 Watch App。用免费账号在手表端申请心率读取授权，显示样本的 BPM 与时间戳。依次确认首次安装能读、手动重签并覆盖后能读、旧有效期过去后还能读。这样可以区分签名是否续上、App 是否能启动、HealthKit 是否真的授权可用。2026-12-02 已用补丁版 `WatchBridge` 完成第 1 步（首次安装授权、读心率与 30s 攀岩写入全绿）；第 2–3 步（7 天到期覆盖重签，AC-4）待 2026-12-09 顺手执行。
 
 若愿意付费且想减少维护，Apple Developer Program 配合 Xcode 开发签名或 Ad Hoc 可安装到登记过的设备。此路线无需公开上架，避开免费账号的七天周期，描述文件仍有自己的到期日。
 

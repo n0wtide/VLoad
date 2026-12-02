@@ -1,7 +1,7 @@
 # 攀岩负荷与伤病管理系统 — 整体骨架草案
 
-- **整理日期**：2026-12-01
-- **当前状态**：骨架 v0.4（正式立项于 `D:\Pi\watch-app`，已拍板 TypeScript 后端栈与治理流程，进入 Phase 0 探针）
+- **整理日期**：2026-12-02
+- **当前状态**：骨架 v0.4（Phase 0 核心闭环已于 2026-12-02 真机通过，手表主路线确立，准备启动 Phase 1）
 - **关联文档**：[Apple Watch 自用 App 探路记录](./watch-app-findings.md) · [Phase 0 探针规格](./specs/phase0-probe.md)
 
 > **阅读说明**：本文档会随着阶段推进持续对齐。已确定的项标为「已确认 / 已拍板」，后续阶段再敲定或仍需补充的项标为 `[待定 / 待补充]`。
@@ -165,7 +165,7 @@ ClimbAttemptRecord ────┤
 
 #### 主路线（基于 `watch-app` 探路方案，Phase 0 真机探针先验证）
 - **工程模板**：`Watch App + Companion iOS App`（同包结构，兼容 `WatchBridge` 签名与安装，详见 [watch-app-findings.md](./watch-app-findings.md)）。
-- **构建与部署流水线**：Windows 主力写代码 + GitHub Actions `macos-15` 云端编出未签名原始 IPA + Windows 本机 `WatchBridge` 签名安装与 7 天续签。
+- **构建与部署流水线**：Windows 主力写代码 + GitHub Actions `macos-15` 云端编出未签名原始 IPA + Windows 本机 `WatchBridge`（含 `HK421J6T7P` HealthKit 补丁，见 `n0wtide/WatchBridge@feat/healthkit-capability`）签名安装与 7 天续签。
 
 #### 保底路线（如果 Phase 0 探针发现免费账号 + 重签无法保留 HealthKit / 霸屏权限）
 - 手表端退回苹果原生「体能训练」记心率；
@@ -196,9 +196,9 @@ ClimbAttemptRecord ────┤
 
 ## 七、分阶段推进路线图与项目管理体系
 
-### Phase 0：最小技术风险探针（当前进行中）
+### Phase 0：最小技术风险探针（核心闭环已于 2026-12-02 通过，AC-4 待 2026-12-09 顺手验）
 - **只做一件事**：按 [phase0-probe.md](./specs/phase0-probe.md) 验证 `GitHub Actions macOS 编译未签名 IPA → WatchBridge 免费账号装入 Apple Watch SE → 读最近心率 + 30s HKWorkoutSession 霸屏写入健康 → 7 天覆盖重签`。
-- **意义**：用 1–2 天的验证把平台权限不确定性彻底归零；通过走「手表主路线」，受阻则无痛切到「PWA 保底路线」。
+- **结论**：2026-12-02 已在真机通过 AC-1 ~ AC-3，手表主路线确立；AC-4 于 2026-12-09 顺手核验，当前直接启动 Phase 1。
 
 ### Phase 1：第一阶段主战场 —— 数据采集全链路打磨（v0.1–v0.3）
 - 启用 `AOCI` 索引多模块代码与 SQLite Schema；

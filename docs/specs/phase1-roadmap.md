@@ -1,7 +1,7 @@
 # Phase 1 近期执行路线图（垂直切片规划）
 
 - **制定日期**：2026-12-01
-- **状态**：已确认路线图（待 Phase 0 真机收口后依次切片执行）
+- **状态**：已确认路线图（Phase 0 核心闭环已于 2026-12-02 真机通过，准备按切片启动）
 - **关联文档**：[Phase 0 探针规格](phase0-probe.md) · [整体骨架 v0.4](../architecture-skeleton.md) · [BACKLOG](../BACKLOG.md)
 
 ## 核心战略
@@ -11,16 +11,13 @@
 
 ---
 
-## 0. 明天（接上今天）：Phase 0 收口，一锤定音
-**唯一目标**：用小号把 `ClimbProbe` 装上 Apple Watch SE，验证权限与霸屏能力。
-1. **验小号**：在 `D:\Pi\tools\iloader-official\iloader-windows-x64.exe`（`v2.4.3`）用冷却激活后的小号登录，确认 `-22411` 已解除。
-2. **修 WatchBridge 登录**：若作者尚未发新版，花 15 分钟把 `iloader v2.4.3` 的那 2 行 macOS 请求头覆盖补丁移进 WatchBridge 源码本地编译一版。
-3. **上表实测（AC-2 ~ AC-3）**：确认 `Apple Mobile Device Service` 处于 `Running` → 装包 → 验证授权、读最近心率、30s `HKWorkoutSession` 抬腕霸屏及写入苹果健康。
-4. **记时间不干等**：记下首次安装时间，7 天后顺手测覆盖重签（AC-4）即可；只要 AC-2 ~ AC-3 通过，**立即启动 Phase 1**。
+## 0. 前置状态：Phase 0 核心闭环已通过（2026-12-02）
+- AC-1 ~ AC-3 已在 Apple Watch SE 真机全绿（免费小号 + 补丁版 `WatchBridge` `HK421J6T7P`），详见 [phase0-probe.md](phase0-probe.md) 与 [phase0.md](../retro/phase0.md)。
+- AC-4（7 天覆盖重签）不阻塞开发，2026-12-09 到期时用同一份原始 `ClimbProbe-unsigned.ipa` + 补丁版 `WatchBridge.exe` 顺手核验即可。
 
 ---
 
-## 1. 未来 2–3 周：Phase 1 四刀垂直切片
+## 1. 未来两天：Phase 1 四刀垂直切片
 
 ### Slice 1：搭好「收数据的桶」（本机 TS 后端 + SQLite + CI 升级）
 - **要做什么**：
