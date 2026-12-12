@@ -26,6 +26,10 @@ struct LayoutPreview {
         let complete = EntrySelection(angle: .vertical, bucket: .two)
         let continuing = EntrySelection(angle: .slightOverhang, route: line.problem)
 
+        var paused = draft
+        paused.setPaused(true, at: Date())
+        let longGym = GymRecord(id: "upper", name: "UPPER 攀岩（宝安壹方城店）", gradeBands: GymColorTemplate.upper.gradeBands)
+        let empty = ActiveClimbDraft(id: "empty", gym: longGym, startedAt: Date().addingTimeInterval(-138))
         let sheet = VStack(spacing: 12) {
             HStack(spacing: 12) {
                 face(small, 0) {
@@ -47,6 +51,14 @@ struct LayoutPreview {
                 grid(small, GymColorTemplate.upper.gradeBands[0], EntrySelection())
                 face(small, nil) {
                     EndTrainingConfirmation(draft: draft, layout: small, confirm: {}, cancel: {})
+                }
+            }
+            HStack(spacing: 12) {
+                ready(small, gym: longGym)
+                ready(small, gym: nil)
+                dashboard(empty, small)
+                face(small, nil) {
+                    EndTrainingConfirmation(draft: paused, layout: small, confirm: {}, cancel: {})
                 }
             }
             HStack(spacing: 12) {
@@ -98,6 +110,18 @@ struct LayoutPreview {
                 lines: draft.relay(from: []), index: index, canRestore: false,
                 newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
+        }
+    }
+
+    static func ready(_ l: WatchLayout, gym: GymRecord?) -> some View {
+        face(l, nil) {
+            WatchPreparation(
+                l: l, match: gym.map { ($0, 18.0) }, locating: false, accuracy: gym == nil ? "±42m" : "±6m",
+                locationHint: "附近未命中预置围栏", needsPermission: false, canRelocate: true,
+                authorized: gym != nil, waitingForStartLocation: false, busy: false,
+                sessionCount: gym == nil ? 2 : 0, pendingCount: gym == nil ? 2 : 0,
+                start: {}, allowLocation: {}, authorize: {}, pick: {}, add: {}, relocate: {}, retry: {}
+            }
         }
     }
 

@@ -6,10 +6,11 @@ struct EntrySelection: Equatable {
     var route: SyncProblemInput?
     var attemptID: String?
     var extended = false
+    var exactCount: Int?
 
     var continuing: Bool { route != nil }
     var summary: String {
-        let right = bucket?.title(continuing: continuing) ?? "_"
+        let right = exactCount.map { "\($0)把" } ?? bucket?.title(continuing: continuing) ?? "_"
         return "\(angle?.chineseLabel ?? "_") · \(right)"
     }
 }
@@ -153,7 +154,7 @@ struct RecordingGrid: View {
         let height = l.y(details == nil ? 28 : 25.5)
         let shape = RoundedRectangle(cornerRadius: l.x(9), style: .continuous)
         return Text(title)
-            .font(l.font(12, selected || project ? .bold : .medium))
+            .font(l.font(12, selected || project ? .semibold : .regular))
             .lineLimit(1).minimumScaleFactor(0.78)
             .foregroundStyle(text)
             .frame(maxWidth: .infinity).frame(height: height - l.y(3.5))

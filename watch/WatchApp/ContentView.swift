@@ -96,83 +96,17 @@ struct ContentView: View {
         let authorized = workout.canWriteWorkout
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: l.x(4)) {
-                    Circle().frame(width: l.x(6), height: l.x(6))
-                    if let match {
-                        Text(match.distance.map { "\(Int($0.rounded()))m" } ?? "手动")
-                    } else {
-                        Text(locating ? "定位中" : accuracy ?? "定位")
-                    }
-                }
-                .font(l.font(11, .semibold, rounded: true))
-                .foregroundStyle(match == nil ? Color.ember : .go)
-                .frame(maxWidth: l.x(86), alignment: .leading)
-                .frame(height: l.y(32))
-                .padding(.leading, l.x(3))
-
-                if let match {
-                    Text(match.gym.name)
-                        .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(height: l.y(30))
-                    WatchBandStrip(bands: match.gym.sortedGradeBands)
-                        .frame(height: l.y(19))
-                    HStack(spacing: 3) {
-                        Text(accuracy.map { "GPS \($0) ·" } ?? "")
-                        if authorized {
-                            Text("HealthKit 就绪")
-                        } else {
-                            Button("开启 HealthKit") { workout.requestAuthorization() }
-                                .foregroundStyle(Color.ember)
-                        }
-                    }
-                    .frame(height: l.y(18))
-                    pendingRow(l)
-                } else {
-                    Text(locating ? "正在定位岩馆" : "未匹配岩馆")
-                        .font(l.font(16, .bold)).foregroundStyle(Color.ember)
-                    Text(locationHint)
-                        .foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.72)
-                        .frame(height: l.y(17))
-                    pendingRow(l)
-                    Divider()
-                    HStack {
-                        Text(authorized ? "HealthKit 就绪" : "HealthKit 未授权")
-                        Spacer()
-                        if !authorized { Button("开启") { workout.requestAuthorization() }.foregroundStyle(Color.ember) }
-                    }
-                    .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
-                    .frame(height: l.y(24))
-                }
-
-                Button {
-                    if match != nil || locating { startClimbing() }
-                    else if location.authorization == .notDetermined { location.requestPermission() }
-                    else { sheet = .picker }
-                } label: {
-                    Text(match != nil || locating ? (waitingForStartLocation ? "正在定位…" : "开始训练") :
-                            (location.authorization == .notDetermined ? "允许定位" : "选择岩馆"))
-                        .font(l.font(13, .bold)).frame(maxWidth: .infinity).frame(height: l.y(38))
-                        .foregroundStyle(Color.black)
-                        .background(match == nil ? Color.chalk : Color.go, in: Capsule())
-                }
-                .disabled(waitingForStartLocation || workout.phase != .idle)
-                .padding(.top, l.y(6))
-
-                HStack(spacing: l.x(7)) {
-                    if match != nil || location.authorization == .notDetermined || locating {
-                        Button("切馆") { sheet = .picker }
-                    } else {
-                        Button("重新定位") { relocate() }.disabled(!location.isAuthorized)
-                    }
-                    Text("·")
-                    Button("+ 新馆") {
+                WatchPreparation(
+                    l: l, match: match, locating: locating, accuracy: accuracy, locationHint: locationHint,
+                    needsPermission: location.authorization == .notDetermined, canRelocate: location.isAuthorized,
+                    authorized: authorized, waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
+                    sessionCount: store.pendingSessions.count, pendingCount: store.pendingCount,
+                    start: startClimbing, allowLocation: location.requestPermission, authorize: workout.requestAuthorization,
+                    pick: { sheet = .picker }, add: {
                         if location.lastCoordinate == nil { locateIfPreparing() }
                         sheet = .add
-                    }
-                }
-                .frame(maxWidth: .infinity).frame(height: l.y(28))
-                .font(l.font(11)).foregroundStyle(Color.mist)
-
+                    }, relocate: relocate, retry: store.retryPendingUploads
+                )
                 VStack(alignment: .leading, spacing: 8) {
                     if match != nil && location.isAuthorized {
                         Button("重新定位") { relocate() }.foregroundStyle(Color.frost)
@@ -183,10 +117,10 @@ struct ContentView: View {
                     Text(workout.status)
                     Text(store.status)
                 }
-                .foregroundStyle(Color.mist).padding(.top, l.y(18)).padding(.bottom, 16)
+                .foregroundStyle(Color.mist).padding(.top, l.y(14)).padding(.bottom, 16)
+                .padding(.horizontal, l.x(10))
             }
             .font(l.font(10.5)).foregroundStyle(Color.mist)
-            .padding(.horizontal, l.x(10))
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -198,17 +132,6 @@ struct ContentView: View {
         case .error(let message): return "定位失败：\(message)"
         default: return "附近未命中预置围栏"
         }
-    }
-
-    private func pendingRow(_ l: WatchLayout) -> some View {
-        HStack {
-            Text("待同步 \(store.pendingSessions.count) 场")
-            Spacer()
-            if store.pendingCount > 0 {
-                Button("重传") { store.retryPendingUploads() }.foregroundStyle(Color.frost)
-            }
-        }
-        .frame(height: l.y(21))
     }
 
     private func relocate() {

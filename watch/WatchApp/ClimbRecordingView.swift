@@ -27,6 +27,8 @@ struct ClimbRecordingView: View {
     @State private var canRestore = false
     @State private var activity = 0
     @State private var lastSwipe = Date.distantPast
+    @State private var sleptAt: Date?
+    @State private var crownOffset = 0.0
 
     private var bands: [GradeBand] { draft.gym.sortedGradeBands }
     private var band: GradeBand? {
@@ -54,10 +56,12 @@ struct ClimbRecordingView: View {
 
     private var crown: Binding<Double> {
         Binding(get: {
-            Double(page == .core ? grade : (draft.counter == nil ? relayIndex : actionIndex))
+            Double(page == .core ? grade : (draft.counter == nil ? relayIndex : actionIndex)) + crownOffset
         }, set: { value in
             guard crownCount > 1, !resting else { return }
             let index = min(max(0, Int(value.rounded())), crownCount - 1)
+            // Keep fractional input until the next detent, including slow turns.
+            crownOffset = value - Double(index)
             if page == .core {
                 guard grade != index else { return }
                 let old = grade
@@ -98,16 +102,25 @@ struct ClimbRecordingView: View {
         .digitalCrownRotation(crown, from: 0, through: Double(max(1, crownCount - 1)), by: 1,
                               sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: crownCount, initial: true) { _, count in focused = count > 1 }
-        .onChange(of: page) { _, _ in focused = crownCount > 1 }
+        .onChange(of: page) { _, _ in
+            crownOffset = 0
+            focused = crownCount > 1
+        }
+        .onChange(of: draft.counter?.line.id) { crownOffset = 0 }
         .onChange(of: lines.map(\.id)) { _, ids in relayIndex = min(relayIndex, max(0, ids.count - 1)) }
         .onChange(of: ready) { _, active in
             if !active && (page == .core || page == .details) { home() }
         }
         .onChange(of: resting) { _, asleep in
             if asleep {
+                sleptAt = Date()
                 confirming = false
                 confirmUndo = false
                 if page == .core { home() }
+            } else {
+                // The watch may have suspended the timeout task while the screen was off.
+                if page == .details, let sleptAt, Date().timeIntervalSince(sleptAt) >= 3 { home() }
+                sleptAt = nil
             }
             touch()
         }
@@ -166,7 +179,10 @@ struct ClimbRecordingView: View {
                     }, chooseAngle: { angle in
                         select { $0.angle = $0.attemptID == nil && $0.angle == angle ? nil : angle }
                     }, chooseBucket: { bucket in
-                        select { $0.bucket = $0.attemptID == nil && $0.bucket == bucket ? nil : bucket }
+                        select {
+                            $0.exactCount = nil
+                            $0.bucket = $0.attemptID == nil && $0.bucket == bucket ? nil : bucket
+                        }
                     }, more: {
                         entry.extended.toggle()
                         feedback()
@@ -255,7 +271,8 @@ struct ClimbRecordingView: View {
             if store.update({ $0.counter?.count += 1; return true }) { feedback() }
         case 1:
             let route = counter.line.problem
-            entry = EntrySelection(angle: route.wallAngle, bucket: .completed(in: counter.count), route: route)
+            entry = EntrySelection(angle: route.wallAngle, bucket: .completed(in: counter.count), route: route,
+                                   exactCount: max(1, counter.count))
             if writePair() {
                 actionIndex = 0
                 feedback(.success)

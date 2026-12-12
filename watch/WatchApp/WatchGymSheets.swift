@@ -59,23 +59,3 @@ struct WatchAddGymSheet: View {
         }
     }
 }
-
-struct WatchBandStrip: View {
-    let bands: [GradeBand]
-
-    var body: some View {
-        HStack(spacing: 2.5) {
-            ForEach(bands) { band in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(band.tint)
-                    .overlay {
-                        if band.isBlack {
-                            RoundedRectangle(cornerRadius: 2).strokeBorder(Color.mist, lineWidth: 0.7)
-                        }
-                    }
-                    .frame(height: 7)
-                    .accessibilityLabel(Text(band.label))
-            }
-        }
-    }
-}
