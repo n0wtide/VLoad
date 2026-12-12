@@ -66,6 +66,7 @@ struct RecordingTests {
         }
         precondition(RelayLine.merging([], sessions: [payload(first)]).count == 1)
         precondition(RelayLine.merging([], sessions: [payload(second), payload(first)]).isEmpty)
+        precondition(RelayLine.merging([], sessions: [payload(first)], settled: [payload(second)]).isEmpty)
         let context = try WatchSyncProtocol.buildPhoneContext(
             projects: queue, gyms: [gym], ackedSessionIds: ["one"], ackedGymIds: []
         )

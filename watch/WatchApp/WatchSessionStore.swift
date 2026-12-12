@@ -191,7 +191,8 @@ final class WatchSessionStore: NSObject, ObservableObject {
             let remaining = pendingSessions.filter { !ackedSessions.contains($0.id) }
             if let data = context[wire.contextProblemsKey] as? Data {
                 let snapshot = try wire.decompressProjects(data)
-                let next = RelayLine.merging(snapshot, sessions: remaining.map(\.payload))
+                let confirmed = pendingSessions.filter { ackedSessions.contains($0.id) }
+                let next = RelayLine.merging(snapshot, sessions: remaining.map(\.payload), settled: confirmed.map(\.payload))
                 try disk.write(next, at: relayURL)
                 relay = next
             } else if remaining.count < pendingSessions.count {

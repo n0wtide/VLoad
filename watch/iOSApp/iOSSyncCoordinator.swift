@@ -50,6 +50,9 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
     private let disk = SyncDisk(folder: "VLoadiOS")
     private var projectURL: URL { disk.root.appendingPathComponent("projects.json") }
     private var remoteProjects: [RelayLine] = []
+    private var settledSessions: [SyncSessionPayload] {
+        sessions.compactMap { $0.status == .synced ? $0.payload : nil }
+    }
     private var cacheURL: URL { disk.root.appendingPathComponent("gyms-cache.json") }
     private var customCatalogURL: URL { disk.root.appendingPathComponent("custom-gyms-catalog.json") }
     private var gymsURL: URL { disk.root.appendingPathComponent("pending-gyms", isDirectory: true) }
@@ -87,7 +90,7 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
         do {
             remoteProjects = try disk.read([RelayLine].self, at: projectURL)
         } catch CocoaError.fileReadNoSuchFile {
-            remoteProjects = RelayLine.merging([], sessions: sessions.filter { $0.status == .synced }.map(\.payload))
+            remoteProjects = RelayLine.merging([], sessions: settledSessions)
         } catch {
             reportDiskError(error)
         }
@@ -240,7 +243,7 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
                 if pendingGyms[gymID] != nil { continue }
                 try await uploadSession(entry.payload, via: client)
                 if entry.status != .synced {
-                    try saveProjects(RelayLine.merging(remoteProjects, sessions: [entry.payload]))
+                    try saveProjects(RelayLine.merging(remoteProjects, sessions: [entry.payload], settled: settledSessions))
                 }
                 entry.status = .synced
                 entry.error = nil
@@ -355,7 +358,7 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
             let limit = WatchSyncProtocol.maximumACKs
             let pending = sessions.filter { $0.status != .synced }.map(\.payload)
             let context = try WatchSyncProtocol.buildPhoneContext(
-                projects: RelayLine.merging(remoteProjects, sessions: pending),
+                projects: RelayLine.merging(remoteProjects, sessions: pending, settled: settledSessions),
                 gyms: gyms,
                 ackedSessionIds: recentSessionACKs + Array(sessionIDs.prefix(limit - recentSessionACKs.count)),
                 ackedGymIds: recentGymACKs + Array(customIDs.prefix(limit - recentGymACKs.count))
