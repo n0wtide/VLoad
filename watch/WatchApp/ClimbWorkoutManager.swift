@@ -1,10 +1,6 @@
 import HealthKit
 import SwiftUI
 
-enum WorkoutPhase {
-    case idle, starting, running, finishing
-}
-
 @MainActor
 final class ClimbWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var phase: WorkoutPhase = .idle

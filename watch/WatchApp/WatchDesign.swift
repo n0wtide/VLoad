@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(watchOS)
 import WatchKit
+#endif
 
 /// All dimensions below are in the 162 × 197 pt design space. Keep the full hit
 /// areas on the actual Watch instead of rendering into a scaled-down bitmap.
@@ -93,11 +95,15 @@ struct PressFeedback: ButtonStyle {
 extension View {
     @ViewBuilder
     func watchDoubleTap(_ enabled: Bool = true) -> some View {
+        #if os(watchOS)
         if #available(watchOS 11.0, *) {
             self.handGestureShortcut(.primaryAction, isEnabled: enabled)
         } else {
             self
         }
+        #else
+        self
+        #endif
     }
 
     // A long press must never also send the tap (4 vs. the extended column).
@@ -117,6 +123,8 @@ extension View {
     }
 }
 
+#if os(watchOS)
 func feedback(_ type: WKHapticType = .click) {
     WKInterfaceDevice.current().play(type)
 }
+#endif

@@ -142,7 +142,7 @@ struct ClimbRecordingView: View {
         case .controls:
             WorkoutControls(draft: draft, layout: layout, phase: workout.phase, pause: togglePause, end: {
                 confirming = true
-            })
+            }, lock: { WKInterfaceDevice.current().enableWaterLock() })
         case .home:
             TrainingDashboard(
                 draft: draft, layout: layout, heartRate: workout.liveHeartRate,

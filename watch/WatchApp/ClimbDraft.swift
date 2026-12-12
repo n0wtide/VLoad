@@ -1,5 +1,9 @@
 import Foundation
 
+enum WorkoutPhase {
+    case idle, starting, running, finishing
+}
+
 struct WorkoutSummary: Codable {
     let startedAt: Date
     let endedAt: Date

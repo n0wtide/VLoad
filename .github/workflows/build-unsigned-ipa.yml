@@ -36,6 +36,20 @@ jobs:
             -o "$RUNNER_TEMP/recording-tests"
           "$RUNNER_TEMP/recording-tests"
 
+      - name: Render small and large SwiftUI layout fixtures
+        run: |
+          xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine}.swift \
+            watch/WatchApp/{ClimbDraft,WatchDesign,TrainingDashboard,RecordingGrid,WorkoutControls}.swift \
+            watch/Tests/LayoutPreview.swift -o "$RUNNER_TEMP/layout-preview"
+          "$RUNNER_TEMP/layout-preview" "$RUNNER_TEMP/watch-layout.png"
+
+      - name: Upload SwiftUI layout preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: Watch-layout-preview
+          path: ${{ runner.temp }}/watch-layout.png
+          retention-days: 7
+
       - name: Generate Xcode project
         run: |
           xcodegen generate --spec watch/project.yml --project watch

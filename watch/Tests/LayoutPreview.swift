@@ -1,0 +1,112 @@
+import AppKit
+import SwiftUI
+
+// Layout fixtures for design review on the Mac builder. No HealthKit or device data.
+@main
+@MainActor
+struct LayoutPreview {
+    static func main() throws {
+        _ = NSApplication.shared
+        let small = WatchLayout(size: CGSize(width: 162, height: 197))
+        let large = WatchLayout(size: CGSize(width: 198, height: 242))
+        let bands = GymColorTemplate.yanlang.gradeBands
+        let gym = GymRecord(id: "preview", name: "岩浪", gradeBands: bands)
+        var draft = ActiveClimbDraft(id: "preview", gym: gym, startedAt: Date().addingTimeInterval(-2743))
+        for i in [2, 2, 2, 4, 4, 4, 5, 5] {
+            _ = draft.record(band: bands[i], angle: .slab, bucket: .flash)
+        }
+        _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .project)
+        let line = draft.relay(from: [])[0]
+        var busy = draft
+        busy.counter = ProjectCounter(line: line, count: 5)
+        var detail = line.problem
+        detail.styles = [.power]
+        detail.techniques = [.crimp, .tension]
+        let partial = EntrySelection(angle: .vertical)
+        let complete = EntrySelection(angle: .vertical, bucket: .two)
+        let continuing = EntrySelection(angle: .slightOverhang, route: line.problem)
+
+        let sheet = VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                face(small, 0) {
+                    WorkoutControls(draft: draft, layout: small, phase: .running, pause: {}, end: {}, lock: {})
+                }
+                dashboard(draft, small)
+                grid(small, bands[5], EntrySelection())
+                grid(small, bands[5], complete, detail)
+            }
+            HStack(spacing: 12) {
+                grid(small, bands[5], partial)
+                grid(small, bands[5], EntrySelection(angle: .vertical, extended: true))
+                grid(small, bands[5], continuing)
+                dashboard(busy, small)
+            }
+            HStack(spacing: 12) {
+                dashboard(busy, small, index: 1)
+                dashboard(draft, small, dim: true)
+                grid(small, GymColorTemplate.upper.gradeBands[0], EntrySelection())
+                face(small, nil) {
+                    EndTrainingConfirmation(draft: draft, layout: small, confirm: {}, cancel: {})
+                }
+            }
+            HStack(spacing: 12) {
+                dashboard(draft, large)
+                grid(large, bands[7], EntrySelection())
+                grid(large, bands[2], complete, detail)
+            }
+        }
+        .padding(16)
+        .background(Color(vloadHex: "#171A1F"))
+        .environment(\.colorScheme, .dark)
+        .environment(\.locale, Locale(identifier: "zh_CN"))
+        let renderer = ImageRenderer(content: sheet)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+            fatalError("SwiftUI failed to render layout preview")
+        }
+        try data.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+    }
+
+    static func face<Content: View>(_ l: WatchLayout, _ page: Int?, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .frame(width: l.size.width, height: l.size.height)
+            .buttonStyle(PressFeedback())
+            .foregroundStyle(Color.chalk)
+            .background(Color.black)
+            .overlay(alignment: .topTrailing) {
+                Text("12:05").font(l.font(13, .semibold)).foregroundStyle(.white)
+                    .padding(.trailing, l.x(12)).padding(.top, l.y(9))
+            }
+            .overlay(alignment: .bottom) {
+                if let page {
+                    HStack(spacing: l.x(3)) {
+                        ForEach(0..<4) { i in
+                            Circle().fill(Color.white.opacity(i == page ? 1 : 0.3)).frame(width: l.x(4), height: l.x(4))
+                        }
+                    }
+                    .frame(height: l.y(15))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: l.x(28), style: .continuous))
+    }
+
+    static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false) -> some View {
+        face(l, 1) {
+            TrainingDashboard(
+                draft: draft, layout: l, heartRate: 112, calories: 341, dim: dim, still: true, ready: true,
+                lines: draft.relay(from: []), index: index, canRestore: false,
+                newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
+            )
+        }
+    }
+
+    static func grid(_ l: WatchLayout, _ band: GradeBand, _ entry: EntrySelection,
+                     _ details: SyncProblemInput? = nil) -> some View {
+        face(l, details == nil ? 2 : 3) {
+            RecordingGrid(layout: l, band: band, entry: entry, count: 2, details: details, pulse: false,
+                          still: true, back: {}, chooseAngle: { _ in }, chooseBucket: { _ in },
+                          more: {}, style: { _ in }, technique: { _ in })
+        }
+    }
+}

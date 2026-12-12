@@ -1,5 +1,4 @@
 import SwiftUI
-import WatchKit
 
 struct WorkoutControls: View {
     let draft: ActiveClimbDraft
@@ -7,6 +6,7 @@ struct WorkoutControls: View {
     let phase: WorkoutPhase
     let pause: () -> Void
     let end: () -> Void
+    let lock: () -> Void
     private var paused: Bool { draft.pausedAt != nil }
 
     var body: some View {
@@ -28,9 +28,7 @@ struct WorkoutControls: View {
             }
             .padding(.top, l.y(4))
             HStack(spacing: l.x(6)) {
-                control("防水锁", symbol: "drop.fill", tint: "#50CAFF", fill: "#103D54") {
-                    WKInterfaceDevice.current().enableWaterLock()
-                }
+                control("防水锁", symbol: "drop.fill", tint: "#50CAFF", fill: "#103D54", action: lock)
                 VStack(spacing: l.y(4)) {
                     VStack(spacing: 1) {
                         Text(status).foregroundStyle(paused ? Color.ember : .go)

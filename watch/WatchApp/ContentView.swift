@@ -54,17 +54,17 @@ struct ContentView: View {
             locateIfPreparing()
             store.retryPendingUploads()
         }
-        .onChange(of: scenePhase) { phase in
+        .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 store.retryPendingUploads()
                 locateIfPreparing()
             }
         }
-        .onChange(of: store.draft?.id) { id in
+        .onChange(of: store.draft?.id) { _, id in
             if id == nil { locateIfPreparing() }
         }
-        .onChange(of: location.authorization) { _ in locateIfPreparing() }
-        .onChange(of: location.state) { state in
+        .onChange(of: location.authorization) { locateIfPreparing() }
+        .onChange(of: location.state) { _, state in
             if waitingForStartLocation {
                 guard state != .locating else { return }
                 waitingForStartLocation = false
@@ -74,7 +74,7 @@ struct ContentView: View {
                 locateIfPreparing()
             }
         }
-        .onChange(of: store.gyms) { location.updateGyms($0) }
+        .onChange(of: store.gyms) { _, gyms in location.updateGyms(gyms) }
         .sheet(item: $sheet) { item in
             switch item {
             case .picker:
