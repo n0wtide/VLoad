@@ -112,12 +112,17 @@ export function renderInspectPage(params: {
                       ]
                         .filter(Boolean)
                         .join(" · ");
+                      const bucketLabel =
+                        attempt.isContinuation && attempt.attemptBucket === "flash"
+                          ? "1把(续)"
+                          : (ATTEMPT_BUCKET_LABELS[attempt.attemptBucket] ??
+                            attempt.attemptBucket);
 
                       return `
                         <tr class="${rowClass}">
                           <td><span class="pill" style="${badgeStyle}">${escapeHtml(attempt.problem.gradeLabel)}</span></td>
                           <td>${escapeHtml(WALL_ANGLE_LABELS[attempt.problem.wallAngle] ?? attempt.problem.wallAngle)}</td>
-                          <td>${escapeHtml(ATTEMPT_BUCKET_LABELS[attempt.attemptBucket] ?? attempt.attemptBucket)}</td>
+                          <td>${escapeHtml(bucketLabel)}</td>
                           <td>${escapeHtml(ATTEMPT_RESULT_LABELS[attempt.result] ?? attempt.result)}</td>
                           <td>${escapeHtml(tags || "—")}</td>
                           <td class="meta">${escapeHtml(statusNotes || attempt.recordedAt)}</td>
@@ -203,7 +208,7 @@ export function renderInspectPage(params: {
       <h1>VLoad 本机数据核对页</h1>
       <p class="meta">Schema 版本: <code>${escapeHtml(migrationVersion ?? "unknown")}</code> · 门店数: ${gyms.length} · 场次数: ${sessions.length}</p>
     </div>
-    <p class="meta"><a href="/api/health">/api/health</a> · <a href="/api/gyms">/api/gyms</a> · <a href="/api/sessions">/api/sessions</a></p>
+    <p class="meta"><a href="/api/health">/api/health</a> · <a href="/api/gyms">/api/gyms</a> · <a href="/api/problems?status=projecting">/api/problems</a> · <a href="/api/sessions">/api/sessions</a></p>
   </header>
 
   <section>

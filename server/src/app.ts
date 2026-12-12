@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { getCurrentMigrationVersion } from "./db/database.js";
 import {
   AppError,
@@ -8,6 +8,7 @@ import {
   getGymById,
   getSessionDetail,
   listGyms,
+  listProblems,
   listSessions,
   NotFoundError,
   syncSession,
@@ -19,7 +20,13 @@ import {
   gymUpdateSchema,
   syncSessionPayloadSchema,
 } from "./domain/schemas.js";
+import { PROBLEM_STATUSES } from "./domain/vocabulary.js";
 import { renderInspectPage } from "./web/inspect-page.js";
+
+const problemsQuerySchema = z.object({
+  gymId: z.string().trim().min(1).optional(),
+  status: z.enum(PROBLEM_STATUSES).optional(),
+});
 
 export function createApp(db: DatabaseSync): Hono {
   const app = new Hono();
@@ -82,6 +89,14 @@ export function createApp(db: DatabaseSync): Hono {
     const payload = syncSessionPayloadSchema.parse(body);
     const result = syncSession(db, payload);
     return c.json(result);
+  });
+
+  app.get("/api/problems", (c) => {
+    const query = problemsQuerySchema.parse({
+      gymId: c.req.query("gymId"),
+      status: c.req.query("status"),
+    });
+    return c.json({ ok: true, problems: listProblems(db, query) });
   });
 
   app.get("/api/sessions", (c) => {

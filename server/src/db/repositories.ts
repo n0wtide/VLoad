@@ -108,6 +108,22 @@ export interface SessionDetail extends SessionSummary {
   attempts: SessionAttemptDetail[];
 }
 
+export interface BoulderProblemRecord {
+  id: string;
+  gymId: string;
+  gradeCode: string;
+  gradeLabel: string;
+  nominalV: number | null;
+  effectiveV: number | null;
+  wallAngle: WallAngle;
+  styles: ClimbStyle[];
+  techniques: ClimbTechnique[];
+  status: ProblemStatus;
+  firstSeenAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SyncSessionResult {
   ok: true;
   sessionId: string;
@@ -150,6 +166,67 @@ function mapGymRow(row: GymRow): GymRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+interface BoulderProblemRow {
+  id: string;
+  gym_id: string;
+  grade_code: string;
+  grade_label: string;
+  nominal_v: number | null;
+  effective_v: number | null;
+  wall_angle: WallAngle;
+  styles_json: string;
+  techniques_json: string;
+  status: ProblemStatus;
+  first_seen_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapBoulderProblemRow(row: BoulderProblemRow): BoulderProblemRecord {
+  return {
+    id: row.id,
+    gymId: row.gym_id,
+    gradeCode: row.grade_code,
+    gradeLabel: row.grade_label,
+    nominalV: row.nominal_v,
+    effectiveV: row.effective_v,
+    wallAngle: row.wall_angle,
+    styles: JSON.parse(row.styles_json) as ClimbStyle[],
+    techniques: JSON.parse(row.techniques_json) as ClimbTechnique[],
+    status: row.status,
+    firstSeenAt: row.first_seen_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listProblems(
+  db: DatabaseSync,
+  filters?: { gymId?: string; status?: ProblemStatus }
+): BoulderProblemRecord[] {
+  const conditions: string[] = [];
+  const params: string[] = [];
+
+  if (filters?.gymId) {
+    conditions.push("gym_id = ?");
+    params.push(filters.gymId);
+  }
+  if (filters?.status) {
+    conditions.push("status = ?");
+    params.push(filters.status);
+  }
+
+  const whereClause =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const rows = db
+    .prepare(
+      `SELECT * FROM boulder_problems ${whereClause} ORDER BY updated_at DESC, first_seen_at DESC`
+    )
+    .all(...params) as unknown as BoulderProblemRow[];
+
+  return rows.map(mapBoulderProblemRow);
 }
 
 export function listGyms(db: DatabaseSync): GymRecord[] {

@@ -6,13 +6,17 @@
 - [x] 真机验收已实现的 `HKWorkoutSession` 结束时序，核对苹果健康写入、同步指标及错误回调。（Slice 2 已于 2026-12-02 在 Watch SE 真机通过 `47s` 验证）
 - [x] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查（`v0.1.1` 已启用并接入 `server-ci.yml`；SQLite DDL `server/migrations/0001_init.sql` 已索引于 `aoci.code.txt`）
 - [x] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架
-- [ ] 设计并定稿「接之前的」选中历史未完攀线路进入 Page 2 时的把数与完攀标记微交互
+- [x] 设计并定稿「接之前的」选中历史未完攀线路的交互闭环（已在 Slice 3 定稿为主屏底部表冠续磕队列 + 锁色直选把数）
 - [ ] 手表独立热身界面：5 条进度条依次填满 + 粒子流动渐变背景（按时间单调推进）
-- [ ] 手表主记录交互：全屏等级背景色 + 表冠切换 + 双页两列五项 + 即时落盘 + 顶部 1 键撤销
+- [ ] 手表主记录交互：纯黑背景 + `GradeAmbientBackground` 难度色光晕 + 无顶栏动态状态位 + 表冠唯一切色 + 双页高频 5 键 + 即时落盘 + 可逆撤销
 - [x] 真机验收已实现的 Watch → iPhone → Windows 离线恢复和幂等重推，以及自动认馆与坐标校准。（Slice 2 已于 2026-12-02 验证通过）
 - [ ] 通过现场照片校准普岚永新汇与方程式珠海的占位色标。
 - [ ] `server/src/index.ts` 启动打印 LAN IPv4 时过滤 `FlClash` / `Radmin VPN` 等虚拟网卡，优先显示真实 Wi-Fi / 热点地址。
 - [ ] 爬后 sRPE（1–10）收尾卡。
+- [ ] Watch 背景微纹理升级：将 `GradeAmbientBackground` 升级为远观氛围色雾、近看高密度 ASCII 点阵 / 粒子流场纹理（可与独立热身页粒子流动渐变统一打磨）。
+- [ ] Watch 训练主屏新增「距上条休息计时（Rest Timer）」（基于最近一条 `recordedAt` 计算，AOD 下低功耗展示）。
+- [ ] Watch 训练中基于岩馆电子围栏的「离馆防忘关训练」震动提醒。
+- [ ] iPhone 端爬后 15 分钟黄金窗口 sRPE 本地通知直达 `PostClimbSheet`（已填自动取消）与单条明细爬后纠错。
 
 ## Phase 2（负荷大脑与伤病闭环）
 - [ ] 岩馆（`Gym`）管理与跨馆硬度校准偏移量

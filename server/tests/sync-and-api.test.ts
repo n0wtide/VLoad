@@ -354,4 +354,155 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
     expect(html).toContain("黄 (5-6)");
     expect(html).toContain("直壁");
   });
+
+  it("Slice 3: queries projecting problems, completes cross-session continuation, and clears sRPE/notes idempotently", async () => {
+    const { app } = createTestContext();
+    const headers = { "content-type": "application/json" };
+
+    const problemId = "11111111-1111-4111-8111-111111111111";
+    const session1Id = "22222222-2222-4222-8222-222222222221";
+    const session2Id = "22222222-2222-4222-8222-222222222222";
+
+    const res1 = await app.request("/api/sync/session", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        session: {
+          id: session1Id,
+          gymId: "yanlang",
+          startedAt: "2026-12-03T18:00:00.000Z",
+          durationSec: 1800,
+          srpe: 7,
+          notes: "手指紧绷",
+        },
+        problems: [
+          {
+            id: problemId,
+            gymId: "yanlang",
+            gradeCode: "red",
+            gradeLabel: "红 (V4-V5)",
+            wallAngle: "steep_overhang",
+            styles: ["power"],
+            techniques: ["crimp"],
+            status: "projecting",
+            firstSeenAt: "2026-12-03T18:10:00.000Z",
+          },
+        ],
+        attempts: [
+          {
+            id: "33333333-3333-4333-8333-333333333331",
+            problemId,
+            attemptBucket: "project",
+            result: "unfinished",
+            isContinuation: false,
+            recordedAt: "2026-12-03T18:10:00.000Z",
+          },
+        ],
+      }),
+    });
+    expect(res1.status).toBe(200);
+
+    // Invalid status must be rejected with 400.
+    const invalidQuery = await app.request("/api/problems?status=invalid");
+    expect(invalidQuery.status).toBe(400);
+
+    // Projecting problem should be returned for yanlang and absent for other gyms.
+    const projectingRes = await app.request("/api/problems?status=projecting&gymId=yanlang");
+    expect(projectingRes.status).toBe(200);
+    const projectingBody = (await projectingRes.json()) as {
+      ok: boolean;
+      problems: Array<{ id: string; status: string; firstSeenAt: string }>;
+    };
+    expect(projectingBody.problems).toHaveLength(1);
+    expect(projectingBody.problems[0]?.id).toBe(problemId);
+
+    const otherGymRes = await app.request("/api/problems?status=projecting&gymId=banana-sz-houhai");
+    expect(otherGymRes.status).toBe(200);
+    expect(((await otherGymRes.json()) as { problems: unknown[] }).problems).toHaveLength(0);
+
+    // Session 2 continues the projecting problem and sends it in 1 attempt ("flash" bucket + isContinuation).
+    const res2 = await app.request("/api/sync/session", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        session: {
+          id: session2Id,
+          gymId: "yanlang",
+          startedAt: "2026-12-04T19:00:00.000Z",
+          durationSec: 2400,
+          srpe: 8,
+          notes: "续磕成功",
+        },
+        problems: [
+          {
+            id: problemId,
+            gymId: "yanlang",
+            gradeCode: "red",
+            gradeLabel: "红 (V4-V5)",
+            wallAngle: "steep_overhang",
+            styles: ["power", "technique"],
+            techniques: ["crimp", "tension"],
+            status: "sent",
+            firstSeenAt: "2026-12-04T19:15:00.000Z",
+          },
+        ],
+        attempts: [
+          {
+            id: "33333333-3333-4333-8333-333333333332",
+            problemId,
+            attemptBucket: "flash",
+            result: "sent",
+            isContinuation: true,
+            recordedAt: "2026-12-04T19:15:00.000Z",
+          },
+        ],
+      }),
+    });
+    expect(res2.status).toBe(200);
+
+    // Problem is no longer projecting, and original firstSeenAt from session 1 is preserved.
+    const afterContinue = (await (await app.request("/api/problems?status=projecting")).json()) as {
+      problems: unknown[];
+    };
+    expect(afterContinue.problems).toHaveLength(0);
+
+    const sentProblems = (await (await app.request("/api/problems?status=sent&gymId=yanlang")).json()) as {
+      problems: Array<{ firstSeenAt: string; styles: string[]; techniques: string[] }>;
+    };
+    expect(sentProblems.problems).toHaveLength(1);
+    expect(sentProblems.problems[0]?.firstSeenAt).toBe("2026-12-03T18:10:00.000Z");
+    expect(sentProblems.problems[0]?.styles).toEqual(["power", "technique"]);
+
+    // Inspect page renders "1把(续)" and "接之前的".
+    const html = await (await app.request("/")).text();
+    expect(html).toContain("1把(续)");
+    expect(html).toContain("接之前的");
+
+    // Re-sync session 2 clearing sRPE and notes back to null with syncVersion=2.
+    const clearRes = await app.request("/api/sync/session", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        session: {
+          id: session2Id,
+          gymId: "yanlang",
+          startedAt: "2026-12-04T19:00:00.000Z",
+          durationSec: 2400,
+          srpe: null,
+          notes: null,
+          syncVersion: 2,
+        },
+        problems: [],
+        attempts: [],
+      }),
+    });
+    expect(clearRes.status).toBe(200);
+    const detail = (await (await app.request(`/api/sessions/${session2Id}`)).json()) as {
+      session: { srpe: number | null; notes: string | null; syncVersion: number; activeAttemptCount: number };
+    };
+    expect(detail.session.srpe).toBeNull();
+    expect(detail.session.notes).toBeNull();
+    expect(detail.session.syncVersion).toBe(2);
+    expect(detail.session.activeAttemptCount).toBe(1);
+  });
 });
