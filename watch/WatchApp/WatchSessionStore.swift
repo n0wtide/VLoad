@@ -3,18 +3,6 @@ import OSLog
 import SwiftUI
 import WatchConnectivity
 
-struct ActiveClimbDraft: Codable {
-    let id: String
-    let gym: GymRecord
-    let startedAt: Date
-    var endedAt: Date?
-    var summary: WorkoutSummary?
-    var problems: [SyncProblemInput] = []
-    var attempts: [SyncAttemptInput] = []
-
-    var attemptCount: Int { attempts.filter { $0.undoneAt == nil }.count }
-}
-
 @MainActor
 final class WatchSessionStore: NSObject, ObservableObject {
     @Published private(set) var gyms = DefaultGyms.all
@@ -23,6 +11,10 @@ final class WatchSessionStore: NSObject, ObservableObject {
     @Published private(set) var pendingSessions: [QueuedWatchSession] = []
     @Published private(set) var pendingGyms: [GymRecord] = []
     @Published private(set) var manualGymID: String?
+
+    @Published private(set) var relay: [RelayLine] = []
+    @Published var recordingError: String?
+    private var relayURL: URL { disk.root.appendingPathComponent("relay.json") }
 
     private let logger = Logger(subsystem: "com.ming9od.climbprobe.watchkitapp", category: "sync")
     private let disk = SyncDisk(folder: "VLoadWatch")
@@ -44,9 +36,16 @@ final class WatchSessionStore: NSObject, ObservableObject {
         } catch {
             report(error)
         }
+        do {
+            relay = try disk.read([RelayLine].self, at: relayURL)
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+            report(error)
+        }
         pendingGyms = disk.load(GymRecord.self, from: gymsURL, onError: report)
         pendingSessions = disk.load(QueuedWatchSession.self, from: sessionsURL, onError: report)
         gyms = GymRecord.merging(gyms, with: pendingGyms)
+        relay = RelayLine.merging(relay, sessions: pendingSessions.map(\.payload))
 
         do {
             draft = try disk.read(ActiveClimbDraft.self, at: draftURL)
@@ -71,27 +70,10 @@ final class WatchSessionStore: NSObject, ObservableObject {
         return saveDraft(newDraft)
     }
 
-    func recordQuickAttempt(band: GradeBand, result: AttemptResult) {
-        guard var next = draft, next.endedAt == nil else { return }
-        let date = VLoadDateCodec.isoString()
-        let problem = SyncProblemInput(
-            id: UUID().uuidString.lowercased(), gymId: next.gym.id, gradeCode: band.code,
-            gradeLabel: band.label, nominalV: band.nominalVMidpoint, wallAngle: .vertical,
-            status: result == .sent ? .sent : .projecting, firstSeenAt: date
-        )
-        next.problems.append(problem)
-        next.attempts.append(SyncAttemptInput(
-            id: UUID().uuidString.lowercased(), problemId: problem.id,
-            attemptBucket: result == .sent ? .flash : .project, result: result, recordedAt: date
-        ))
-        _ = saveDraft(next)
-    }
-
-    func undoLastAttempt() {
-        guard var next = draft, next.endedAt == nil,
-              let index = next.attempts.lastIndex(where: { $0.undoneAt == nil }) else { return }
-        next.attempts[index].undoneAt = VLoadDateCodec.isoString()
-        _ = saveDraft(next)
+    @discardableResult
+    func update(_ change: (inout ActiveClimbDraft) -> Bool) -> Bool {
+        guard var next = draft, next.endedAt == nil, change(&next) else { return false }
+        return saveDraft(next)
     }
 
     func markEnded(at date: Date) -> Date? {
@@ -104,6 +86,8 @@ final class WatchSessionStore: NSObject, ObservableObject {
 
     func complete(_ summary: WorkoutSummary) {
         guard var draft, draft.endedAt != nil else { return }
+        var summary = summary
+        summary.durationSec = Int(draft.elapsed(at: summary.endedAt).rounded())
         do {
             // An existing outbox file can be newer than a draft left over after interrupted cleanup.
             if !pendingSessions.contains(where: { $0.id == draft.id }) {
@@ -125,6 +109,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
                 )
                 try disk.write(pending, at: file(pending.id, in: sessionsURL))
                 pendingSessions.append(pending)
+                relay = RelayLine.merging(relay, sessions: [payload])
             }
             try disk.remove(at: draftURL)
             manualGymID = nil
@@ -132,6 +117,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
             status = "场次已保存至手表待同步"
             retryPendingUploads()
         } catch {
+            recordingError = "场次仍在手表，请重试：\(error.localizedDescription)"
             report(error)
         }
     }
@@ -201,6 +187,17 @@ final class WatchSessionStore: NSObject, ObservableObject {
                 }
             }
 
+            // Persist the relay before deleting the last durable copy of an acknowledged session.
+            let remaining = pendingSessions.filter { !ackedSessions.contains($0.id) }
+            if let data = context[wire.contextProblemsKey] as? Data {
+                let snapshot = try wire.decompressProjects(data)
+                let next = RelayLine.merging(snapshot, sessions: remaining.map(\.payload))
+                try disk.write(next, at: relayURL)
+                relay = next
+            } else if remaining.count < pendingSessions.count {
+                try disk.write(relay, at: relayURL)
+            }
+
             var acknowledged = 0
             for pending in pendingSessions.filter({ ackedSessions.contains($0.id) }) {
                 if draft?.id == pending.id {
@@ -225,6 +222,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
             draft = next
             return true
         } catch {
+            recordingError = "草稿未能保存：\(error.localizedDescription)"
             report(error)
             return false
         }

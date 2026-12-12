@@ -6,6 +6,15 @@ final class ClimbProbeWatchDelegate: NSObject, WKApplicationDelegate {
     let workout = ClimbWorkoutManager()
     let store = WatchSessionStore()
 
+    override init() {
+        super.init()
+        workout.pauseChanged = { [weak self] paused, date in
+            guard let store = self?.store, let draft = store.draft,
+                  draft.endedAt == nil, (draft.pausedAt != nil) != paused else { return }
+            store.update { $0.setPaused(paused, at: date); return true }
+        }
+    }
+
     nonisolated func applicationDidFinishLaunching() {
         Task { @MainActor in
             if store.draft != nil { recoverWorkout() }

@@ -7,7 +7,6 @@ struct ContentView: View {
     @ObservedObject var store: WatchSessionStore
     @ObservedObject var location: WatchLocationMatcher
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selectedBand: GradeBand?
     @State private var sheet: GymSheet?
     @State private var waitingForStartLocation = false
 
@@ -25,17 +24,32 @@ struct ContentView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+        GeometryReader { proxy in
+            let layout = WatchLayout(size: proxy.size)
+            Group {
                 if let draft = store.draft {
-                    activeWorkout(draft)
+                    ClimbRecordingView(draft: draft, workout: workout, store: store, layout: layout) {
+                        finish(draft)
+                    }
+                    .id(draft.id)
                 } else {
-                    prepare
+                    prepare(layout)
                 }
             }
-            .padding(.horizontal, 4)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .background(Color.black)
+            .foregroundStyle(Color.chalk)
+            .buttonStyle(PressFeedback())
         }
-        .navigationTitle("ClimbProbe")
+        .ignoresSafeArea()
+        .alert("未能保存", isPresented: Binding(
+            get: { store.recordingError != nil },
+            set: { if !$0 { store.recordingError = nil } }
+        )) {
+            Button("知道了") { store.recordingError = nil }
+        } message: {
+            Text(store.recordingError ?? "")
+        }
         .onAppear {
             locateIfPreparing()
             store.retryPendingUploads()
@@ -76,112 +90,137 @@ struct ContentView: View {
         }
     }
 
-    private var prepare: some View {
-        Group {
-            if let match {
-                Text(match.gym.name).font(.headline)
-                if let distance = match.distance {
-                    Text("\(Int(distance.rounded())) m")
-                        .font(.caption2.monospacedDigit())
-                        .padding(4)
-                        .background(Color.gray.opacity(0.25), in: Capsule())
+    private func prepare(_ l: WatchLayout) -> some View {
+        let locating = location.state == .locating || (location.state == .idle && location.isAuthorized)
+        let accuracy = location.accuracyText?.replacingOccurrences(of: " ", with: "")
+        let authorized = workout.canWriteWorkout
+        return ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: l.x(4)) {
+                    Circle().frame(width: l.x(6), height: l.x(6))
+                    if let match {
+                        Text(match.distance.map { "\(Int($0.rounded()))m" } ?? "手动")
+                    } else {
+                        Text(locating ? "定位中" : accuracy ?? "定位")
+                    }
                 }
-                WatchBandStrip(bands: match.gym.sortedGradeBands)
-                Button("换馆") { sheet = .picker }
-                startButton
-            } else if location.state == .locating || (location.state == .idle && location.isAuthorized) {
-                if location.state == .locating { ProgressView("正在定位岩馆") }
-                startButton
-            } else {
-                Text("未匹配到附近岩馆").font(.headline)
-                Button("1. 手动选馆") { sheet = .picker }
-                Button("2. 添加新馆") {
-                    if location.lastCoordinate == nil { locateIfPreparing() }
-                    sheet = .add
-                }
-            }
+                .font(l.font(11, .semibold, rounded: true))
+                .foregroundStyle(match == nil ? Color.ember : .go)
+                .frame(maxWidth: l.x(86), alignment: .leading)
+                .frame(height: l.y(32))
+                .padding(.leading, l.x(3))
 
-            if let accuracy = location.accuracyText {
-                Text(accuracy).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            Divider()
-            if location.authorization == .notDetermined {
-                Button("允许定位") { location.requestPermission() }
-            } else if !location.isAuthorized {
-                Text("定位权限不可用").font(.caption2)
-            } else if case let .error(message) = location.state {
-                Text("定位失败：\(message)").font(.caption2)
-            }
-            if location.isAuthorized {
-                Button("重新定位") {
-                    waitingForStartLocation = false
-                    store.selectGymForNextWorkout(nil)
-                    locateIfPreparing()
+                if let match {
+                    Text(match.gym.name)
+                        .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(height: l.y(30))
+                    WatchBandStrip(bands: match.gym.sortedGradeBands)
+                        .frame(height: l.y(19))
+                    HStack(spacing: 3) {
+                        Text(accuracy.map { "GPS \($0) ·" } ?? "")
+                        if authorized {
+                            Text("HealthKit 就绪")
+                        } else {
+                            Button("开启 HealthKit") { workout.requestAuthorization() }
+                                .foregroundStyle(Color.ember)
+                        }
+                    }
+                    .frame(height: l.y(18))
+                    pendingRow(l)
+                } else {
+                    Text(locating ? "正在定位岩馆" : "未匹配岩馆")
+                        .font(l.font(16, .bold)).foregroundStyle(Color.ember)
+                    Text(locationHint)
+                        .foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.72)
+                        .frame(height: l.y(17))
+                    pendingRow(l)
+                    Divider()
+                    HStack {
+                        Text(authorized ? "HealthKit 就绪" : "HealthKit 未授权")
+                        Spacer()
+                        if !authorized { Button("开启") { workout.requestAuthorization() }.foregroundStyle(Color.ember) }
+                    }
+                    .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
+                    .frame(height: l.y(24))
                 }
-                .font(.caption2)
-                .disabled(location.state == .locating)
+
+                Button {
+                    if match != nil || locating { startClimbing() }
+                    else if location.authorization == .notDetermined { location.requestPermission() }
+                    else { sheet = .picker }
+                } label: {
+                    Text(match != nil || locating ? (waitingForStartLocation ? "正在定位…" : "开始训练") :
+                            (location.authorization == .notDetermined ? "允许定位" : "选择岩馆"))
+                        .font(l.font(13, .bold)).frame(maxWidth: .infinity).frame(height: l.y(38))
+                        .foregroundStyle(Color.black)
+                        .background(match == nil ? Color.chalk : Color.go, in: Capsule())
+                }
+                .disabled(waitingForStartLocation || workout.phase != .idle)
+                .padding(.top, l.y(6))
+
+                HStack(spacing: l.x(7)) {
+                    if match != nil || location.authorization == .notDetermined || locating {
+                        Button("切馆") { sheet = .picker }
+                    } else {
+                        Button("重新定位") { relocate() }.disabled(!location.isAuthorized)
+                    }
+                    Text("·")
+                    Button("+ 新馆") {
+                        if location.lastCoordinate == nil { locateIfPreparing() }
+                        sheet = .add
+                    }
+                }
+                .frame(maxWidth: .infinity).frame(height: l.y(28))
+                .font(l.font(11)).foregroundStyle(Color.mist)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    if match != nil && location.isAuthorized {
+                        Button("重新定位") { relocate() }.foregroundStyle(Color.frost)
+                    }
+                    if location.authorization == .notDetermined {
+                        Button("允许定位") { location.requestPermission() }.foregroundStyle(Color.frost)
+                    }
+                    Text(workout.status)
+                    Text(store.status)
+                }
+                .foregroundStyle(Color.mist).padding(.top, l.y(18)).padding(.bottom, 16)
             }
-            Text("待同步 \(store.pendingCount) 项").font(.caption)
-            Button("重传待同步") { store.retryPendingUploads() }
-                .disabled(store.pendingCount == 0)
-            Button("请求 HealthKit 授权") { workout.requestAuthorization() }
-            statusLine
+            .font(l.font(10.5)).foregroundStyle(Color.mist)
+            .padding(.horizontal, l.x(10))
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var locationHint: String {
+        if !location.isAuthorized { return "可手动选择或添加岩馆" }
+        switch location.state {
+        case .locating, .idle: return "可手动选择岩馆"
+        case .error(let message): return "定位失败：\(message)"
+        default: return "附近未命中预置围栏"
         }
     }
 
-    private var startButton: some View {
-        Button("开始攀岩") { startClimbing() }
-            .tint(.green)
-            .disabled(waitingForStartLocation || workout.phase != .idle)
+    private func pendingRow(_ l: WatchLayout) -> some View {
+        HStack {
+            Text("待同步 \(store.pendingSessions.count) 场")
+            Spacer()
+            if store.pendingCount > 0 {
+                Button("重传") { store.retryPendingUploads() }.foregroundStyle(Color.frost)
+            }
+        }
+        .frame(height: l.y(21))
     }
 
-    private func activeWorkout(_ draft: ActiveClimbDraft) -> some View {
-        let bands = draft.gym.sortedGradeBands
-        let band = selectedBand ?? bands.first
-        let recording = draft.endedAt == nil && workout.isWorkoutRunning
-        return Group {
-            Text(draft.gym.name).font(.headline)
-            if let summary = draft.summary {
-                Text("\(summary.durationSec) 秒").font(.title3.monospacedDigit())
-            } else if let endedAt = draft.endedAt {
-                Text("\(Int(endedAt.timeIntervalSince(draft.startedAt).rounded())) 秒")
-                    .font(.title3.monospacedDigit())
-            } else {
-                Text(workout.workoutStartDate ?? draft.startedAt, style: .timer).font(.title3.monospacedDigit())
-            }
-            Text("实时心率 \(workout.liveHeartRate.map { "\(Int($0.rounded())) BPM" } ?? "—")")
-                .font(.caption)
-            WatchBandStrip(bands: bands, selected: band) { selectedBand = $0 }
-            if let band {
-                Button("记一条完攀 Flash") { store.recordQuickAttempt(band: band, result: .sent) }
-                    .disabled(!recording)
-                Button("记一条未完攀") { store.recordQuickAttempt(band: band, result: .unfinished) }
-                    .disabled(!recording)
-            }
-            Text("已记录 \(draft.attemptCount) 条").font(.caption)
-            Button("撤销上一条") { store.undoLastAttempt() }
-                .disabled(!recording || draft.attemptCount == 0)
-            Button("结束并同步") { finish(draft) }
-                .tint(.red)
-                .disabled(workout.phase == .starting || workout.phase == .finishing)
-            statusLine
-        }
-    }
-
-    private var statusLine: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(workout.status)
-            Text(store.status)
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
+    private func relocate() {
+        waitingForStartLocation = false
+        store.selectGymForNextWorkout(nil)
+        locateIfPreparing()
     }
 
     private func start(at gym: GymRecord) {
         guard workout.phase == .idle else { return }
         let date = Date()
         guard store.startDraft(gym: gym, at: date) else { return }
-        selectedBand = nil
         workout.startWorkout(at: date)
     }
 

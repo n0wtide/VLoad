@@ -62,36 +62,20 @@ struct WatchAddGymSheet: View {
 
 struct WatchBandStrip: View {
     let bands: [GradeBand]
-    var selected: GradeBand? = nil
-    var select: ((GradeBand) -> Void)? = nil
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(bands) { band in
-                    if let select {
-                        Button { select(band) } label: { swatch(band) }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(band == selected ? .isSelected : [])
-                    } else {
-                        swatch(band)
+        HStack(spacing: 2.5) {
+            ForEach(bands) { band in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(band.tint)
+                    .overlay {
+                        if band.isBlack {
+                            RoundedRectangle(cornerRadius: 2).strokeBorder(Color.mist, lineWidth: 0.7)
+                        }
                     }
-                }
+                    .frame(height: 7)
+                    .accessibilityLabel(Text(band.label))
             }
         }
-    }
-
-    private func swatch(_ band: GradeBand) -> some View {
-        Text(band.colorName)
-            .font(.caption2.bold())
-            .foregroundStyle(Color(vloadHex: band.textColorHex))
-            .frame(minWidth: 24, minHeight: 32)
-            .padding(.horizontal, 2)
-            .background(Color(vloadHex: band.colorHex), in: RoundedRectangle(cornerRadius: 5))
-            .overlay {
-                RoundedRectangle(cornerRadius: 5)
-                    .strokeBorder(.white, lineWidth: band == selected ? 2 : 0)
-            }
-            .accessibilityLabel(Text(band.label))
     }
 }

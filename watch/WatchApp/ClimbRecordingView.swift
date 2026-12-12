@@ -1,0 +1,308 @@
+import SwiftUI
+import WatchKit
+
+@MainActor
+struct ClimbRecordingView: View {
+    enum Page: Int, CaseIterable { case controls, home, core, details }
+
+    let draft: ActiveClimbDraft
+    @ObservedObject var workout: ClimbWorkoutManager
+    @ObservedObject var store: WatchSessionStore
+    let layout: WatchLayout
+    let finish: () -> Void
+
+    @Environment(\.isLuminanceReduced) private var dim
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @FocusState private var focused: Bool
+    @State private var page: Page = .home
+    @State private var forward = true
+    @State private var grade = 0
+    @State private var relayIndex = 0
+    @State private var actionIndex = 0
+    @State private var entry = EntrySelection()
+    @State private var pulse = false
+    @State private var confirming = false
+    @State private var confirmUndo = false
+    @State private var canRestore = false
+    @State private var activity = 0
+    @State private var lastSwipe = Date.distantPast
+
+    private var bands: [GradeBand] { draft.gym.sortedGradeBands }
+    private var band: GradeBand? {
+        if let route = entry.route {
+            return bands.first { $0.code == route.gradeCode } ?? GradeBand(
+                code: route.gradeCode, colorName: route.gradeLabel, gymGradeLabel: nil, label: route.gradeLabel,
+                colorHex: "#888888", textColorHex: "#FFFFFF", nominalVMin: nil, nominalVMax: nil, sortOrder: -1
+            )
+        }
+        return bands.indices.contains(grade) ? bands[grade] : bands.first
+    }
+
+    private var ready: Bool { draft.canRecord && workout.phase == .running }
+    private var resting: Bool { dim || phase != .active }
+    private var still: Bool { resting || reduceMotion }
+    private var lines: [RelayLine] { draft.relay(from: store.relay) }
+    private var crownCount: Int {
+        guard ready && !pulse && !confirming else { return 0 }
+        switch page {
+        case .home: return draft.counter == nil ? lines.count : 3
+        case .core: return entry.continuing ? 0 : bands.count
+        default: return 0
+        }
+    }
+
+    private var crown: Binding<Double> {
+        Binding(get: {
+            Double(page == .core ? grade : (draft.counter == nil ? relayIndex : actionIndex))
+        }, set: { value in
+            guard crownCount > 1, !resting else { return }
+            let index = min(max(0, Int(value.rounded())), crownCount - 1)
+            if page == .core {
+                guard grade != index else { return }
+                let old = grade
+                grade = index
+                if entry.attemptID != nil && !writePair() { grade = old }
+            } else if draft.counter != nil {
+                actionIndex = index
+            } else {
+                relayIndex = index
+            }
+            touch()
+        })
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black
+            if confirming {
+                EndTrainingConfirmation(draft: draft, layout: layout, confirm: {
+                    confirming = false
+                    finish()
+                }, cancel: { confirming = false })
+                .frame(maxHeight: .infinity)
+                .transition(.opacity)
+            } else {
+                content
+                    .id(page)
+                    .transition(still ? .opacity : .push(from: forward ? .trailing : .leading))
+                    .frame(width: layout.size.width, height: layout.size.height)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(swipe)
+                indicators
+            }
+        }
+        .clipped()
+        .focusable(crownCount > 1)
+        .focused($focused)
+        .digitalCrownRotation(crown, from: 0, through: Double(max(1, crownCount - 1)), by: 1,
+                              sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .onChange(of: crownCount, initial: true) { _, count in focused = count > 1 }
+        .onChange(of: page) { _, _ in focused = crownCount > 1 }
+        .onChange(of: lines.map(\.id)) { _, ids in relayIndex = min(relayIndex, max(0, ids.count - 1)) }
+        .onChange(of: ready) { _, active in
+            if !active && (page == .core || page == .details) { home() }
+        }
+        .onChange(of: resting) { _, asleep in
+            if asleep {
+                confirming = false
+                confirmUndo = false
+                if page == .core { home() }
+            }
+            touch()
+        }
+        .task(id: activity) {
+            guard page == .core || page == .details else { return }
+            do { try await Task.sleep(for: .seconds(resting ? 3 : 12)) } catch { return }
+            home()
+        }
+        .task(id: pulse) {
+            guard pulse else { return }
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            pulse = false
+            if page == .core { go(.details) }
+        }
+        .task(id: canRestore) {
+            guard canRestore else { return }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            canRestore = false
+        }
+        .alert("撤销上一条？", isPresented: $confirmUndo) {
+            Button("撤销", role: .destructive) {
+                guard ready, store.update({ $0.undo() }) else { return }
+                canRestore = true
+                feedback()
+            }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page {
+        case .controls:
+            WorkoutControls(draft: draft, layout: layout, phase: workout.phase, pause: togglePause, end: {
+                confirming = true
+            })
+        case .home:
+            TrainingDashboard(
+                draft: draft, layout: layout, heartRate: workout.liveHeartRate,
+                calories: workout.capturedActiveKcal, dim: dim, still: still, ready: ready,
+                lines: lines, index: draft.counter == nil ? relayIndex : actionIndex, canRestore: canRestore,
+                newRoute: { begin(nil) }, selectLine: selectLine, projectAction: projectAction,
+                undo: {
+                    if ready && draft.lastActive != nil { confirmUndo = true }
+                },
+                restore: {
+                    if ready && store.update({ $0.restore() }) { canRestore = false; feedback() }
+                }
+            )
+        case .core, .details:
+            if let band {
+                RecordingGrid(
+                    layout: layout, band: band, entry: entry, count: draft.sends[band.code, default: 0],
+                    details: page == .details ? entry.attemptID.flatMap { draft.problem(for: $0) } : nil,
+                    pulse: pulse, still: still, back: {
+                        if page == .details { go(.core) } else { home() }
+                    }, chooseAngle: { angle in
+                        select { $0.angle = $0.attemptID == nil && $0.angle == angle ? nil : angle }
+                    }, chooseBucket: { bucket in
+                        select { $0.bucket = $0.attemptID == nil && $0.bucket == bucket ? nil : bucket }
+                    }, more: {
+                        entry.extended.toggle()
+                        feedback()
+                        touch()
+                    }, style: { toggle($0, in: \.styles) }, technique: { toggle($0, in: \.techniques) }
+                )
+                .allowsHitTesting(ready && !pulse)
+            }
+        }
+    }
+
+    @ViewBuilder private var indicators: some View {
+        let dots = HStack(spacing: layout.x(3)) {
+            ForEach(Page.allCases, id: \.rawValue) { item in
+                Circle().fill(Color.white.opacity(page == item ? 0.98 : 0.3))
+                    .frame(width: layout.x(4), height: layout.x(4))
+            }
+        }
+        .frame(width: layout.x(50), height: layout.y(15))
+        .contentShape(Rectangle())
+        if page == .details {
+            Button(action: home) { dots }.accessibilityLabel("完成，返回主屏").watchDoubleTap()
+        } else {
+            dots.allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    // Keep the crown on the visible page. A native pager keeps adjacent pages
+    // alive and can assign focus to the hidden grade or relay control.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 18).onEnded { value in
+            let dx = value.translation.width
+            guard !pulse, abs(dx) > 26, abs(dx) > abs(value.translation.height) * 1.4 else { return }
+            lastSwipe = Date()
+            switch (page, dx < 0) {
+            case (.controls, true): home()
+            case (.home, false): go(.controls)
+            case (.home, true): begin(nil)
+            case (.core, false): home()
+            case (.core, true) where entry.attemptID != nil: go(.details)
+            case (.details, false): go(.core)
+            case (.details, true): home()
+            default: break
+            }
+        }
+    }
+
+    private func touch() { activity &+= 1 }
+
+    private func go(_ next: Page) {
+        forward = next.rawValue > page.rawValue
+        withAnimation(still ? nil : .easeOut(duration: 0.23)) { page = next }
+        touch()
+    }
+
+    private func home() {
+        pulse = false
+        go(.home)
+        entry = EntrySelection()
+    }
+
+    private func begin(_ route: SyncProblemInput?) {
+        guard ready, draft.counter == nil, !bands.isEmpty else { return }
+        canRestore = false
+        entry = EntrySelection(angle: route?.wallAngle, route: route)
+        go(.core)
+    }
+
+    private func selectLine(_ line: RelayLine, hold: Bool) {
+        guard ready, draft.counter == nil else { return }
+        if hold {
+            if store.update({ $0.counter = ProjectCounter(line: line); return true }) {
+                actionIndex = 0
+                canRestore = false
+                feedback()
+            }
+        } else {
+            begin(line.problem)
+        }
+    }
+
+    private func projectAction() {
+        guard ready, let counter = draft.counter else { return }
+        switch actionIndex {
+        case 0:
+            if store.update({ $0.counter?.count += 1; return true }) { feedback() }
+        case 1:
+            let route = counter.line.problem
+            entry = EntrySelection(angle: route.wallAngle, bucket: .completed(in: counter.count), route: route)
+            if writePair() {
+                actionIndex = 0
+                feedback(.success)
+                go(.details)
+            }
+        default:
+            if store.update({ $0.counter = nil; return true }) { actionIndex = 0; feedback() }
+        }
+    }
+
+    private func select(_ change: (inout EntrySelection) -> Void) {
+        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+        touch()
+        let old = entry
+        change(&entry)
+        guard entry.angle != nil && entry.bucket != nil else { feedback(); return }
+        guard writePair() else { entry = old; feedback(.failure); return }
+        if old.attemptID == nil {
+            pulse = true
+            feedback(.success)
+        } else {
+            feedback()
+        }
+    }
+
+    private func writePair() -> Bool {
+        guard let band, let angle = entry.angle, let bucket = entry.bucket else { return false }
+        if let id = entry.attemptID {
+            return store.update { $0.correct(id, band: band, angle: angle, bucket: bucket) }
+        }
+        let saved = store.update { $0.record(band: band, angle: angle, bucket: bucket, continuing: entry.route) }
+        if saved { entry.attemptID = store.draft?.lastActive?.id }
+        return saved
+    }
+
+    private func toggle<T: Equatable>(_ value: T, in field: WritableKeyPath<SyncProblemInput, [T]>) {
+        guard let id = entry.attemptID, ready else { return }
+        touch()
+        feedback(store.update { $0.toggle(value, in: field, for: id) } ? .click : .failure)
+    }
+
+    private func togglePause() {
+        guard workout.phase == .running else { return }
+        let paused = draft.pausedAt == nil
+        if store.update({ $0.setPaused(paused, at: Date()); return true }) {
+            workout.setPaused(paused)
+            feedback()
+        }
+    }
+}

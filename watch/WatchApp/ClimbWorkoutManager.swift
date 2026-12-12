@@ -5,24 +5,6 @@ enum WorkoutPhase {
     case idle, starting, running, finishing
 }
 
-struct WorkoutSummary: Codable {
-    let startedAt: Date
-    let endedAt: Date
-    let durationSec: Int
-    let avgHr: Double?
-    let maxHr: Double?
-    let activeKcal: Double?
-
-    init(startedAt: Date, endedAt: Date, avgHr: Double? = nil, maxHr: Double? = nil, activeKcal: Double? = nil) {
-        self.startedAt = startedAt
-        self.endedAt = max(startedAt, endedAt)
-        durationSec = Int(self.endedAt.timeIntervalSince(startedAt).rounded())
-        self.avgHr = avgHr
-        self.maxHr = maxHr
-        self.activeKcal = activeKcal
-    }
-}
-
 @MainActor
 final class ClimbWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var phase: WorkoutPhase = .idle
@@ -30,7 +12,17 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var liveHeartRate: Double?
     @Published private(set) var status = "可先请求 HealthKit 授权"
 
-    var isWorkoutRunning: Bool { phase == .running }
+    var canWriteWorkout: Bool {
+        HKHealthStore.isHealthDataAvailable() &&
+            healthStore.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+    }
+
+    var pauseChanged: ((Bool, Date) -> Void)?
+
+    func setPaused(_ paused: Bool) {
+        guard phase == .running, let session else { return }
+        if paused { session.pause() } else { session.resume() }
+    }
 
     private let healthStore = HKHealthStore()
     private let heartRateType = HKQuantityType(.heartRate)
@@ -40,7 +32,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     private var lastHeartRateInterval: DateInterval?
     private var averageHeartRate: Double?
     private var maximumHeartRate: Double?
-    private var capturedActiveKcal: Double?
+    @Published private(set) var capturedActiveKcal: Double?
 
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
@@ -151,6 +143,9 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             readStatistics(from: builder)
             phase = .running
             status = "已恢复 HealthKit 训练"
+            if recovered.state == .running || recovered.state == .paused {
+                pauseChanged?(recovered.state == .paused, Date())
+            }
         } else {
             useLocalRecording(warning ?? "未找到可恢复的 HealthKit 训练")
         }
@@ -309,7 +304,9 @@ extension ClimbWorkoutManager: HKWorkoutSessionDelegate {
     ) {
         Task { @MainActor in
             guard workoutSession === session else { return }
-            if toState == .stopped {
+            if phase == .running && (toState == .paused || toState == .running) {
+                pauseChanged?(toState == .paused, date)
+            } else if toState == .stopped {
                 finishBuilder(at: date)
             } else if toState == .ended, phase != .finishing {
                 useLocalRecording("训练会话已结束")

@@ -1,0 +1,122 @@
+import SwiftUI
+import WatchKit
+
+/// All dimensions below are in the 162 × 197 pt design space. Keep the full hit
+/// areas on the actual Watch instead of rendering into a scaled-down bitmap.
+struct WatchLayout {
+    let size: CGSize
+    var scale: CGFloat { min(size.width / 162, size.height / 197) }
+    func x(_ pt: CGFloat) -> CGFloat { pt * size.width / 162 }
+    func y(_ pt: CGFloat) -> CGFloat { pt * size.height / 197 }
+    func font(_ size: CGFloat, _ weight: Font.Weight = .medium, rounded: Bool = false) -> Font {
+        .system(size: size * scale, weight: weight, design: rounded ? .rounded : .default)
+    }
+}
+
+extension Color {
+    static let chalk = Color(vloadHex: "#F4F6FA")
+    static let mist = Color(vloadHex: "#BBC5D4")
+    static let go = Color(vloadHex: "#45E68A")
+    static let ember = Color(vloadHex: "#FFCE72")
+    static let frost = Color(vloadHex: "#72D7FF")
+    static let graphite = Color(vloadHex: "#20242C")
+}
+
+extension GradeBand {
+    var tint: Color { Color(vloadHex: colorHex) }
+    var isBlack: Bool { code == "black" }
+    var shortLabel: String {
+        guard let gymGradeLabel, !gymGradeLabel.isEmpty else { return colorName }
+        let grade = gymGradeLabel == "V7-V7+" ? "V7+" : gymGradeLabel.replacingOccurrences(of: "-V", with: "-")
+        return "\(colorName) \(grade)"
+    }
+}
+
+struct GradeDot: View {
+    let band: GradeBand?
+    let size: CGFloat
+    var body: some View {
+        Circle().fill(band?.tint ?? .gray)
+            .overlay {
+                if band?.isBlack == true {
+                    Circle().strokeBorder(Color.chalk.opacity(0.9), lineWidth: max(1, size / 7))
+                }
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+struct GradeAmbientBackground: View {
+    let band: GradeBand
+    let still: Bool
+    @State private var breathing = false
+
+    private var strength: Double {
+        switch band.code {
+        case "white": return 0.12
+        case "yellow": return 0.16
+        case "red": return 0.20
+        default: return 0.27
+        }
+    }
+
+    var body: some View {
+        let tint = band.isBlack ? Color(vloadHex: "#7C8596") : band.tint
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            ZStack {
+                Color.black
+                RadialGradient(colors: [tint.opacity(strength), .clear],
+                               center: UnitPoint(x: 0.13, y: 0.08), startRadius: 0, endRadius: w * 0.74)
+                RadialGradient(colors: [tint.opacity(strength * 0.54), .clear],
+                               center: UnitPoint(x: 0.92, y: 0.88), startRadius: 0, endRadius: w * 0.62)
+                    .opacity(breathing ? 1 : 0.64)
+                    .animation(still ? nil : .easeInOut(duration: 4).repeatForever(autoreverses: true), value: breathing)
+            }
+        }
+        .onChange(of: still, initial: true) { _, stopped in breathing = !stopped }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+struct PressFeedback: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func watchDoubleTap(_ enabled: Bool = true) -> some View {
+        if #available(watchOS 11.0, *) {
+            self.handGestureShortcut(.primaryAction, isEnabled: enabled)
+        } else {
+            self
+        }
+    }
+
+    // A long press must never also send the tap (4 vs. the extended column).
+    func watchChoice(longLabel: String, tap: @escaping () -> Void, hold: @escaping () -> Void) -> some View {
+        contentShape(Rectangle())
+            .gesture(LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
+                .exclusively(before: TapGesture())
+                .onEnded { value in
+                    switch value {
+                    case .first: hold()
+                    case .second: tap()
+                    }
+                })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { tap() }
+            .accessibilityAction(named: Text(longLabel)) { hold() }
+    }
+}
+
+func feedback(_ type: WKHapticType = .click) {
+    WKInterfaceDevice.current().play(type)
+}
