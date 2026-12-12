@@ -48,6 +48,8 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
 
     private static let addressKey = "VLoadServerAddress"
     private let disk = SyncDisk(folder: "VLoadiOS")
+    private var projectURL: URL { disk.root.appendingPathComponent("projects.json") }
+    private var remoteProjects: [RelayLine] = []
     private var cacheURL: URL { disk.root.appendingPathComponent("gyms-cache.json") }
     private var customCatalogURL: URL { disk.root.appendingPathComponent("custom-gyms-catalog.json") }
     private var gymsURL: URL { disk.root.appendingPathComponent("pending-gyms", isDirectory: true) }
@@ -82,6 +84,13 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
         }
         sessions = disk.load(PhoneSessionEntry.self, from: sessionsURL, onError: reportDiskError)
         sortSessions()
+        do {
+            remoteProjects = try disk.read([RelayLine].self, at: projectURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            remoteProjects = RelayLine.merging([], sessions: sessions.filter { $0.status == .synced }.map(\.payload))
+        } catch {
+            reportDiskError(error)
+        }
         refreshGyms()
 
         if WCSession.isSupported() {
@@ -125,10 +134,16 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
         isSyncing = true
         defer { isSyncing = false }
         do {
-            let remote = try await ServerSyncClient(address: serverAddress).fetchGyms()
+            let client = try ServerSyncClient(address: serverAddress)
+            let remote = try await client.fetchGyms()
             try saveCatalog(remote)
-            serverStatus = "已拉取 \(remote.count) 家岩馆，将推送到手表"
-            sendWatchContext()
+            defer { sendWatchContext() }
+            do {
+                try saveProjects(await client.fetchProjects())
+                serverStatus = "已拉取 \(remote.count) 家岩馆、\(remoteProjects.count) 条待续线路"
+            } catch {
+                serverStatus = "岩馆已更新，保留原续磕队列：\(error.localizedDescription)"
+            }
         } catch {
             serverStatus = error.localizedDescription
         }
@@ -214,7 +229,8 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
             return entry.status != .synced
         }
         var synced = 0
-        for var entry in targets {
+        // Replay offline workouts in order so the last continuation wins.
+        for var entry in targets.reversed() {
             guard !Task.isCancelled else { return }
             do {
                 let gymID = entry.payload.session.gymId
@@ -223,6 +239,9 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
                 }
                 if pendingGyms[gymID] != nil { continue }
                 try await uploadSession(entry.payload, via: client)
+                if entry.status != .synced {
+                    try saveProjects(RelayLine.merging(remoteProjects, sessions: [entry.payload]))
+                }
                 entry.status = .synced
                 entry.error = nil
                 try saveSession(entry)
@@ -235,6 +254,7 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
                 do { try saveSession(entry) } catch { reportDiskError(error) }
             }
         }
+        if synced > 0 { sendWatchContext() }
         serverStatus = firstError ?? (synced > 0 ? "已同步 \(synced) 场训练" : "同步队列已检查")
     }
 
@@ -320,6 +340,11 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
         }
     }
 
+    private func saveProjects(_ next: [RelayLine]) throws {
+        try disk.write(next, at: projectURL)
+        remoteProjects = next
+    }
+
     private func sendWatchContext() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, watchPaired, watchInstalled else { return }
         do {
@@ -328,7 +353,9 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
             let customIDs = gyms.lazy.map(\.id).filter { $0.hasPrefix("custom-") && !recentGymACKs.contains($0) }
             let sessionIDs = sessions.lazy.map(\.id).filter { !recentSessionACKs.contains($0) }
             let limit = WatchSyncProtocol.maximumACKs
+            let pending = sessions.filter { $0.status != .synced }.map(\.payload)
             let context = try WatchSyncProtocol.buildPhoneContext(
+                projects: RelayLine.merging(remoteProjects, sessions: pending),
                 gyms: gyms,
                 ackedSessionIds: recentSessionACKs + Array(sessionIDs.prefix(limit - recentSessionACKs.count)),
                 ackedGymIds: recentGymACKs + Array(customIDs.prefix(limit - recentGymACKs.count))
@@ -336,6 +363,8 @@ final class iOSSyncCoordinator: NSObject, ObservableObject {
             try WCSession.default.updateApplicationContext(context)
             if context[WatchSyncProtocol.contextGymsLzfseKey] == nil {
                 watchStatus = "确认已推送，岩馆目录超过手表上下文容量"
+            } else if context[WatchSyncProtocol.contextProblemsKey] == nil {
+                watchStatus = "确认已推送，续磕队列超过手表上下文容量"
             }
         } catch {
             watchStatus = "推送手表失败：\(error.localizedDescription)"

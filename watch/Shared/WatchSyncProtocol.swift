@@ -11,6 +11,7 @@ public enum WatchSyncProtocol {
     public static let gymIdKey = "gymId"
     public static let gymJsonKey = "gymJson"
 
+    static let contextProblemsKey = "problemsLzfse"
     public static let contextGymsLzfseKey = "gymsLzfse"
     public static let contextAckedSessionIdsKey = "ackedSessionIds"
     public static let contextAckedGymIdsKey = "ackedGymIds"
@@ -48,21 +49,29 @@ public enum WatchSyncProtocol {
         return try JSONDecoder().decode([GymRecord].self, from: raw)
     }
 
-    public static func buildPhoneContext(
+    static func decompressProjects(_ data: Data) throws -> [RelayLine] {
+        let raw = try (data as NSData).decompressed(using: .lzfse) as Data
+        return try JSONDecoder().decode([RelayLine].self, from: raw)
+    }
+
+    static func buildPhoneContext(
+        projects: [RelayLine],
         gyms: [GymRecord],
         ackedSessionIds: [String],
         ackedGymIds: [String]
     ) throws -> [String: Any] {
         var context: [String: Any] = [
             contextGymsLzfseKey: try compressGyms(gyms),
+            contextProblemsKey: try (JSONEncoder().encode(projects) as NSData).compressed(using: .lzfse) as Data,
             contextAckedSessionIdsKey: Array(ackedSessionIds.prefix(maximumACKs)),
             contextAckedGymIdsKey: Array(ackedGymIds.prefix(maximumACKs)),
             contextUpdatedAtKey: VLoadDateCodec.isoString()
         ]
-        let encoded = try PropertyListSerialization.data(fromPropertyList: context, format: .binary, options: 0)
-        if encoded.count > contextByteBudget {
-            // Keep acknowledgements flowing and leave the Watch's cached catalogue intact.
-            context.removeValue(forKey: contextGymsLzfseKey)
+        // Omit whole catalogues only: a partial snapshot looks like completed routes on Watch.
+        for key in [contextProblemsKey, contextGymsLzfseKey] {
+            let encoded = try PropertyListSerialization.data(fromPropertyList: context, format: .binary, options: 0)
+            guard encoded.count > contextByteBudget else { break }
+            context.removeValue(forKey: key)
         }
         return context
     }

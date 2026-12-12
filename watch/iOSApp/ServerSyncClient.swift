@@ -43,6 +43,24 @@ struct ServerSyncClient {
         return try JSONDecoder().decode(GymList.self, from: data).gyms
     }
 
+    func fetchProjects() async throws -> [RelayLine] {
+        struct Row: Decodable {
+            let line: RelayLine
+            enum Keys: CodingKey { case lastAttemptAt }
+
+            init(from decoder: Decoder) throws {
+                let route = try SyncProblemInput(from: decoder)
+                let fields = try decoder.container(keyedBy: Keys.self)
+                let last = try fields.decodeIfPresent(String.self, forKey: .lastAttemptAt)
+                let time = VLoadDateCodec.date(last ?? route.firstSeenAt ?? "")
+                line = RelayLine(problem: route, lastAttempt: time ?? .distantPast)
+            }
+        }
+        struct Response: Decodable { let problems: [Row] }
+        let data = try await request("api/problems", query: [URLQueryItem(name: "status", value: "projecting")])
+        return try JSONDecoder().decode(Response.self, from: data).problems.map(\.line)
+    }
+
     // A conflict means this stable ID already exists on the server.
     func createGym(_ gym: GymCreateRequest) async throws {
         _ = try await request(
@@ -61,12 +79,12 @@ struct ServerSyncClient {
     }
 
     private func request(
-        _ path: String, method: String = "GET", body: Data? = nil, expectedStatuses: Set<Int> = [200]
+        _ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil, expectedStatuses: Set<Int> = [200]
     ) async throws -> Data {
         let url = path.split(separator: "/").reduce(baseURL) { url, component in
             url.appendingPathComponent(String(component))
         }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         request.httpMethod = method
         request.httpBody = body
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }

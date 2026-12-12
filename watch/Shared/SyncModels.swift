@@ -356,14 +356,14 @@ public struct SyncSessionInput: Codable, Equatable {
 public struct SyncProblemInput: Codable, Equatable {
     public let id: String
     public let gymId: String?
-    public let gradeCode: String
-    public let gradeLabel: String
-    public let nominalV: Double?
-    public let effectiveV: Double?
-    public let wallAngle: WallAngle
-    public let styles: [ClimbStyle]
-    public let techniques: [ClimbTechnique]
-    public let status: ProblemStatus
+    public var gradeCode: String
+    public var gradeLabel: String
+    public var nominalV: Double?
+    public var effectiveV: Double?
+    public var wallAngle: WallAngle
+    public var styles: [ClimbStyle]
+    public var techniques: [ClimbTechnique]
+    public var status: ProblemStatus
     public let firstSeenAt: String?
 
     public init(
@@ -396,8 +396,8 @@ public struct SyncProblemInput: Codable, Equatable {
 public struct SyncAttemptInput: Codable, Equatable, Identifiable {
     public let id: String
     public let problemId: String
-    public let attemptBucket: AttemptBucket
-    public let result: AttemptResult
+    public var attemptBucket: AttemptBucket
+    public var result: AttemptResult
     public let isContinuation: Bool
     public let recordedAt: String
     public var undoneAt: String?
@@ -511,6 +511,10 @@ public enum VLoadDateCodec {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
+
+    static func date(_ value: String) -> Date? {
+        formatterWithFractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+    }
 
     public static func isoString(from date: Date = Date()) -> String {
         formatterWithFractional.string(from: date)

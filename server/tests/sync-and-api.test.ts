@@ -402,6 +402,11 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
     });
     expect(res1.status).toBe(200);
 
+    const initialProject = await app.request("/api/problems?status=projecting");
+    expect(await initialProject.json()).toMatchObject({
+      problems: [{ lastAttemptAt: "2026-12-03T18:10:00.000Z" }],
+    });
+
     // Invalid status must be rejected with 400.
     const invalidQuery = await app.request("/api/problems?status=invalid");
     expect(invalidQuery.status).toBe(400);
@@ -459,6 +464,15 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
       }),
     });
     expect(res2.status).toBe(200);
+
+    // Replay the old session after the send, e.g. a delayed phone retry.
+    const replay = await app.request("/api/sync/session", {
+      method: "POST", headers, body: JSON.stringify({
+        session: { id: session1Id, gymId: "yanlang", startedAt: "2026-12-03T18:00:00.000Z" },
+        problems: projectingBody.problems,
+      }),
+    });
+    expect(replay.status).toBe(200);
 
     // Problem is no longer projecting, and original firstSeenAt from session 1 is preserved.
     const afterContinue = (await (await app.request("/api/problems?status=projecting")).json()) as {

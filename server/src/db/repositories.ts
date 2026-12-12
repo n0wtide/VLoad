@@ -120,6 +120,7 @@ export interface BoulderProblemRecord {
   techniques: ClimbTechnique[];
   status: ProblemStatus;
   firstSeenAt: string;
+  lastAttemptAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -180,6 +181,7 @@ interface BoulderProblemRow {
   techniques_json: string;
   status: ProblemStatus;
   first_seen_at: string;
+  last_attempt_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -197,6 +199,7 @@ function mapBoulderProblemRow(row: BoulderProblemRow): BoulderProblemRecord {
     techniques: JSON.parse(row.techniques_json) as ClimbTechnique[],
     status: row.status,
     firstSeenAt: row.first_seen_at,
+    lastAttemptAt: row.last_attempt_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -222,7 +225,11 @@ export function listProblems(
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const rows = db
     .prepare(
-      `SELECT * FROM boulder_problems ${whereClause} ORDER BY updated_at DESC, first_seen_at DESC`
+      `SELECT p.*, (SELECT a.recorded_at FROM climb_attempts a
+          WHERE a.problem_id = p.id AND a.undone_at IS NULL
+          ORDER BY julianday(a.recorded_at) DESC LIMIT 1) AS last_attempt_at
+        FROM boulder_problems p ${whereClause}
+        ORDER BY julianday(COALESCE(last_attempt_at, first_seen_at)) DESC, p.id`
     )
     .all(...params) as unknown as BoulderProblemRow[];
 
@@ -429,6 +436,12 @@ export function syncSession(
     const checkProblemStmt = db.prepare(
       "SELECT id FROM boulder_problems WHERE id = ?"
     );
+    // A late upload/retry still owns its attempts, never a newer session's shared route.
+    const hasNewerSession = db.prepare(`
+      SELECT 1 FROM climb_attempts a JOIN sessions s ON s.id = a.session_id
+      WHERE a.problem_id = ? AND a.session_id <> ? AND a.undone_at IS NULL
+        AND julianday(s.started_at) > julianday(?) LIMIT 1
+    `);
     const upsertProblemStmt = db.prepare(`
       INSERT INTO boulder_problems (
         id,
@@ -473,6 +486,9 @@ export function syncSession(
         | { id: string }
         | undefined;
       if (existingProblem) {
+        if (hasNewerSession.get(problem.id, payload.session.id, payload.session.startedAt)) {
+          continue;
+        }
         problemsUpdated += 1;
       } else {
         problemsCreated += 1;
