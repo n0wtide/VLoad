@@ -29,6 +29,13 @@ jobs:
           xcodebuild -version
           brew install xcodegen
 
+      - name: Exercise Watch recording and relay rules
+        run: |
+          xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine,WatchSyncProtocol}.swift \
+            watch/WatchApp/ClimbDraft.swift watch/Tests/RecordingTests.swift \
+            -o "$RUNNER_TEMP/recording-tests"
+          "$RUNNER_TEMP/recording-tests"
+
       - name: Generate Xcode project
         run: |
           xcodegen generate --spec watch/project.yml --project watch
