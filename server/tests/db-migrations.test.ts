@@ -41,7 +41,7 @@ describe("SQLite migrations and gym seeds (AC-1)", () => {
       "sessions",
     ]);
 
-    expect(getCurrentMigrationVersion(db)).toBe("0002_upper_seed_geofences");
+    expect(getCurrentMigrationVersion(db)).toBe("0003_attempt_count");
 
     const gyms = listGyms(db);
     expect(gyms).toHaveLength(18);

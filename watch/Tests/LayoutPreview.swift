@@ -12,19 +12,21 @@ struct LayoutPreview {
         let bands = GymColorTemplate.yanlang.gradeBands
         let gym = GymRecord(id: "preview", name: "岩浪", gradeBands: bands)
         var draft = ActiveClimbDraft(id: "preview", gym: gym, startedAt: Date().addingTimeInterval(-2743))
-        for i in [2, 2, 2, 4, 4, 4, 5, 5] {
+        for i in [1, 2, 2, 4, 4, 4, 5, 5] {
             _ = draft.record(band: bands[i], angle: .slab, bucket: .flash)
         }
-        _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .project)
+        _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .three, result: .unfinished, attemptCount: 3)
         let line = draft.relay(from: [])[0]
         var busy = draft
-        busy.counter = ProjectCounter(line: line, count: 5)
+        busy.counter = ProjectCounter(line: line, count: 2, priorCount: 3)
         var detail = line.problem
         detail.styles = [.power]
         detail.techniques = [.crimp, .tension]
         let partial = EntrySelection(angle: .vertical)
         let complete = EntrySelection(angle: .vertical, bucket: .two)
         let continuing = EntrySelection(angle: .slightOverhang, route: line.problem)
+        let unfinished = EntrySelection(angle: .vertical, result: .unfinished, unfinishedMode: true)
+        let unfinishedMore = EntrySelection(angle: .vertical, bucket: .gt7, result: .unfinished, unfinishedMode: true, unfinishedExtended: true, exactCount: 8)
 
         var paused = draft
         paused.setPaused(true, at: Date())
@@ -63,7 +65,8 @@ struct LayoutPreview {
             }
             HStack(spacing: 12) {
                 dashboard(draft, large)
-                grid(large, bands[7], EntrySelection())
+                grid(large, bands[7], unfinished)
+                grid(large, bands[2], unfinishedMore)
                 grid(large, bands[2], complete, detail)
             }
         }
@@ -106,7 +109,7 @@ struct LayoutPreview {
     static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false) -> some View {
         face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: 112, calories: 341, dim: dim, still: true, ready: true,
+                draft: draft, layout: l, heartRate: 112, calories: 3, dim: dim, still: true, ready: true,
                 lines: draft.relay(from: []), index: index, canRestore: false,
                 newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
@@ -130,7 +133,8 @@ struct LayoutPreview {
         face(l, details == nil ? 2 : 3) {
             RecordingGrid(layout: l, band: band, entry: entry, count: 2, details: details, pulse: false,
                           still: true, back: {}, chooseAngle: { _ in }, chooseBucket: { _ in },
-                          more: {}, style: { _ in }, technique: { _ in })
+                          more: {}, startUnfinished: {}, chooseUnfinishedCount: { _ in }, moreUnfinished: {},
+                          style: { _ in }, technique: { _ in })
         }
     }
 }

@@ -25,6 +25,24 @@ struct WorkoutSummary: Codable {
 struct ProjectCounter: Codable, Equatable {
     let line: RelayLine
     var count = 0
+    var priorCount = 0
+
+    var totalCount: Int { priorCount + count }
+
+    init(line: RelayLine, count: Int = 0, priorCount: Int = 0) {
+        self.line = line
+        self.count = max(0, count)
+        self.priorCount = max(0, priorCount)
+    }
+
+    enum CodingKeys: String, CodingKey { case line, count, priorCount }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        line = try c.decode(RelayLine.self, forKey: .line)
+        count = max(0, try c.decodeIfPresent(Int.self, forKey: .count) ?? 0)
+        priorCount = max(0, try c.decodeIfPresent(Int.self, forKey: .priorCount) ?? 0)
+    }
 }
 
 extension AttemptBucket {
@@ -62,7 +80,9 @@ struct ActiveClimbDraft: Codable {
     var pausedAt: Date?
     private(set) var pausedDuration: TimeInterval?
     var counter: ProjectCounter?
+    var savedCounters: [String: ProjectCounter]?
     private(set) var previousRoutes: [String: SyncProblemInput]?
+    private(set) var previousCounters: [String: ProjectCounter]?
     private(set) var undoSnapshot: SyncProblemInput?
 
     private var undoneID: String?
@@ -105,14 +125,75 @@ struct ActiveClimbDraft: Codable {
     }
 
     func relay(from prior: [RelayLine]) -> [RelayLine] {
+        let priorById = Dictionary(prior.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
+            RelayLine.newestFirst(a, b) ? a : b
+        })
         let touched = Set(attempts.filter { $0.undoneAt == nil }.map(\.problemId))
         let candidates = prior.filter { $0.problem.gymId == gym.id && !touched.contains($0.id) }
         let current = problems.compactMap { route -> RelayLine? in
             guard route.status == .projecting,
                   let attempt = attempts.last(where: { $0.problemId == route.id && $0.undoneAt == nil }) else { return nil }
-            return RelayLine(problem: route, lastAttempt: VLoadDateCodec.date(attempt.recordedAt) ?? startedAt)
+            let currentTries = attempts
+                .filter { $0.problemId == route.id && $0.undoneAt == nil }
+                .reduce(0) { $0 + $1.effectiveAttemptCount }
+            let priorTries = priorById[route.id]?.priorAttempts ?? 0
+            return RelayLine(
+                problem: route,
+                lastAttempt: VLoadDateCodec.date(attempt.recordedAt) ?? startedAt,
+                priorAttempts: priorTries + currentTries
+            )
         }
         return current.sorted(by: RelayLine.newestFirst) + candidates
+    }
+
+    mutating func startCounter(for line: RelayLine) -> Bool {
+        guard canRecord, counter == nil else { return false }
+        let saved = savedCounters?[line.id]?.count ?? 0
+        counter = ProjectCounter(line: line, count: saved, priorCount: line.priorAttempts)
+        return true
+    }
+
+    mutating func incrementCounter() -> Bool {
+        guard canRecord, var active = counter else { return false }
+        active.count += 1
+        counter = active
+        if savedCounters == nil { savedCounters = [:] }
+        savedCounters?[active.line.id] = active
+        return true
+    }
+
+    mutating func exitCounter() -> Bool {
+        guard let active = counter else { return false }
+        if active.count > 0 {
+            if savedCounters == nil { savedCounters = [:] }
+            savedCounters?[active.line.id] = active
+        }
+        counter = nil
+        return true
+    }
+
+    /// Persist unsaved project-counter tries as unfinished continuation attempts before ending a workout.
+    mutating func flushSavedCounters(at now: Date) {
+        if counter != nil { _ = exitCounter() }
+        guard let pending = savedCounters, !pending.isEmpty else { return }
+        let time = VLoadDateCodec.isoString(from: now)
+        for saved in pending.values.sorted(by: { $0.line.id < $1.line.id }) where saved.count > 0 {
+            let current = problems.first { $0.id == saved.line.id } ?? saved.line.problem
+            guard current.gymId == gym.id, current.status == .projecting else { continue }
+            if !problems.contains(where: { $0.id == current.id }) {
+                problems.append(current)
+            }
+            attempts.append(SyncAttemptInput(
+                id: UUID().uuidString.lowercased(),
+                problemId: current.id,
+                attemptBucket: .completed(in: saved.count),
+                result: .unfinished,
+                isContinuation: true,
+                recordedAt: time,
+                attemptCount: saved.count
+            ))
+        }
+        savedCounters = nil
     }
 
     func problem(for attemptID: String) -> SyncProblemInput? {
@@ -122,12 +203,16 @@ struct ActiveClimbDraft: Codable {
 
     /// One local transaction per selection pair, never one problem per continuation.
     mutating func record(
-        band: GradeBand, angle: WallAngle, bucket: AttemptBucket, continuing route: SyncProblemInput? = nil,
+        band: GradeBand, angle: WallAngle, bucket: AttemptBucket,
+        result: AttemptResult? = nil, attemptCount: Int? = nil,
+        continuing route: SyncProblemInput? = nil,
         at now: Date = Date()
     ) -> Bool {
         guard canRecord else { return false }
         let time = VLoadDateCodec.isoString(from: now)
         let attemptID = UUID().uuidString.lowercased()
+        let resolvedResult = result ?? (bucket == .project ? .unfinished : .sent)
+        let resolvedCount = attemptCount ?? bucket.defaultCount
         var problem: SyncProblemInput
         if let route {
             let current = problems.first { $0.id == route.id } ?? route
@@ -142,24 +227,34 @@ struct ActiveClimbDraft: Codable {
                 gradeLabel: band.label, nominalV: band.nominalVMidpoint, wallAngle: angle, firstSeenAt: time
             )
         }
-        problem.status = bucket == .project ? .projecting : .sent
+        problem.status = resolvedResult == .unfinished ? .projecting : .sent
         if let index = problems.firstIndex(where: { $0.id == problem.id }) {
             problems[index] = problem
         } else {
             problems.append(problem)
         }
+        if let saved = savedCounters?.removeValue(forKey: problem.id) {
+            if previousCounters == nil { previousCounters = [:] }
+            previousCounters?[attemptID] = saved
+        }
         attempts.append(SyncAttemptInput(
             id: attemptID, problemId: problem.id, attemptBucket: bucket,
-            result: bucket == .project ? .unfinished : .sent, isContinuation: route != nil, recordedAt: time
+            result: resolvedResult, isContinuation: route != nil, recordedAt: time,
+            attemptCount: resolvedCount
         ))
         undoSnapshot = nil
         counter = nil
         return true
     }
 
-    mutating func correct(_ id: String, band: GradeBand, angle: WallAngle, bucket: AttemptBucket) -> Bool {
+    mutating func correct(
+        _ id: String, band: GradeBand, angle: WallAngle, bucket: AttemptBucket,
+        result: AttemptResult? = nil, attemptCount: Int? = nil
+    ) -> Bool {
         guard canRecord, lastActive?.id == id, let i = attempts.firstIndex(where: { $0.id == id }),
               let p = problems.firstIndex(where: { $0.id == attempts[i].problemId }) else { return false }
+        let resolvedResult = result ?? (bucket == .project ? .unfinished : .sent)
+        let resolvedCount = attemptCount ?? bucket.defaultCount
         if !attempts[i].isContinuation {
             guard gym.gradeBands.contains(band) else { return false }
             problems[p].wallAngle = angle
@@ -171,8 +266,9 @@ struct ActiveClimbDraft: Codable {
             }
         }
         attempts[i].attemptBucket = bucket
-        attempts[i].result = bucket == .project ? .unfinished : .sent
-        problems[p].status = bucket == .project ? .projecting : .sent
+        attempts[i].result = resolvedResult
+        attempts[i].attemptCount = resolvedCount
+        problems[p].status = resolvedResult == .unfinished ? .projecting : .sent
         return true
     }
 
@@ -193,13 +289,20 @@ struct ActiveClimbDraft: Codable {
     mutating func undo() -> Bool {
         guard canRecord, counter == nil, let i = attempts.lastIndex(where: { $0.undoneAt == nil }),
               let p = problems.firstIndex(where: { $0.id == attempts[i].problemId }) else { return false }
-        undoneID = attempts[i].id
+        let attemptID = attempts[i].id
+        let problemID = problems[p].id
+        undoneID = attemptID
         undoSnapshot = problems[p]
         attempts[i].undoneAt = VLoadDateCodec.isoString()
-        if let previous = previousRoutes?[attempts[i].id] {
+        if let previous = previousRoutes?[attemptID] {
             problems[p] = previous
         } else {
             problems[p].status = .archived
+            savedCounters?.removeValue(forKey: problemID)
+        }
+        if let saved = previousCounters?[attemptID] {
+            if savedCounters == nil { savedCounters = [:] }
+            savedCounters?[problemID] = saved
         }
         return true
     }
@@ -210,8 +313,12 @@ struct ActiveClimbDraft: Codable {
               let i = attempts.lastIndex(where: { $0.id == undoneID && $0.undoneAt != nil }) else {
             return false
         }
+        let attemptID = attempts[i].id
         problems[p] = snapshot
         attempts[i].undoneAt = nil
+        if previousCounters?[attemptID] != nil {
+            savedCounters?.removeValue(forKey: snapshot.id)
+        }
         undoSnapshot = nil
         undoneID = nil
         return true

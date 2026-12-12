@@ -255,6 +255,20 @@ public enum AttemptBucket: String, Codable, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
+    public var defaultCount: Int? {
+        switch self {
+        case .flash: return 1
+        case .two: return 2
+        case .three: return 3
+        case .four: return 4
+        case .five: return 5
+        case .six: return 6
+        case .seven: return 7
+        case .gt7: return 8
+        case .project: return nil
+        }
+    }
+
     public var chineseLabel: String {
         switch self {
         case .flash: return "Flash"
@@ -401,6 +415,12 @@ public struct SyncAttemptInput: Codable, Equatable, Identifiable {
     public let isContinuation: Bool
     public let recordedAt: String
     public var undoneAt: String?
+    public var attemptCount: Int?
+
+    public var effectiveAttemptCount: Int {
+        if let attemptCount, attemptCount > 0 { return attemptCount }
+        return attemptBucket.defaultCount ?? 0
+    }
 
     public init(
         id: String,
@@ -409,7 +429,8 @@ public struct SyncAttemptInput: Codable, Equatable, Identifiable {
         result: AttemptResult,
         isContinuation: Bool = false,
         recordedAt: String,
-        undoneAt: String? = nil
+        undoneAt: String? = nil,
+        attemptCount: Int? = nil
     ) {
         self.id = id
         self.problemId = problemId
@@ -418,6 +439,7 @@ public struct SyncAttemptInput: Codable, Equatable, Identifiable {
         self.isContinuation = isContinuation
         self.recordedAt = recordedAt
         self.undoneAt = undoneAt
+        self.attemptCount = attemptCount
     }
 }
 

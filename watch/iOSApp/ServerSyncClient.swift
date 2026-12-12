@@ -46,14 +46,15 @@ struct ServerSyncClient {
     func fetchProjects() async throws -> [RelayLine] {
         struct Row: Decodable {
             let line: RelayLine
-            enum Keys: CodingKey { case lastAttemptAt }
+            enum Keys: CodingKey { case lastAttemptAt, priorAttempts }
 
             init(from decoder: Decoder) throws {
                 let route = try SyncProblemInput(from: decoder)
                 let fields = try decoder.container(keyedBy: Keys.self)
                 let last = try fields.decodeIfPresent(String.self, forKey: .lastAttemptAt)
+                let prior = try fields.decodeIfPresent(Int.self, forKey: .priorAttempts) ?? 0
                 let time = VLoadDateCodec.date(last ?? route.firstSeenAt ?? "")
-                line = RelayLine(problem: route, lastAttempt: time ?? .distantPast)
+                line = RelayLine(problem: route, lastAttempt: time ?? .distantPast, priorAttempts: prior)
             }
         }
         struct Response: Decodable { let problems: [Row] }

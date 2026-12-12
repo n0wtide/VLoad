@@ -25,8 +25,8 @@ struct ClimbRecordingView: View {
     @State private var confirming = false
     @State private var confirmUndo = false
     @State private var canRestore = false
-    @State private var activity = 0
     @State private var lastSwipe = Date.distantPast
+    @State private var wokeAt = Date.distantPast
     @State private var sleptAt: Date?
     @State private var crownOffset = 0.0
 
@@ -44,6 +44,11 @@ struct ClimbRecordingView: View {
     private var ready: Bool { draft.canRecord && workout.phase == .running }
     private var resting: Bool { dim || phase != .active }
     private var still: Bool { resting || reduceMotion }
+    private var canTapHome: Bool {
+        page == .home && ready && !resting
+            && Date().timeIntervalSince(wokeAt) > 0.65
+            && Date().timeIntervalSince(lastSwipe) > 0.30
+    }
     private var lines: [RelayLine] { draft.relay(from: store.relay) }
     private var crownCount: Int {
         guard ready && !pulse && !confirming else { return 0 }
@@ -72,7 +77,6 @@ struct ClimbRecordingView: View {
             } else {
                 relayIndex = index
             }
-            touch()
         })
     }
 
@@ -92,11 +96,12 @@ struct ClimbRecordingView: View {
                     .transition(still ? .opacity : .push(from: forward ? .trailing : .leading))
                     .frame(width: layout.size.width, height: layout.size.height)
                     .contentShape(Rectangle())
-                    .simultaneousGesture(swipe)
+                    .highPriorityGesture(swipe)
                 indicators
             }
         }
         .clipped()
+        .watchStatusBarHidden(page == .core || page == .details)
         .focusable(crownCount > 1)
         .focused($focused)
         .digitalCrownRotation(crown, from: 0, through: Double(max(1, crownCount - 1)), by: 1,
@@ -118,16 +123,16 @@ struct ClimbRecordingView: View {
                 confirmUndo = false
                 if page == .core { home() }
             } else {
+                wokeAt = Date()
                 // The watch may have suspended the timeout task while the screen was off.
                 if page == .details, let sleptAt, Date().timeIntervalSince(sleptAt) >= 3 { home() }
                 sleptAt = nil
             }
-            touch()
         }
-        .task(id: activity) {
-            guard page == .core || page == .details else { return }
-            do { try await Task.sleep(for: .seconds(resting ? 3 : 12)) } catch { return }
-            home()
+        .task(id: resting) {
+            guard resting, page == .core || page == .details else { return }
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            if resting { home() }
         }
         .task(id: pulse) {
             guard pulse else { return }
@@ -161,12 +166,23 @@ struct ClimbRecordingView: View {
                 draft: draft, layout: layout, heartRate: workout.liveHeartRate,
                 calories: workout.capturedActiveKcal, dim: dim, still: still, ready: ready,
                 lines: lines, index: draft.counter == nil ? relayIndex : actionIndex, canRestore: canRestore,
-                newRoute: { begin(nil) }, selectLine: selectLine, projectAction: projectAction,
+                newRoute: {
+                    guard canTapHome else { return }
+                    begin(nil)
+                },
+                selectLine: { line, hold in
+                    guard canTapHome else { return }
+                    selectLine(line, hold: hold)
+                },
+                projectAction: {
+                    guard canTapHome else { return }
+                    projectAction()
+                },
                 undo: {
-                    if ready && draft.lastActive != nil { confirmUndo = true }
+                    if canTapHome && draft.lastActive != nil { confirmUndo = true }
                 },
                 restore: {
-                    if ready && store.update({ $0.restore() }) { canRestore = false; feedback() }
+                    if canTapHome && store.update({ $0.restore() }) { canRestore = false; feedback() }
                 }
             )
         case .core, .details:
@@ -175,18 +191,63 @@ struct ClimbRecordingView: View {
                     layout: layout, band: band, entry: entry, count: draft.sends[band.code, default: 0],
                     details: page == .details ? entry.attemptID.flatMap { draft.problem(for: $0) } : nil,
                     pulse: pulse, still: still, back: {
-                        if page == .details { go(.core) } else { home() }
+                        if page == .details {
+                            go(.core)
+                        } else if entry.unfinishedExtended {
+                            entry.unfinishedExtended = false
+                            feedback()
+                        } else if entry.unfinishedMode {
+                            entry.unfinishedMode = false
+                            if entry.attemptID == nil {
+                                entry.bucket = nil
+                                entry.exactCount = nil
+                                entry.result = .sent
+                            }
+                            feedback()
+                        } else if entry.extended {
+                            entry.extended = false
+                            feedback()
+                        } else {
+                            home()
+                        }
                     }, chooseAngle: { angle in
                         select { $0.angle = $0.attemptID == nil && $0.angle == angle ? nil : angle }
                     }, chooseBucket: { bucket in
                         select {
-                            $0.exactCount = nil
-                            $0.bucket = $0.attemptID == nil && $0.bucket == bucket ? nil : bucket
+                            let same = $0.attemptID == nil && $0.result == .sent && $0.bucket == bucket
+                            $0.unfinishedMode = false
+                            $0.unfinishedExtended = false
+                            $0.result = .sent
+                            $0.bucket = same ? nil : bucket
+                            $0.exactCount = same ? nil : bucket.defaultCount
                         }
                     }, more: {
+                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
                         entry.extended.toggle()
                         feedback()
-                        touch()
+                    }, startUnfinished: {
+                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+                        entry.unfinishedMode = true
+                        entry.unfinishedExtended = false
+                        entry.extended = false
+                        if entry.attemptID == nil {
+                            entry.bucket = nil
+                            entry.exactCount = nil
+                            entry.result = .unfinished
+                        }
+                        feedback()
+                    }, chooseUnfinishedCount: { tries in
+                        select {
+                            let same = $0.attemptID == nil && $0.result == .unfinished && $0.exactCount == tries
+                            $0.unfinishedMode = true
+                            $0.result = .unfinished
+                            $0.bucket = same ? nil : .completed(in: tries)
+                            $0.exactCount = same ? nil : tries
+                        }
+                    }, moreUnfinished: {
+                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+                        entry.unfinishedExtended = true
+                        feedback()
                     }, style: { toggle($0, in: \.styles) }, technique: { toggle($0, in: \.techniques) }
                 )
                 .allowsHitTesting(ready && !pulse)
@@ -213,9 +274,10 @@ struct ClimbRecordingView: View {
     // Keep the crown on the visible page. A native pager keeps adjacent pages
     // alive and can assign focus to the hidden grade or relay control.
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 18).onEnded { value in
+        DragGesture(minimumDistance: 14).onEnded { value in
             let dx = value.translation.width
-            guard !pulse, abs(dx) > 26, abs(dx) > abs(value.translation.height) * 1.4 else { return }
+            guard !pulse, !resting, Date().timeIntervalSince(wokeAt) > 0.25,
+                  abs(dx) > 22, abs(dx) > abs(value.translation.height) * 1.15 else { return }
             lastSwipe = Date()
             switch (page, dx < 0) {
             case (.controls, true): home()
@@ -230,12 +292,9 @@ struct ClimbRecordingView: View {
         }
     }
 
-    private func touch() { activity &+= 1 }
-
     private func go(_ next: Page) {
         forward = next.rawValue > page.rawValue
         withAnimation(still ? nil : .easeOut(duration: 0.23)) { page = next }
-        touch()
     }
 
     private func home() {
@@ -254,7 +313,7 @@ struct ClimbRecordingView: View {
     private func selectLine(_ line: RelayLine, hold: Bool) {
         guard ready, draft.counter == nil else { return }
         if hold {
-            if store.update({ $0.counter = ProjectCounter(line: line); return true }) {
+            if store.update({ $0.startCounter(for: line) }) {
                 actionIndex = 0
                 canRestore = false
                 feedback()
@@ -268,24 +327,32 @@ struct ClimbRecordingView: View {
         guard ready, let counter = draft.counter else { return }
         switch actionIndex {
         case 0:
-            if store.update({ $0.counter?.count += 1; return true }) { feedback() }
+            if store.update({ $0.incrementCounter() }) { feedback() }
         case 1:
             let route = counter.line.problem
-            entry = EntrySelection(angle: route.wallAngle, bucket: .completed(in: counter.count), route: route,
-                                   exactCount: max(1, counter.count))
+            let tries = max(1, counter.count)
+            entry = EntrySelection(
+                angle: route.wallAngle,
+                bucket: .completed(in: tries),
+                result: .sent,
+                route: route,
+                exactCount: tries
+            )
             if writePair() {
                 actionIndex = 0
                 feedback(.success)
                 go(.details)
+            } else {
+                entry = EntrySelection()
+                feedback(.failure)
             }
         default:
-            if store.update({ $0.counter = nil; return true }) { actionIndex = 0; feedback() }
+            if store.update({ $0.exitCounter() }) { actionIndex = 0; feedback() }
         }
     }
 
     private func select(_ change: (inout EntrySelection) -> Void) {
         guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
-        touch()
         let old = entry
         change(&entry)
         guard entry.angle != nil && entry.bucket != nil else { feedback(); return }
@@ -300,17 +367,21 @@ struct ClimbRecordingView: View {
 
     private func writePair() -> Bool {
         guard let band, let angle = entry.angle, let bucket = entry.bucket else { return false }
+        let count = entry.exactCount ?? bucket.defaultCount
         if let id = entry.attemptID {
-            return store.update { $0.correct(id, band: band, angle: angle, bucket: bucket) }
+            return store.update {
+                $0.correct(id, band: band, angle: angle, bucket: bucket, result: entry.result, attemptCount: count)
+            }
         }
-        let saved = store.update { $0.record(band: band, angle: angle, bucket: bucket, continuing: entry.route) }
+        let saved = store.update {
+            $0.record(band: band, angle: angle, bucket: bucket, result: entry.result, attemptCount: count, continuing: entry.route)
+        }
         if saved { entry.attemptID = store.draft?.lastActive?.id }
         return saved
     }
 
     private func toggle<T: Equatable>(_ value: T, in field: WritableKeyPath<SyncProblemInput, [T]>) {
         guard let id = entry.attemptID, ready else { return }
-        touch()
         feedback(store.update { $0.toggle(value, in: field, for: id) } ? .click : .failure)
     }
 

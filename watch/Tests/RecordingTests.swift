@@ -18,9 +18,9 @@ struct RecordingTests {
 
         precondition(first.record(band: purple, angle: .roof, bucket: .flash, at: now.addingTimeInterval(60)))
         let id = first.lastActive!.id
-        precondition(first.sends == [purple.code: 1])
-        precondition(first.correct(id, band: red, angle: .vertical, bucket: .project))
-        precondition(first.sends.isEmpty && first.attemptCount == 1)
+        precondition(first.sends == [purple.code: 1] && first.lastActive?.attemptCount == 1)
+        precondition(first.correct(id, band: red, angle: .vertical, bucket: .three, result: .unfinished, attemptCount: 3))
+        precondition(first.sends.isEmpty && first.attemptCount == 1 && first.lastActive?.result == .unfinished && first.lastActive?.attemptCount == 3)
         precondition(first.toggle(.power, in: \.styles, for: id))
         precondition(first.toggle(.balance, in: \.styles, for: id))
         precondition(!first.toggle(.technique, in: \.styles, for: id))
@@ -32,39 +32,68 @@ struct RecordingTests {
         precondition(first.restore() && first.problems[0].status == .projecting)
         let original = first.problems[0]
         let queue = first.relay(from: [])
-        precondition(queue.count == 1 && queue[0].problem == original)
+        precondition(queue.count == 1 && queue[0].problem == original && queue[0].priorAttempts == 3)
+
+        // Unfinished 6-10 tries store exact attemptCount alongside gt7 bucket, and counter inherits prior tries across exit/re-entry.
+        precondition(first.record(band: purple, angle: .slab, bucket: .completed(in: 9), result: .unfinished, attemptCount: 9, at: now.addingTimeInterval(90)))
+        let highTries = first.lastActive!
+        precondition(highTries.attemptBucket == .gt7 && highTries.result == .unfinished && highTries.attemptCount == 9)
+        precondition(first.undo())
 
         var second = ActiveClimbDraft(id: "two", gym: gym, startedAt: start.addingTimeInterval(1000))
-        second.counter = ProjectCounter(line: queue[0], count: 8)
+        precondition(second.startCounter(for: queue[0]))
+        precondition(second.counter?.priorCount == 3 && second.counter?.totalCount == 3)
+        precondition(second.incrementCounter() && second.incrementCounter())
+        precondition(second.counter?.totalCount == 5)
+        precondition(second.exitCounter() && second.counter == nil)
+        precondition(second.startCounter(for: queue[0]))
+        precondition(second.counter?.count == 2 && second.counter?.priorCount == 3 && second.counter?.totalCount == 5)
         let restored = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONEncoder().encode(second))
-        precondition(restored.counter == second.counter && restored.attemptCount == 0)
+        precondition(restored.counter == second.counter && restored.savedCounters == second.savedCounters && restored.attemptCount == 0)
         precondition(AttemptBucket.completed(in: 8) == .gt7 && AttemptBucket.completed(in: 24) == .gt7)
         precondition(AttemptBucket.completed(in: 1).title(continuing: true) == "1把")
         let later = start.addingTimeInterval(1100)
-        precondition(second.record(band: purple, angle: .roof, bucket: .flash, continuing: original, at: later))
+        precondition(second.record(band: purple, angle: .roof, bucket: .flash, result: .sent, attemptCount: 2, continuing: original, at: later))
         let continuation = second.lastActive!
-        precondition(second.counter == nil && continuation.problemId == original.id && continuation.isContinuation)
+        precondition(second.counter == nil && second.savedCounters?[original.id] == nil)
+        precondition(continuation.problemId == original.id && continuation.isContinuation && continuation.attemptCount == 2)
         precondition(second.sends == [red.code: 1] && second.relay(from: queue).isEmpty)
         precondition(second.correct(continuation.id, band: purple, angle: .roof, bucket: .five))
-        precondition(second.problems[0].wallAngle == .vertical && second.problems[0].gradeCode == red.code)
+        precondition(second.problems[0].wallAngle == .vertical && second.problems[0].gradeCode == red.code && second.lastActive?.attemptCount == 5)
         precondition(second.toggle(.power, in: \.styles, for: continuation.id))
         precondition(second.undo() && second.relay(from: queue) == queue && second.problems == [original])
+        precondition(second.savedCounters?[original.id]?.count == 2)
         precondition(second.restore() && second.relay(from: queue).isEmpty && second.problems[0].styles.isEmpty)
+        precondition(second.savedCounters?[original.id] == nil)
         precondition(!second.record(band: red, angle: .vertical, bucket: .flash, continuing: original))
         precondition(second.undo())
-        precondition(second.record(band: red, angle: .vertical, bucket: .project, continuing: original, at: later))
-        precondition(second.problems.count == 1 && second.relay(from: queue).count == 1)
+        precondition(second.record(band: red, angle: .vertical, bucket: .four, result: .unfinished, attemptCount: 4, continuing: original, at: later))
+        precondition(second.problems.count == 1 && second.relay(from: queue).count == 1 && second.relay(from: queue)[0].priorAttempts == 7)
         precondition(second.record(band: red, angle: .vertical, bucket: .two, continuing: original, at: later.addingTimeInterval(60)))
         precondition(second.problems.count == 1 && second.attemptCount == 2)
         precondition(second.undo() && second.undo() && second.restore())
-        precondition(second.lastActive?.attemptBucket == .project)
+        precondition(second.lastActive?.attemptBucket == .four && second.lastActive?.result == .unfinished && second.lastActive?.attemptCount == 4)
         precondition(second.correct(second.lastActive!.id, band: red, angle: .vertical, bucket: .flash))
+
+        // Flushing unsaved project counter tries on workout end writes an unfinished continuation attempt.
+        var flushDraft = ActiveClimbDraft(id: "flush", gym: gym, startedAt: start.addingTimeInterval(2000))
+        precondition(flushDraft.startCounter(for: queue[0]) && flushDraft.incrementCounter() && flushDraft.incrementCounter())
+        precondition(flushDraft.exitCounter())
+        flushDraft.flushSavedCounters(at: start.addingTimeInterval(2100))
+        precondition(flushDraft.attemptCount == 1 && flushDraft.lastActive?.result == .unfinished && flushDraft.lastActive?.attemptCount == 2 && flushDraft.savedCounters == nil)
 
         func payload(_ draft: ActiveClimbDraft) -> SyncSessionPayload {
             let session = SyncSessionInput(id: draft.id, gymId: gym.id, startedAt: VLoadDateCodec.isoString(from: draft.startedAt))
             return SyncSessionPayload(session: session, problems: draft.problems, attempts: draft.attempts)
         }
-        precondition(RelayLine.merging([], sessions: [payload(first)]).count == 1)
+        let mergedFirst = RelayLine.merging([], sessions: [payload(first)])
+        precondition(mergedFirst.count == 1 && mergedFirst[0].priorAttempts == 3)
+        // Re-merging the same session must not double-count priorAttempts.
+        let mergedIdempotent = RelayLine.merging(mergedFirst, sessions: [payload(first)])
+        precondition(mergedIdempotent.count == 1 && mergedIdempotent[0].priorAttempts == 3)
+        // Merging a later unfinished session accumulates priorAttempts across sessions.
+        let mergedAccum = RelayLine.merging(mergedFirst, sessions: [payload(flushDraft)])
+        precondition(mergedAccum.count == 1 && mergedAccum[0].priorAttempts == 5)
         precondition(RelayLine.merging([], sessions: [payload(second), payload(first)]).isEmpty)
         precondition(RelayLine.merging([], sessions: [payload(first)], settled: [payload(second)]).isEmpty)
         let context = try WatchSyncProtocol.buildPhoneContext(
@@ -79,6 +108,11 @@ struct RecordingTests {
         let oldFields = legacy.filter { ["id", "gym", "startedAt", "problems", "attempts"].contains($0.key) }
         let old = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONSerialization.data(withJSONObject: oldFields))
         precondition(old.lastActive?.id == id && old.canRecord)
-        print("Recording checks passed: timing, tags, undo, relays, corrections, old drafts, LZFSE")
+        // Legacy RelayLine without priorAttempts decodes with priorAttempts == 0.
+        let legacyLineDict = (try JSONSerialization.jsonObject(with: JSONEncoder().encode(queue[0])) as! [String: Any])
+            .filter { $0.key != "priorAttempts" }
+        let decodedLegacyLine = try JSONDecoder().decode(RelayLine.self, from: JSONSerialization.data(withJSONObject: legacyLineDict))
+        precondition(decodedLegacyLine.priorAttempts == 0)
+        print("Recording checks passed: timing, tags, undo, relays, corrections, unfinished counts, counters, old drafts, LZFSE")
     }
 }

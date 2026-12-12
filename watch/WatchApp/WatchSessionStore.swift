@@ -80,6 +80,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
         guard var next = draft else { return nil }
         if let endedAt = next.endedAt { return endedAt }
         let endedAt = max(date, next.startedAt)
+        next.flushSavedCounters(at: endedAt)
         next.endedAt = endedAt
         return saveDraft(next) ? endedAt : nil
     }

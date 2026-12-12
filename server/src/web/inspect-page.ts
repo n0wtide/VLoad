@@ -113,10 +113,24 @@ export function renderInspectPage(params: {
                         .filter(Boolean)
                         .join(" · ");
                       const bucketLabel =
-                        attempt.isContinuation && attempt.attemptBucket === "flash"
-                          ? "1把(续)"
-                          : (ATTEMPT_BUCKET_LABELS[attempt.attemptBucket] ??
-                            attempt.attemptBucket);
+                        attempt.result === "unfinished"
+                          ? attempt.attemptCount !== null
+                            ? `${attempt.attemptCount}把`
+                            : (ATTEMPT_BUCKET_LABELS[attempt.attemptBucket] ??
+                              attempt.attemptBucket)
+                          : attempt.isContinuation &&
+                              (attempt.attemptCount === 1 ||
+                                (attempt.attemptCount === null &&
+                                  attempt.attemptBucket === "flash"))
+                            ? "1把(续)"
+                            : attempt.attemptCount !== null
+                              ? !attempt.isContinuation &&
+                                attempt.attemptCount === 1 &&
+                                attempt.attemptBucket === "flash"
+                                ? "Flash"
+                                : `${attempt.attemptCount}把`
+                              : (ATTEMPT_BUCKET_LABELS[attempt.attemptBucket] ??
+                                attempt.attemptBucket);
 
                       return `
                         <tr class="${rowClass}">

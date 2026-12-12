@@ -392,10 +392,21 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
           {
             id: "33333333-3333-4333-8333-333333333331",
             problemId,
-            attemptBucket: "project",
+            attemptBucket: "gt7",
+            attemptCount: 9,
             result: "unfinished",
             isContinuation: false,
             recordedAt: "2026-12-03T18:10:00.000Z",
+          },
+          {
+            id: "33333333-3333-4333-8333-333333333339",
+            problemId,
+            attemptBucket: "3",
+            attemptCount: 3,
+            result: "unfinished",
+            isContinuation: true,
+            recordedAt: "2026-12-03T18:12:00.000Z",
+            undoneAt: "2026-12-03T18:13:00.000Z",
           },
         ],
       }),
@@ -404,7 +415,7 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
 
     const initialProject = await app.request("/api/problems?status=projecting");
     expect(await initialProject.json()).toMatchObject({
-      problems: [{ lastAttemptAt: "2026-12-03T18:10:00.000Z" }],
+      problems: [{ lastAttemptAt: "2026-12-03T18:10:00.000Z", priorAttempts: 9 }],
     });
 
     // Invalid status must be rejected with 400.
@@ -487,9 +498,10 @@ describe("Sync API, per-branch gyms, and inspect page (AC-2, AC-3, AC-4)", () =>
     expect(sentProblems.problems[0]?.firstSeenAt).toBe("2026-12-03T18:10:00.000Z");
     expect(sentProblems.problems[0]?.styles).toEqual(["power", "technique"]);
 
-    // Inspect page renders "1把(续)" and "接之前的".
+    // Inspect page renders "1把(续)", exact unfinished count "9把", and "接之前的".
     const html = await (await app.request("/")).text();
     expect(html).toContain("1把(续)");
+    expect(html).toContain("9把");
     expect(html).toContain("接之前的");
 
     // Re-sync session 2 clearing sRPE and notes back to null with syncVersion=2.

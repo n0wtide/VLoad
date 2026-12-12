@@ -54,7 +54,7 @@ struct TrainingDashboard: View {
                     }
                     .frame(height: l.y(45))
                     HStack(spacing: l.x(4)) {
-                        metric(calories)
+                        metric(calories, minDigits: 2)
                         Text("动态\n千卡").font(l.font(11)).foregroundStyle(Color.mist)
                     }
                     .frame(height: l.y(33))
@@ -63,7 +63,8 @@ struct TrainingDashboard: View {
                 .contentShape(Rectangle())
             }
             .watchDoubleTap(draft.counter == nil)
-            .disabled(!ready || draft.counter != nil)
+            .disabled(!ready || draft.counter != nil || dim)
+            .allowsHitTesting(!dim && ready && draft.counter == nil)
             .accessibilityHint("轻点记录新线路")
 
             HStack(spacing: l.x(3)) {
@@ -80,7 +81,7 @@ struct TrainingDashboard: View {
                             marker(counter.line)
                         }
                         .font(l.font(10)).foregroundStyle(Color.mist)
-                        Text("已嗑 \(counter.count) 次").font(l.font(12, .bold)).foregroundStyle(Color.ember)
+                        Text("已嗑 \(counter.totalCount) 次").font(l.font(12, .bold)).foregroundStyle(Color.ember)
                     }
                     .lineLimit(1).minimumScaleFactor(0.7)
                 } else if canRestore {
@@ -100,8 +101,11 @@ struct TrainingDashboard: View {
                 if let counter = draft.counter {
                     let fg: Color = index == 0 ? .black : (index == 1 ? .go : .mist)
                     let bg: Color = index == 0 ? .chalk : (index == 1 ? Color(vloadHex: "#103A26") : .graphite)
+                    let tries = max(1, counter.count)
+                    let total = counter.priorCount + tries
+                    let finishLabel = counter.priorCount > 0 ? "嗑过了 · 共 \(total) 把" : "嗑过了 · 记 \(tries) 把"
                     Button(action: projectAction) {
-                        Text(index == 0 ? "+1 尝试" : index == 1 ? "嗑过了 · 记 \(max(1, counter.count)) 把" : "没嗑过 · 退出")
+                        Text(index == 0 ? "+1 尝试" : index == 1 ? finishLabel : "没嗑过 · 退出")
                             .font(l.font(12.5, .bold)).foregroundStyle(fg)
                             .frame(maxWidth: .infinity).frame(height: l.y(30))
                             .background(bg, in: Capsule())
@@ -150,8 +154,12 @@ struct TrainingDashboard: View {
         .opacity(dim ? 0.52 : 1)
     }
 
-    private func metric(_ number: Double?) -> some View {
-        Text(number.map { "\(Int($0.rounded()))" } ?? "—")
+    private func metric(_ number: Double?, minDigits: Int = 1) -> some View {
+        let text = number.map { value -> String in
+            let rounded = max(0, Int(value.rounded()))
+            return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
+        } ?? "—"
+        return Text(text)
             .font(layout.font(28, .semibold, rounded: true)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.75)
     }
@@ -173,7 +181,7 @@ struct TrainingDashboard: View {
 
     private var sends: some View {
         let totals = draft.sends
-        let groups = draft.gym.sortedGradeBands.filter { totals[$0.code] != nil }
+        let groups = draft.gym.sortedGradeBands.reversed().filter { totals[$0.code] != nil }
         let count = totals.values.reduce(0, +)
         let l = layout
         return VStack(alignment: .trailing, spacing: 1) {

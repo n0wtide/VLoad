@@ -3,14 +3,35 @@ import SwiftUI
 struct EntrySelection: Equatable {
     var angle: WallAngle?
     var bucket: AttemptBucket?
+    var result: AttemptResult = .sent
     var route: SyncProblemInput?
     var attemptID: String?
     var extended = false
+    var unfinishedMode = false
+    var unfinishedExtended = false
     var exactCount: Int?
 
     var continuing: Bool { route != nil }
     var summary: String {
-        let right = exactCount.map { "\($0)把" } ?? bucket?.title(continuing: continuing) ?? "_"
+        let right: String
+        if let bucket {
+            if result == .unfinished {
+                let tries = exactCount ?? bucket.defaultCount
+                right = tries.map { "未完\($0)把" } ?? "未完攀"
+            } else if let exactCount {
+                if !continuing && exactCount == 1 && bucket == .flash {
+                    right = "Flash"
+                } else {
+                    right = "\(exactCount)把"
+                }
+            } else {
+                right = bucket.title(continuing: continuing)
+            }
+        } else if unfinishedMode {
+            right = continuing ? "仍未完攀" : "未完攀"
+        } else {
+            right = "_"
+        }
         return "\(angle?.chineseLabel ?? "_") · \(right)"
     }
 }
@@ -27,6 +48,9 @@ struct RecordingGrid: View {
     let chooseAngle: (WallAngle) -> Void
     let chooseBucket: (AttemptBucket) -> Void
     let more: () -> Void
+    let startUnfinished: () -> Void
+    let chooseUnfinishedCount: (Int) -> Void
+    let moreUnfinished: () -> Void
     let style: (ClimbStyle) -> Void
     let technique: (ClimbTechnique) -> Void
 
@@ -34,13 +58,12 @@ struct RecordingGrid: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // The system owns the clock. These two labels share one baseline on both pages.
             Button(action: back) {
                 HStack(spacing: l.x(3.5)) {
                     GradeDot(band: band, size: l.x(8))
                     Text(band.shortLabel).font(l.font(11.5, .bold)).layoutPriority(1)
                     Spacer(minLength: 0)
-                    if entry.angle == nil && entry.bucket == nil {
+                    if entry.angle == nil && entry.bucket == nil && !entry.unfinishedMode {
                         GradeDot(band: band, size: l.x(8))
                         Text("\(count)").font(l.font(12, .bold, rounded: true))
                             .contentTransition(.numericText())
@@ -50,17 +73,17 @@ struct RecordingGrid: View {
                             Text("续磕").font(l.font(9.5, .bold)).foregroundStyle(Color.ember)
                         }
                         Text(entry.summary).font(l.font(10.5, .semibold))
-                            .foregroundStyle(entry.continuing && details == nil ? Color.ember : .chalk)
+                            .foregroundStyle((entry.continuing || entry.unfinishedMode) && details == nil ? Color.ember : .chalk)
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.60)
                 .frame(height: l.y(20)).contentShape(Rectangle())
             }
             .padding(.horizontal, l.x(5))
-            .padding(.top, l.y(22))
+            .padding(.top, l.y(20))
             .animation(still ? nil : .easeInOut(duration: 0.18), value: entry.summary)
             .animation(still ? nil : .easeInOut(duration: 0.18), value: band.id)
-            .accessibilityHint(details == nil ? "返回训练主屏" : "修改这一条")
+            .accessibilityHint(details == nil ? "返回上一步或训练主屏" : "修改这一条")
 
             if let details {
                 HStack(spacing: l.x(6)) {
@@ -94,7 +117,13 @@ struct RecordingGrid: View {
                         }
                     }
                     VStack(spacing: 0) {
-                        if entry.extended {
+                        if entry.unfinishedMode {
+                            if entry.unfinishedExtended {
+                                ForEach([6, 7, 8, 9, 10], id: \.self) { unfinishedCount($0) }
+                            } else {
+                                ForEach([1, 2, 3, 4, 5], id: \.self) { unfinishedCount($0) }
+                            }
+                        } else if entry.extended {
                             ForEach([AttemptBucket.five, .six, .seven, .gt7]) { item in bucket(item) }
                             Button(action: more) { cell("‹ 返回", selected: false, muted: true) }
                         } else {
@@ -102,6 +131,8 @@ struct RecordingGrid: View {
                         }
                     }
                     .animation(still ? nil : .easeOut(duration: 0.15), value: entry.extended)
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: entry.unfinishedMode)
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: entry.unfinishedExtended)
                 }
             }
             Spacer(minLength: 0)
@@ -128,14 +159,34 @@ struct RecordingGrid: View {
     private func bucket(_ item: AttemptBucket) -> some View {
         let name = item.title(continuing: entry.continuing)
         let title = item == .flash || item == .project ? name : name.replacingOccurrences(of: "把", with: "")
-        let selected = entry.bucket == item
+        let selected = entry.result == .sent && entry.bucket == item
         if item == .four {
             cell(title, selected: selected, expandable: true)
                 .watchChoice(longLabel: "选择五到八把", tap: { chooseBucket(item) }, hold: more)
                 .accessibilityHint("长按选择五到八把")
+        } else if item == .project {
+            Button(action: startUnfinished) {
+                cell(title, selected: false, project: true)
+            }
+            .accessibilityHint("选择本次未完攀的尝试把数")
         } else {
             Button { chooseBucket(item) } label: {
-                cell(title, selected: selected, project: item == .project)
+                cell(title, selected: selected)
+            }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+
+    @ViewBuilder
+    private func unfinishedCount(_ tries: Int) -> some View {
+        let selected = entry.result == .unfinished && entry.exactCount == tries
+        if tries == 5 {
+            cell("5", selected: selected, project: true, expandable: true)
+                .watchChoice(longLabel: "选择六到十把", tap: { chooseUnfinishedCount(5) }, hold: moreUnfinished)
+                .accessibilityHint("长按选择六到十把")
+        } else {
+            Button { chooseUnfinishedCount(tries) } label: {
+                cell("\(tries)", selected: selected, project: true)
             }
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
@@ -154,10 +205,10 @@ struct RecordingGrid: View {
         let height = l.y(details == nil ? 28 : 25.5)
         let shape = RoundedRectangle(cornerRadius: l.x(9), style: .continuous)
         return Text(title)
-            .font(l.font(12, selected || project ? .semibold : .regular))
-            .lineLimit(1).minimumScaleFactor(0.78)
+            .font(l.font(14, selected || project ? .semibold : .medium))
+            .lineLimit(1).minimumScaleFactor(0.74)
             .foregroundStyle(text)
-            .frame(maxWidth: .infinity).frame(height: height - l.y(3.5))
+            .frame(maxWidth: .infinity).frame(height: height - l.y(3))
             .background(bg, in: shape)
             .overlay { shape.strokeBorder(white ? Color.clear : border, lineWidth: selected ? 1 : 0.65) }
             .overlay(alignment: .topTrailing) {

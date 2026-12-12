@@ -85,6 +85,7 @@ export interface SessionAttemptDetail {
   sessionId: string;
   problemId: string;
   attemptBucket: AttemptBucket;
+  attemptCount: number | null;
   result: AttemptResult;
   isContinuation: boolean;
   recordedAt: string;
@@ -121,6 +122,7 @@ export interface BoulderProblemRecord {
   status: ProblemStatus;
   firstSeenAt: string;
   lastAttemptAt: string | null;
+  priorAttempts: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -182,6 +184,7 @@ interface BoulderProblemRow {
   status: ProblemStatus;
   first_seen_at: string;
   last_attempt_at: string | null;
+  prior_attempts: number;
   created_at: string;
   updated_at: string;
 }
@@ -200,6 +203,7 @@ function mapBoulderProblemRow(row: BoulderProblemRow): BoulderProblemRecord {
     status: row.status,
     firstSeenAt: row.first_seen_at,
     lastAttemptAt: row.last_attempt_at,
+    priorAttempts: Number(row.prior_attempts ?? 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -225,9 +229,24 @@ export function listProblems(
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const rows = db
     .prepare(
-      `SELECT p.*, (SELECT a.recorded_at FROM climb_attempts a
+      `SELECT p.*,
+        (SELECT a.recorded_at FROM climb_attempts a
           WHERE a.problem_id = p.id AND a.undone_at IS NULL
-          ORDER BY julianday(a.recorded_at) DESC LIMIT 1) AS last_attempt_at
+          ORDER BY julianday(a.recorded_at) DESC LIMIT 1) AS last_attempt_at,
+        COALESCE((SELECT SUM(COALESCE(a.attempt_count,
+          CASE a.attempt_bucket
+            WHEN 'flash' THEN 1
+            WHEN '2' THEN 2
+            WHEN '3' THEN 3
+            WHEN '4' THEN 4
+            WHEN '5' THEN 5
+            WHEN '6' THEN 6
+            WHEN '7' THEN 7
+            WHEN 'gt7' THEN 8
+            ELSE 0
+          END))
+          FROM climb_attempts a
+          WHERE a.problem_id = p.id AND a.undone_at IS NULL), 0) AS prior_attempts
         FROM boulder_problems p ${whereClause}
         ORDER BY julianday(COALESCE(last_attempt_at, first_seen_at)) DESC, p.id`
     )
@@ -523,17 +542,19 @@ export function syncSession(
         session_id,
         problem_id,
         attempt_bucket,
+        attempt_count,
         result,
         is_continuation,
         recorded_at,
         undone_at,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         session_id = excluded.session_id,
         problem_id = excluded.problem_id,
         attempt_bucket = excluded.attempt_bucket,
+        attempt_count = excluded.attempt_count,
         result = excluded.result,
         is_continuation = excluded.is_continuation,
         recorded_at = excluded.recorded_at,
@@ -563,6 +584,7 @@ export function syncSession(
         payload.session.id,
         attempt.problemId,
         attempt.attemptBucket,
+        attempt.attemptCount ?? null,
         attempt.result,
         attempt.isContinuation ? 1 : 0,
         attempt.recordedAt,
@@ -672,6 +694,7 @@ interface SessionAttemptRow {
   session_id: string;
   problem_id: string;
   attempt_bucket: AttemptBucket;
+  attempt_count: number | null;
   result: AttemptResult;
   is_continuation: number;
   recorded_at: string;
@@ -720,6 +743,7 @@ export function getSessionDetail(
         ca.session_id,
         ca.problem_id,
         ca.attempt_bucket,
+        ca.attempt_count,
         ca.result,
         ca.is_continuation,
         ca.recorded_at,
@@ -748,6 +772,7 @@ export function getSessionDetail(
       sessionId: row.session_id,
       problemId: row.problem_id,
       attemptBucket: row.attempt_bucket,
+      attemptCount: row.attempt_count,
       result: row.result,
       isContinuation: row.is_continuation === 1,
       recordedAt: row.recorded_at,

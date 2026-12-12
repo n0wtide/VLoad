@@ -41,9 +41,9 @@ struct WatchPreparation: View {
                 Text(match.gym.compactName)
                     .accessibilityLabel(Text(match.gym.name))
                     .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.48)
-                    .frame(height: l.y(30))
+                    .frame(height: l.y(29))
                 WatchBandStrip(bands: match.gym.sortedGradeBands)
-                    .frame(height: l.y(19))
+                    .frame(height: l.y(18))
                 HStack(spacing: 3) {
                     Text(accuracy.map { "GPS \($0) ·" } ?? "")
                     if authorized {
@@ -53,14 +53,14 @@ struct WatchPreparation: View {
                             .foregroundStyle(Color.ember)
                     }
                 }
-                .lineLimit(1).minimumScaleFactor(0.8).frame(height: l.y(18))
+                .lineLimit(1).minimumScaleFactor(0.8).frame(height: l.y(17))
                 pendingRow
             } else {
                 Text(locating ? "正在定位岩馆" : "未匹配岩馆")
                     .font(l.font(16, .bold)).foregroundStyle(Color.ember)
                 Text(locationHint)
                     .foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(height: l.y(17))
+                    .frame(height: l.y(16))
                 pendingRow
                 Divider()
                 HStack {
@@ -69,7 +69,7 @@ struct WatchPreparation: View {
                     if !authorized { Button("开启") { authorize() }.foregroundStyle(Color.ember) }
                 }
                 .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
-                .frame(height: l.y(24))
+                .frame(height: l.y(22))
             }
 
             Button {
@@ -79,29 +79,31 @@ struct WatchPreparation: View {
             } label: {
                 Text(match != nil || locating ? (waitingForStartLocation ? "正在定位…" : "开始训练") :
                         (needsPermission ? "允许定位" : "选择岩馆"))
-                    .font(l.font(13, .bold)).frame(maxWidth: .infinity).frame(height: l.y(38))
+                    .font(l.font(13, .bold)).frame(maxWidth: .infinity).frame(height: l.y(36))
                     .foregroundStyle(Color.black)
                     .background(match == nil ? Color.chalk : Color.go, in: Capsule())
             }
             .disabled(waitingForStartLocation || busy)
-            .padding(.top, l.y(6))
+            .padding(.top, l.y(5))
 
-            HStack(spacing: l.x(7)) {
+            HStack(spacing: l.x(8)) {
                 if match != nil || needsPermission || locating {
-                    Button(action: pick) { Text("切馆").frame(minWidth: l.x(38), minHeight: l.y(26)).contentShape(Rectangle()) }
+                    Button(action: pick) { Text("切馆").frame(minWidth: l.x(42), minHeight: l.y(30)).contentShape(Rectangle()) }
                 } else {
-                    Button(action: relocate) { Text("重新定位").frame(minHeight: l.y(26)).contentShape(Rectangle()) }
+                    Button(action: relocate) { Text("重新定位").frame(minHeight: l.y(30)).contentShape(Rectangle()) }
                         .disabled(!canRelocate)
                 }
                 Text("·")
-                Button(action: add) { Text("+ 新馆").frame(minWidth: l.x(40), minHeight: l.y(26)).contentShape(Rectangle()) }
+                Button(action: add) { Text("+ 新馆").frame(minWidth: l.x(46), minHeight: l.y(30)).contentShape(Rectangle()) }
             }
-            .frame(maxWidth: .infinity).frame(height: l.y(28))
-            .font(l.font(11)).foregroundStyle(Color.mist)
+            .lineLimit(1).minimumScaleFactor(0.85)
+            .frame(maxWidth: .infinity).frame(height: l.y(32))
+            .padding(.top, l.y(3))
+            .font(l.font(13, .medium)).foregroundStyle(Color.mist)
         }
         .font(l.font(10.5)).foregroundStyle(Color.mist)
         .padding(.horizontal, l.x(10))
-        .frame(height: l.y(192), alignment: .top)
+        .frame(height: l.y(194), alignment: .top)
     }
 
     private var pendingRow: some View {
@@ -112,7 +114,7 @@ struct WatchPreparation: View {
                 Button("重传") { retry() }.foregroundStyle(Color.frost)
             }
         }
-        .frame(height: l.y(21))
+        .frame(height: l.y(20))
     }
 }
 

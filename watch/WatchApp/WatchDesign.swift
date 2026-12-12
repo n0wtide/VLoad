@@ -106,6 +106,59 @@ struct PressFeedback: ButtonStyle {
     }
 }
 
+private struct WatchChoiceStyle: ButtonStyle {
+    let onRelease: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if !pressed { onRelease() }
+            }
+    }
+}
+
+private struct WatchChoiceView<Label: View>: View {
+    let longLabel: String
+    let tap: () -> Void
+    let hold: () -> Void
+    let label: Label
+    @State private var held = false
+    @State private var suppressTapUntil = Date.distantPast
+
+    var body: some View {
+        Button {
+            if held || Date() < suppressTapUntil {
+                held = false
+                return
+            }
+            tap()
+        } label: {
+            label
+        }
+        .buttonStyle(WatchChoiceStyle {
+            if held {
+                suppressTapUntil = Date().addingTimeInterval(0.15)
+                held = false
+            }
+        })
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
+                .onEnded { _ in
+                    held = true
+                    hold()
+                }
+        )
+        .onDisappear {
+            held = false
+            suppressTapUntil = .distantPast
+        }
+        .accessibilityAction(named: Text(longLabel)) { hold() }
+    }
+}
+
 extension View {
     @ViewBuilder
     func watchDoubleTap(_ enabled: Bool = true) -> some View {
@@ -120,20 +173,18 @@ extension View {
         #endif
     }
 
-    // A long press must never also send the tap (4 vs. the extended column).
+    @ViewBuilder
+    func watchStatusBarHidden(_ hidden: Bool) -> some View {
+        #if os(watchOS)
+        self._statusBarHidden(hidden)
+        #else
+        self
+        #endif
+    }
+
+    // Use a real Button for reliable watchOS taps while suppressing tap release after a long press.
     func watchChoice(longLabel: String, tap: @escaping () -> Void, hold: @escaping () -> Void) -> some View {
-        contentShape(Rectangle())
-            .gesture(LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
-                .exclusively(before: TapGesture())
-                .onEnded { value in
-                    switch value {
-                    case .first: hold()
-                    case .second: tap()
-                    }
-                })
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { tap() }
-            .accessibilityAction(named: Text(longLabel)) { hold() }
+        WatchChoiceView(longLabel: longLabel, tap: tap, hold: hold, label: self.contentShape(Rectangle()))
     }
 }
 

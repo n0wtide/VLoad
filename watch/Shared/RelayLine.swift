@@ -4,7 +4,23 @@ import Foundation
 struct RelayLine: Codable, Identifiable, Equatable {
     let problem: SyncProblemInput
     let lastAttempt: Date
+    let priorAttempts: Int
     var id: String { problem.id }
+
+    init(problem: SyncProblemInput, lastAttempt: Date, priorAttempts: Int = 0) {
+        self.problem = problem
+        self.lastAttempt = lastAttempt
+        self.priorAttempts = max(0, priorAttempts)
+    }
+
+    enum CodingKeys: String, CodingKey { case problem, lastAttempt, priorAttempts }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        problem = try c.decode(SyncProblemInput.self, forKey: .problem)
+        lastAttempt = try c.decode(Date.self, forKey: .lastAttempt)
+        priorAttempts = max(0, try c.decodeIfPresent(Int.self, forKey: .priorAttempts) ?? 0)
+    }
 
     static func newestFirst(_ lhs: Self, _ rhs: Self) -> Bool {
         if lhs.lastAttempt == rhs.lastAttempt { return lhs.id < rhs.id }
@@ -18,16 +34,35 @@ struct RelayLine: Codable, Identifiable, Equatable {
         var latest = Dictionary(base.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
             newestFirst(a, b) ? a : b
         })
-        for session in sessions {
+        let ordered = sessions.sorted { lhs, rhs in
+            let left = VLoadDateCodec.date(lhs.session.startedAt) ?? .distantPast
+            let right = VLoadDateCodec.date(rhs.session.startedAt) ?? .distantPast
+            if left == right { return lhs.session.id < rhs.session.id }
+            return left < right
+        }
+        for session in ordered {
             let attempts = Dictionary(grouping: session.attempts, by: \.problemId)
             for problem in session.problems {
                 let history = attempts[problem.id] ?? []
-                let time = history.last { $0.undoneAt == nil }?.recordedAt
+                let active = history.filter { $0.undoneAt == nil }
+                let time = active.last?.recordedAt
                 // An undone continuation leaves the original route and its timestamp untouched.
                 if time == nil, history.allSatisfy(\.isContinuation), !history.isEmpty { continue }
                 let date = VLoadDateCodec.date(time ?? problem.firstSeenAt ?? session.session.startedAt) ?? .distantPast
-                if let existing = latest[problem.id], existing.lastAttempt > date { continue }
-                latest[problem.id] = Self(problem: problem, lastAttempt: date)
+                let sessionCount = active.reduce(0) { $0 + $1.effectiveAttemptCount }
+                if let existing = latest[problem.id] {
+                    if existing.lastAttempt > date { continue }
+                    let mergedTries = existing.lastAttempt == date
+                        ? max(existing.priorAttempts, sessionCount)
+                        : existing.priorAttempts + sessionCount
+                    latest[problem.id] = Self(
+                        problem: problem,
+                        lastAttempt: date,
+                        priorAttempts: mergedTries
+                    )
+                } else {
+                    latest[problem.id] = Self(problem: problem, lastAttempt: date, priorAttempts: sessionCount)
+                }
             }
         }
         // An out-of-order transfer can arrive after a newer send was already

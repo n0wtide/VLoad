@@ -107,6 +107,7 @@ export const syncAttemptInputSchema = z.object({
   isContinuation: z.boolean().default(false),
   recordedAt: isoTimestampSchema,
   undoneAt: isoTimestampSchema.nullable().optional(),
+  attemptCount: z.number().int().positive().nullable().optional(),
 });
 
 export const syncSessionPayloadSchema = z.object({
