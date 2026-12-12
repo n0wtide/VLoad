@@ -34,6 +34,20 @@ extension GradeBand {
     }
 }
 
+extension GymRecord {
+    // Retain the actual branch on narrow displays, e.g. UPPER 宝安壹方城.
+    // Don't try to infer a branch from an arbitrary user-created name.
+    var compactName: String {
+        guard let open = name.firstIndex(of: "（"), name.last == "）", !id.hasPrefix("custom-") else { return name }
+        let brand = String(name[..<open]).replacingOccurrences(of: "攀岩", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        var branch = String(name[name.index(after: open)..<name.index(before: name.endIndex)])
+        if branch.hasSuffix("店") { branch.removeLast() }
+        guard !brand.isEmpty, !branch.isEmpty else { return name }
+        return "\(brand) \(branch)"
+    }
+}
+
 struct GradeDot: View {
     let band: GradeBand?
     let size: CGFloat

@@ -38,7 +38,8 @@ struct WatchPreparation: View {
             .padding(.leading, l.x(3))
 
             if let match {
-                Text(match.gym.name)
+                Text(match.gym.compactName)
+                    .accessibilityLabel(Text(match.gym.name))
                     .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.48)
                     .frame(height: l.y(30))
                 WatchBandStrip(bands: match.gym.sortedGradeBands)

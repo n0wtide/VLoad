@@ -82,7 +82,7 @@ struct EndTrainingConfirmation: View {
         let l = layout
         VStack(spacing: l.y(7)) {
             Text("结束本次训练？").font(l.font(14, .bold))
-            Text("\(draft.gym.name) · \(Int(draft.elapsed(at: Date())) / 60)m · 已录 \(draft.attemptCount) 条")
+            Text("\(draft.gym.compactName) · \(Int(draft.elapsed(at: Date())) / 60)m · 已录 \(draft.attemptCount) 条")
                 .font(l.font(10)).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.68)
             Button(action: confirm) {
                 Text("结束并保存").font(l.font(13, .bold))

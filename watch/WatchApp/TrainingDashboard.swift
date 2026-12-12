@@ -25,9 +25,10 @@ struct TrainingDashboard: View {
             Button(action: newRoute) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: l.x(4)) {
-                        Text(draft.gym.name)
+                        Text(draft.gym.compactName)
+                            .accessibilityLabel(Text(draft.gym.name))
                             .font(l.font(13, .bold))
-                            .lineLimit(1).minimumScaleFactor(0.62)
+                            .lineLimit(1).minimumScaleFactor(0.62).truncationMode(.middle)
                         Spacer(minLength: 0)
                         if !dim {
                             if paused {
