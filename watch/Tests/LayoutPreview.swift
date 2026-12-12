@@ -121,7 +121,7 @@ struct LayoutPreview {
                 authorized: gym != nil, waitingForStartLocation: false, busy: false,
                 sessionCount: gym == nil ? 2 : 0, pendingCount: gym == nil ? 2 : 0,
                 start: {}, allowLocation: {}, authorize: {}, pick: {}, add: {}, relocate: {}, retry: {}
-            }
+            )
         }
     }
 
