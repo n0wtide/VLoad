@@ -88,7 +88,7 @@ struct ClimbRecordingView: View {
         })
     }
 
-    var body: some View {
+    private var canvas: some View {
         ZStack(alignment: .bottom) {
             Color.black
             if confirming {
@@ -113,69 +113,91 @@ struct ClimbRecordingView: View {
         }
         .clipped()
         .watchStatusBarHidden(page == .core || page == .details)
-        .focusable(crownCount > 1)
-        .focused($focused)
-        .digitalCrownRotation(crown, from: 0, through: Double(max(1, crownCount - 1)), by: 1,
-                              sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-        .onChange(of: crownCount, initial: true) { _, count in focused = count > 1 }
-        .onChange(of: page) { _, _ in
-            if page == .home && neighbor == nil { entry = EntrySelection() }
-            crownOffset = 0
-            focused = crownCount > 1
-        }
-        .onChange(of: neighbor) { _, adjacent in
-            if adjacent == nil && page == .home { entry = EntrySelection() }
-        }
-        .onChange(of: draft.counter?.line.id) { crownOffset = 0 }
-        // Heartbeats, fractional crown turns and drag frames do not change the queue.
-        .onChange(of: store.relay, initial: true) { refreshLines(keepSelection: true) }
-        .onChange(of: draft.attempts, initial: true) { refreshLines(keepSelection: false) }
-        .onChange(of: draft.problems) { refreshLines(keepSelection: false) }
-        .onChange(of: ready) { _, active in
-            if !active && (page == .core || page == .details) { home() }
-        }
-        .onChange(of: resting) { _, asleep in
-            if asleep {
-                finishContact()
-                sleptAt = Date()
-                confirming = false
-                confirmUndo = false
-                if page == .core { home() }
-            } else {
-                wokeAt = Date()
-                // The watch may have suspended the timeout task while the screen was off.
-                if page == .details, let sleptAt, Date().timeIntervalSince(sleptAt) >= 3 { home() }
-                sleptAt = nil
+    }
+
+    private var crownSurface: some View {
+        canvas
+            .focusable(crownCount > 1)
+            .focused($focused)
+            .digitalCrownRotation(crown, from: 0, through: Double(max(1, crownCount - 1)), by: 1,
+                                  sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: crownCount, initial: true) { _, count in focused = count > 1 }
+            .onChange(of: page) { _, _ in
+                if page == .home && neighbor == nil { entry = EntrySelection() }
+                crownOffset = 0
+                focused = crownCount > 1
             }
-        }
-        .task(id: resting) {
-            guard resting, page == .core || page == .details else { return }
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
-            if resting { home() }
-        }
-        .task(id: pulse) {
-            guard pulse else { return }
-            do { try await Task.sleep(for: .milliseconds(reduceMotion ? 75 : 170)) } catch { return }
-            pulse = false
-            if page == .core { go(.details) }
-        }
-        .task(id: canRestore) {
-            guard canRestore else { return }
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            canRestore = false
-        }
-        .alert("撤销上一条？", isPresented: $confirmUndo) {
-            Button("撤销", role: .destructive) {
-                guard ready, store.update({ $0.undo() }) else { return }
-                canRestore = true
-                feedback()
+            .onChange(of: neighbor) { _, adjacent in
+                if adjacent == nil && page == .home { entry = EntrySelection() }
             }
-            Button("取消", role: .cancel) {}
-        } message: {
-            if let last = draft.lastActive, let problem = draft.problem(for: last.id) {
-                Text("\(problem.gradeLabel) · \(problem.wallAngle.chineseLabel) · \(last.result == .sent ? "完攀" : "未完攀")")
+            .onChange(of: draft.counter?.line.id) { crownOffset = 0 }
+    }
+
+    // Heartbeats, fractional crown turns and drag frames do not change the queue.
+    private struct LineInputs: Equatable {
+        let relay: [RelayLine]
+        let attempts: [SyncAttemptInput]
+        let problems: [SyncProblemInput]
+    }
+
+    private var training: some View {
+        let inputs = LineInputs(relay: store.relay, attempts: draft.attempts, problems: draft.problems)
+        return crownSurface
+            .onChange(of: inputs, initial: true) { old, new in
+                refreshLines(keepSelection: old.relay != new.relay)
             }
-        }
+            .onChange(of: ready) { _, active in
+                if !active && (page == .core || page == .details) { home() }
+            }
+            .onChange(of: resting) { _, asleep in
+                if asleep {
+                    finishContact()
+                    sleptAt = Date()
+                    confirming = false
+                    confirmUndo = false
+                    if page == .core { home() }
+                } else {
+                    wokeAt = Date()
+                    // The watch may have suspended the timeout task while the screen was off.
+                    if page == .details, let sleptAt, Date().timeIntervalSince(sleptAt) >= 3 { home() }
+                    sleptAt = nil
+                }
+            }
+            .task(id: resting) {
+                guard resting, page == .core || page == .details else { return }
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                if resting { home() }
+            }
+    }
+
+    var body: some View {
+        training
+            .task(id: pulse) {
+                guard pulse else { return }
+                let delay: Int = reduceMotion ? 75 : 170
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                pulse = false
+                if page == .core { go(.details) }
+            }
+            .task(id: canRestore) {
+                guard canRestore else { return }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                canRestore = false
+            }
+            .alert("撤销上一条？", isPresented: $confirmUndo) {
+                Button("撤销", role: .destructive) {
+                    guard ready, store.update({ $0.undo() }) else { return }
+                    canRestore = true
+                    feedback()
+                }
+                Button("取消", role: .cancel) {}
+            } message: { Text(undoDescription) }
+    }
+
+    private var undoDescription: String {
+        guard let last = draft.lastActive, let problem = draft.problem(for: last.id) else { return "" }
+        let result = last.result == .sent ? "完攀" : "未完攀"
+        return "\(problem.gradeLabel) · \(problem.wallAngle.chineseLabel) · \(result)"
     }
 
     private func refreshLines(keepSelection: Bool) {
@@ -199,6 +221,7 @@ struct ClimbRecordingView: View {
             surface(item)
                 .frame(width: layout.size.width, height: layout.size.height)
                 .offset(x: dragOffset + (item == page ? 0 : neighborSide * layout.size.width))
+                .disabled(item != page)
                 .allowsHitTesting(item == page)
                 .accessibilityHidden(item != page)
                 .transition(neighbor != nil || still ? .identity : .push(from: forward ? .trailing : .leading))
@@ -392,7 +415,7 @@ struct ClimbRecordingView: View {
     }
 
     private func settle(to next: Page? = nil) {
-        let duration = max(0.09, 0.19 - 0.1 * abs(dragOffset / layout.size.width))
+        let duration = max(0.09, 0.19 - 0.1 * Double(abs(dragOffset / layout.size.width)))
         withAnimation(still ? nil : .easeOut(duration: duration)) {
             if let next {
                 neighbor = page

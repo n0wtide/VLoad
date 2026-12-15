@@ -192,7 +192,7 @@ struct TrainingDashboard: View {
         let route = line.problem
         let when = current ? "本场" : line.lastAttempt.formatted(.dateTime.month(.twoDigits).day(.twoDigits))
         let count = line.priorAttempts > 0 ? " · \(line.priorAttempts) 把" : ""
-        let detail = saved > 0 ? "接着计数 · 暂存 \(saved) 把" : "\(when)\(count)"
+        let detail = saved > 0 ? "已暂存 \(saved) 把" : "\(when)\(count)"
         let shape = RoundedRectangle(cornerRadius: l.x(15), style: .continuous)
         return HStack(spacing: l.x(5)) {
             GradeDot(band: band(line), size: l.x(11))
@@ -209,8 +209,12 @@ struct TrainingDashboard: View {
                     marker(line)
                 }
                 .foregroundStyle(saved > 0 ? Color.ember : .frost)
-                Text("\(index + 1)/\(lines.count)").monospacedDigit().foregroundStyle(Color.mist)
-                    .contentTransition(.numericText())
+                if lines.count > 1 {
+                    Text("\(index + 1)/\(lines.count)").monospacedDigit().foregroundStyle(Color.mist)
+                        .contentTransition(.numericText())
+                } else if saved == 0 {
+                    Text("长按计数").font(l.font(9)).foregroundStyle(Color.mist)
+                }
             }
             .font(l.font(10, .semibold))
         }
