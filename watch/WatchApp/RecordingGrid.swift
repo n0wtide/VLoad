@@ -45,6 +45,7 @@ struct RecordingGrid: View {
     let pulse: Bool
     let still: Bool
     let back: () -> Void
+    let advance: () -> Void
     let chooseAngle: (WallAngle) -> Void
     let chooseBucket: (AttemptBucket) -> Void
     let more: () -> Void
@@ -58,33 +59,7 @@ struct RecordingGrid: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(action: back) {
-                HStack(spacing: l.x(3.5)) {
-                    GradeDot(band: band, size: l.x(8))
-                    Text(band.shortLabel).font(l.font(11.5, .bold)).layoutPriority(1)
-                    Spacer(minLength: 0)
-                    if entry.angle == nil && entry.bucket == nil && !entry.unfinishedMode {
-                        GradeDot(band: band, size: l.x(8))
-                        Text("\(count)").font(l.font(12, .bold, rounded: true))
-                            .contentTransition(.numericText())
-                            .accessibilityLabel("本场已过 \(count) 条")
-                    } else {
-                        if entry.continuing && details == nil {
-                            Text("续磕").font(l.font(9.5, .bold)).foregroundStyle(Color.ember)
-                        }
-                        Text(entry.summary).font(l.font(10.5, .semibold))
-                            .foregroundStyle((entry.continuing || entry.unfinishedMode) && details == nil ? Color.ember : .chalk)
-                    }
-                }
-                .lineLimit(1).minimumScaleFactor(0.60)
-                .frame(height: l.y(20)).contentShape(Rectangle())
-            }
-            .padding(.horizontal, l.x(5))
-            .padding(.top, l.y(20))
-            .animation(still ? nil : .easeInOut(duration: 0.18), value: entry.summary)
-            .animation(still ? nil : .easeInOut(duration: 0.18), value: band.id)
-            .accessibilityHint(details == nil ? "返回上一步或训练主屏" : "修改这一条")
-
+            header
             if let details {
                 HStack(spacing: l.x(6)) {
                     label("风格", details.styles.count, .frost)
@@ -135,14 +110,72 @@ struct RecordingGrid: View {
                     .animation(still ? nil : .easeOut(duration: 0.15), value: entry.unfinishedExtended)
                 }
             }
-            Spacer(minLength: 0)
+            if details != nil || entry.attemptID != nil && !pulse {
+                Button(action: advance) {
+                    HStack(spacing: l.x(4)) {
+                        if details != nil { Image(systemName: "checkmark") }
+                        Text(details == nil ? "继续补标签" : "完成")
+                        if details == nil { Image(systemName: "chevron.right") }
+                    }
+                    .font(l.font(11.5, .semibold))
+                    .foregroundStyle(details == nil ? Color.frost : Color.go)
+                    .frame(width: l.x(100), height: l.y(21))
+                    .background((details == nil ? Color.frost : Color.go).opacity(0.15), in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .watchDoubleTap(details != nil)
+                .accessibilityLabel(details == nil ? "继续补标签" : "完成，返回主屏")
+            } else {
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, l.x(7))
-        .background(GradeAmbientBackground(band: band, still: still))
+        .background {
+            GradeAmbientBackground(band: band, still: still)
+                .animation(still ? nil : .easeOut(duration: 0.14), value: band.id)
+        }
+    }
+
+    private var header: some View {
+        Button(action: back) {
+            HStack(spacing: l.x(3)) {
+                Image(systemName: "chevron.left").font(l.font(10, .bold)).foregroundStyle(Color.mist)
+                GradeDot(band: band, size: l.x(9))
+                Text(band.shortLabel).font(l.font(12, .bold))
+                    .contentTransition(.numericText())
+                Spacer(minLength: 0)
+                if pulse {
+                    Image(systemName: "checkmark.circle.fill")
+                    Text("已记录")
+                } else if entry.angle == nil && entry.bucket == nil && !entry.unfinishedMode {
+                    Text("已过 \(count)").monospacedDigit()
+                        .contentTransition(.numericText())
+                        .accessibilityLabel("本场该难度已过 \(count) 条")
+                } else {
+                    if entry.continuing && details == nil {
+                        Image(systemName: "lock.fill").font(l.font(9))
+                            .accessibilityLabel("续磕，难度与仰角已锁定")
+                    }
+                    Text(entry.summary)
+                        .contentTransition(.opacity)
+                }
+            }
+            .font(l.font(11, .semibold))
+            .foregroundStyle(pulse ? Color.go : (entry.unfinishedMode || entry.continuing ? .ember : .chalk))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, l.x(5))
+            .frame(height: l.y(26)).contentShape(Rectangle())
+        }
+        .padding(.top, l.y(8))
+        .animation(still ? nil : .easeOut(duration: 0.13), value: entry.summary)
+        .animation(still ? nil : .easeOut(duration: 0.12), value: band.id)
+        .accessibilityHint(details == nil ? "返回上一步或训练主屏" : "修改这一条")
     }
 
     private func label(_ name: String, _ count: Int, _ color: Color) -> some View {
-        Text("\(name) \(count)/2\(count == 2 ? " (满)" : "")")
+        Text("\(name)  \(count)/2")
+            .monospacedDigit()
             .font(l.font(9.5)).lineLimit(1).minimumScaleFactor(0.85)
             .foregroundStyle(color).frame(maxWidth: .infinity)
     }
@@ -153,6 +186,7 @@ struct RecordingGrid: View {
             cell(title, selected: selected, muted: full && !selected, accent: color)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(full && !selected ? "已选满两项，先取消一项" : "")
     }
 
     @ViewBuilder
@@ -163,6 +197,7 @@ struct RecordingGrid: View {
         if item == .four {
             cell(title, selected: selected, expandable: true)
                 .watchChoice(longLabel: "选择五到八把", tap: { chooseBucket(item) }, hold: more)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityHint("长按选择五到八把")
         } else if item == .project {
             Button(action: startUnfinished) {
@@ -183,6 +218,7 @@ struct RecordingGrid: View {
         if tries == 5 {
             cell("5", selected: selected, project: true, expandable: true)
                 .watchChoice(longLabel: "选择六到十把", tap: { chooseUnfinishedCount(5) }, hold: moreUnfinished)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityHint("长按选择六到十把")
         } else {
             Button { chooseUnfinishedCount(tries) } label: {
@@ -197,12 +233,11 @@ struct RecordingGrid: View {
         let dim = muted || (locked && !selected)
         let fill = Color(vloadHex: "#DCE4FA")
         let tint = accent ?? Color.ember
-        let white = selected && accent == nil && !locked
-        let highlighted = selected || project
-        let bg = white ? Color.chalk : (highlighted ? tint.opacity(selected ? 0.23 : 0.15) : fill.opacity(dim ? 0.055 : 0.13))
-        let border = highlighted ? tint.opacity(selected ? 0.88 : 0.5) : fill.opacity(dim ? 0.05 : 0.12)
-        let text: Color = white ? .black : (highlighted ? tint : (dim ? Color.mist.opacity(0.65) : .chalk))
-        let height = l.y(details == nil ? 28 : 25.5)
+        let solid = selected && !locked
+        let bg = solid ? (accent ?? .chalk) : (project || selected ? tint.opacity(0.16) : fill.opacity(dim ? 0.06 : 0.135))
+        let border = project || selected ? tint.opacity(selected ? 0.88 : 0.48) : fill.opacity(dim ? 0.05 : 0.10)
+        let text: Color = solid ? .black : (project || selected ? tint : (dim ? Color.mist.opacity(0.67) : .chalk))
+        let height = l.y(details != nil ? 24.8 : (entry.attemptID != nil && !pulse ? 27.5 : 29))
         let shape = RoundedRectangle(cornerRadius: l.x(9), style: .continuous)
         return Text(title)
             .font(l.font(14, selected || project ? .semibold : .medium))
@@ -210,20 +245,18 @@ struct RecordingGrid: View {
             .foregroundStyle(text)
             .frame(maxWidth: .infinity).frame(height: height - l.y(3))
             .background(bg, in: shape)
-            .overlay { shape.strokeBorder(white ? Color.clear : border, lineWidth: selected ? 1 : 0.65) }
+            .overlay { shape.strokeBorder(solid ? Color.clear : border, lineWidth: selected ? 1 : 0.65) }
             .overlay(alignment: .topTrailing) {
                 if expandable {
-                    HStack(spacing: 2) {
-                        Circle().frame(width: 2, height: 2)
-                        Circle().frame(width: 2, height: 2)
-                    }
-                    .foregroundStyle(text.opacity(0.64))
-                    .padding(.trailing, l.x(6)).padding(.top, l.y(5))
+                    Image(systemName: "ellipsis")
+                        .font(l.font(9, .bold))
+                        .foregroundStyle(text.opacity(0.72))
+                        .padding(.trailing, l.x(6)).padding(.top, l.y(6))
                 }
             }
-            .scaleEffect(!still && pulse && selected ? 1.04 : 1)
-            .animation(still ? nil : .spring(response: 0.23, dampingFraction: 0.58), value: selected)
-            .animation(still ? nil : .easeOut(duration: 0.16).repeatCount(2, autoreverses: true), value: pulse)
+            .scaleEffect(!still && pulse && selected ? 1.035 : 1)
+            .animation(still ? nil : .spring(response: 0.21, dampingFraction: 0.82), value: selected)
+            .animation(still ? nil : .easeOut(duration: 0.10), value: pulse)
             .frame(height: height)
             .contentShape(Rectangle())
     }

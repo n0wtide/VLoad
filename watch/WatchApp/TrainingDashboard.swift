@@ -7,15 +7,18 @@ struct TrainingDashboard: View {
     let calories: Double?
     let dim: Bool
     let still: Bool
-    let ready: Bool
+    let phase: WorkoutPhase
+    let totals: [String: Int]
     let lines: [RelayLine]
     let index: Int
     let canRestore: Bool
+    let resume: () -> Void
     let newRoute: () -> Void
     let selectLine: (RelayLine, Bool) -> Void
     let projectAction: () -> Void
     let undo: () -> Void
     let restore: () -> Void
+    private var ready: Bool { phase == .running && draft.canRecord }
     private var paused: Bool { draft.pausedAt != nil }
     private var selected: RelayLine? { lines.indices.contains(index) ? lines[index] : lines.first }
 
@@ -52,17 +55,24 @@ struct TrainingDashboard: View {
                             .foregroundStyle(Color(vloadHex: "#FFE43D"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(height: l.y(45))
+                    .frame(height: l.y(40))
                     HStack(spacing: l.x(4)) {
                         metric(calories, minDigits: 2)
-                        Text("动态\n千卡").font(l.font(11)).foregroundStyle(Color.mist)
+                        Text("动态\n千卡").font(l.font(10.5)).foregroundStyle(Color.mist)
+                        Spacer(minLength: 0)
+                        if ready && draft.counter == nil && !dim && !lines.isEmpty {
+                            Label("记新线", systemImage: "plus")
+                                .labelStyle(.titleAndIcon)
+                                .font(l.font(10.5, .semibold)).foregroundStyle(Color.frost)
+                                .lineLimit(1).minimumScaleFactor(0.78)
+                        }
                     }
-                    .frame(height: l.y(33))
+                    .frame(height: l.y(30))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .watchDoubleTap(draft.counter == nil)
+            .watchDoubleTap(ready && draft.counter == nil)
             .disabled(!ready || draft.counter != nil || dim)
             .allowsHitTesting(!dim && ready && draft.counter == nil)
             .accessibilityHint("轻点记录新线路")
@@ -81,12 +91,19 @@ struct TrainingDashboard: View {
                             marker(counter.line)
                         }
                         .font(l.font(10)).foregroundStyle(Color.mist)
-                        Text("已嗑 \(counter.totalCount) 次").font(l.font(12, .bold)).foregroundStyle(Color.ember)
+                        Text("累计 \(counter.totalCount) 把").font(l.font(12, .bold)).foregroundStyle(Color.ember)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .animation(still ? nil : .easeOut(duration: 0.14), value: counter.totalCount)
                     }
                     .lineLimit(1).minimumScaleFactor(0.7)
                 } else if canRestore {
-                    Button("恢复", action: restore).font(l.font(12, .semibold)).foregroundStyle(Color.frost)
-                        .frame(height: l.y(32)).disabled(!ready)
+                    Button(action: restore) {
+                        Label("恢复", systemImage: "arrow.uturn.left")
+                            .font(l.font(11, .semibold)).foregroundStyle(Color.frost)
+                            .frame(maxWidth: .infinity).frame(height: l.y(30))
+                            .background(Color.frost.opacity(0.16), in: Capsule())
+                    }.disabled(!ready)
                 } else {
                     sends
                         .watchChoice(longLabel: "撤销上一条", duration: 650, hold: undo)
@@ -95,62 +112,117 @@ struct TrainingDashboard: View {
             }
             .frame(height: l.y(34))
 
-            HStack(spacing: l.x(4)) {
-                if let counter = draft.counter {
-                    let fg: Color = index == 0 ? .black : (index == 1 ? .go : .mist)
-                    let bg: Color = index == 0 ? .chalk : (index == 1 ? Color(vloadHex: "#103A26") : .graphite)
-                    let tries = max(1, counter.count)
-                    let total = counter.priorCount + tries
-                    let finishLabel = counter.priorCount > 0 ? "嗑过了 · 共 \(total) 把" : "嗑过了 · 记 \(tries) 把"
-                    Button(action: projectAction) {
-                        Text(index == 0 ? "+1 尝试" : index == 1 ? finishLabel : "没嗑过 · 退出")
-                            .font(l.font(12.5, .bold)).foregroundStyle(fg)
-                            .frame(maxWidth: .infinity).frame(height: l.y(30))
-                            .background(bg, in: Capsule())
-                            .overlay { Capsule().strokeBorder(fg.opacity(index == 1 ? 0.8 : 0.15)) }
-                    }
-                    .watchDoubleTap(index == 0)
-                } else if let line = selected {
-                    HStack(spacing: l.x(5)) {
-                        GradeDot(band: band(line), size: l.x(10))
-                        Text(line.problem.wallAngle.chineseLabel).font(l.font(12, .semibold))
-                        Spacer(minLength: 1)
-                        Text("#\(number(line))").font(l.font(11, .semibold)).foregroundStyle(Color.mist)
-                        marker(line)
-                    }
-                    .padding(.horizontal, l.x(11))
-                    .frame(height: l.y(30)).background(Color.graphite, in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.mist.opacity(0.19)) }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(line.problem.gradeLabel) \(line.problem.wallAngle.chineseLabel) 第\(number(line))条 \(draft.isCurrent(line.id) ? "本场" : "历史")")
-                    .watchChoice(longLabel: "进入嗑线模式", tap: { selectLine(line, false) }, hold: { selectLine(line, true) })
-                    .id(line.id)
-                } else {
-                    Button(action: newRoute) {
-                        Text("暂无待续 · 点此记新线")
-                            .font(l.font(10)).foregroundStyle(Color.mist)
-                            .frame(maxWidth: .infinity).frame(height: l.y(30))
-                            .background(Color.graphite.opacity(0.64), in: Capsule())
-                    }
-                }
-                let count = draft.counter == nil ? lines.count : 3
-                if count > 1 {
-                    VStack(spacing: l.y(2)) {
-                        ForEach(0..<min(count, 3), id: \.self) { step in
-                            let active = index == 0 ? 0 : (index >= count - 1 ? min(2, count - 1) : 1)
-                            Capsule().fill(Color.white.opacity(active == step ? 0.92 : 0.28))
-                                .frame(width: l.x(2.5), height: l.y(active == step ? 5.5 : 3))
-                        }
-                    }
-                }
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .frame(height: l.y(40))
-            .disabled(!ready).allowsHitTesting(ready)
+            actionStrip
+                .lineLimit(1).minimumScaleFactor(0.72)
+                .frame(height: l.y(46))
+                .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
+                .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, l.x(10))
         .opacity(dim ? 0.52 : 1)
+    }
+
+    @ViewBuilder private var actionStrip: some View {
+        let l = layout
+        if phase != .running || draft.endedAt != nil {
+            HStack(spacing: l.x(6)) {
+                if phase == .starting || phase == .finishing { ProgressView().controlSize(.small) }
+                Text(phase == .starting ? "正在开始" : phase == .finishing ? "正在保存" : "右滑保存训练")
+            }
+            .font(l.font(12, .semibold)).foregroundStyle(Color.mist)
+            .frame(maxWidth: .infinity).frame(height: l.y(38))
+        } else if paused {
+            Button(action: resume) {
+                Label("继续训练", systemImage: "play.fill")
+                    .font(l.font(13, .bold)).foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity).frame(height: l.y(38))
+                    .background(Color.go, in: Capsule())
+            }
+        } else if let counter = draft.counter {
+            let tries = max(1, counter.count)
+            let finish = counter.priorCount > 0 ? "嗑过了 · 共 \(counter.priorCount + tries) 把" : "嗑过了 · 记 \(tries) 把"
+            let exit = counter.count > 0 ? "暂存 \(counter.count) 把 · 退出" : "退出计数"
+            let fg: Color = index == 0 ? .black : index == 1 ? .go : .mist
+            let bg: Color = index == 0 ? .chalk : index == 1 ? Color(vloadHex: "#103A26") : .graphite
+            HStack(spacing: l.x(4)) {
+                Button(action: projectAction) {
+                    Text(index == 0 ? "+1 尝试" : index == 1 ? finish : exit)
+                        .font(l.font(13, .bold)).foregroundStyle(fg)
+                        .frame(maxWidth: .infinity).frame(height: l.y(38))
+                        .background(bg, in: Capsule())
+                        .overlay { Capsule().strokeBorder(fg.opacity(index == 1 ? 0.8 : 0.15)) }
+                }
+                .watchDoubleTap(index == 0)
+                .accessibilityHint("转动表冠切换加一次、完攀或退出")
+                position(3)
+            }
+            .animation(still ? nil : .easeOut(duration: 0.12), value: index)
+        } else if let line = selected {
+            HStack(spacing: l.x(4)) {
+                relay(line)
+                if lines.count > 1 { position(lines.count) }
+            }
+            .animation(still ? nil : .easeOut(duration: 0.12), value: line.id)
+        } else {
+            Button(action: newRoute) {
+                Label("记录新线", systemImage: "plus")
+                    .font(l.font(13, .semibold)).foregroundStyle(Color.frost)
+                    .frame(maxWidth: .infinity).frame(height: l.y(38))
+                    .background(Color.frost.opacity(0.14), in: Capsule())
+            }
+        }
+    }
+
+    private func position(_ count: Int) -> some View {
+        let active = index == 0 ? 0 : (index >= count - 1 ? min(2, count - 1) : 1)
+        return VStack(spacing: layout.y(2)) {
+            ForEach(0..<min(count, 3), id: \.self) { step in
+                Capsule().fill(Color.white.opacity(active == step ? 0.92 : 0.28))
+                    .frame(width: layout.x(2.5), height: layout.y(active == step ? 7 : 3))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func relay(_ line: RelayLine) -> some View {
+        let l = layout
+        let saved = draft.savedCounters?[line.id]?.count ?? 0
+        let current = draft.isCurrent(line.id)
+        let route = line.problem
+        let when = current ? "本场" : line.lastAttempt.formatted(.dateTime.month(.twoDigits).day(.twoDigits))
+        let count = line.priorAttempts > 0 ? " · \(line.priorAttempts) 把" : ""
+        let detail = saved > 0 ? "接着计数 · 暂存 \(saved) 把" : "\(when)\(count)"
+        let shape = RoundedRectangle(cornerRadius: l.x(15), style: .continuous)
+        return HStack(spacing: l.x(5)) {
+            GradeDot(band: band(line), size: l.x(11))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(band(line)?.colorName ?? route.gradeLabel) · \(route.wallAngle.chineseLabel)")
+                    .font(l.font(12, .semibold))
+                Text(detail).font(l.font(9.5))
+                    .foregroundStyle(saved > 0 ? Color.ember : .mist)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: l.y(1)) {
+                HStack(spacing: l.x(3)) {
+                    Text(saved > 0 ? "继续" : "续磕")
+                    marker(line)
+                }
+                .foregroundStyle(saved > 0 ? Color.ember : .frost)
+                Text("\(index + 1)/\(lines.count)").monospacedDigit().foregroundStyle(Color.mist)
+                    .contentTransition(.numericText())
+            }
+            .font(l.font(10, .semibold))
+        }
+        .padding(.horizontal, l.x(9))
+        .frame(height: l.y(39))
+        .background(Color.graphite, in: shape)
+        .overlay { shape.strokeBorder(saved > 0 ? Color.ember.opacity(0.5) : Color.mist.opacity(0.16)) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(route.gradeLabel) \(route.wallAngle.chineseLabel) 第\(index + 1)条 \(detail)")
+        .watchChoice(longLabel: "进入嗑线模式", tap: { selectLine(line, false) }, hold: { selectLine(line, true) })
+        .accessibilityHint(saved > 0 ? "轻点继续计数" : "轻点续磕，长按计数")
+        .id(line.id)
     }
 
     private func metric(_ number: Double?, minDigits: Int = 1) -> some View {
@@ -179,12 +251,15 @@ struct TrainingDashboard: View {
     }
 
     private var sends: some View {
-        let totals = draft.sends
         let groups = draft.gym.sortedGradeBands.reversed().filter { totals[$0.code] != nil }
         let count = totals.values.reduce(0, +)
         let l = layout
         return VStack(alignment: .trailing, spacing: 1) {
-            Text("已过 \(count) 条").font(l.font(10.5)).foregroundStyle(Color.mist)
+            HStack(spacing: l.x(3)) {
+                if draft.lastActive != nil { Image(systemName: "arrow.uturn.backward").font(l.font(9)) }
+                Text("已过 \(count) 条").font(l.font(10.5)).monospacedDigit()
+            }
+            .foregroundStyle(Color.mist)
             if count > 0 {
                 HStack(spacing: l.x(6)) {
                     ForEach(groups.prefix(groups.count > 3 ? 2 : 3)) { band in

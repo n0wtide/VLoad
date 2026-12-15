@@ -97,6 +97,16 @@ struct ActiveClimbDraft: Codable {
     var lastActive: SyncAttemptInput? { attempts.last { $0.undoneAt == nil } }
     var canRecord: Bool { endedAt == nil && pausedAt == nil }
 
+    func hasSavedCounter(for id: String) -> Bool {
+        (savedCounters?[id]?.count ?? 0) > 0
+    }
+
+    var pendingTries: Int {
+        var total = savedCounters?.values.reduce(0) { $0 + $1.count } ?? 0
+        if let counter, !hasSavedCounter(for: counter.line.id) { total += counter.count }
+        return total
+    }
+
     var sends: [String: Int] {
         let ids = Set(attempts.filter { $0.undoneAt == nil && $0.result == .sent }.map(\.problemId))
         var result: [String: Int] = [:]

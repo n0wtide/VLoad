@@ -20,6 +20,7 @@ struct WatchPreparation: View {
     let add: () -> Void
     let relocate: () -> Void
     let retry: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -37,51 +38,64 @@ struct WatchPreparation: View {
             .frame(height: l.y(32))
             .padding(.leading, l.x(3))
 
-            if let match {
-                Text(match.gym.compactName)
-                    .accessibilityLabel(Text(match.gym.name))
-                    .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.48)
-                    .frame(height: l.y(29))
-                WatchBandStrip(bands: match.gym.sortedGradeBands)
-                    .frame(height: l.y(18))
-                HStack(spacing: 3) {
-                    Text(accuracy.map { "GPS \($0) ·" } ?? "")
-                    if authorized {
-                        Text("HealthKit 就绪")
-                    } else {
-                        Button("开启 HealthKit") { authorize() }
-                            .foregroundStyle(Color.ember)
+            VStack(alignment: .leading, spacing: 0) {
+                if let match {
+                    Text(match.gym.compactName)
+                        .accessibilityLabel(Text(match.gym.name))
+                        .font(l.font(23, .bold)).foregroundStyle(Color.chalk).lineLimit(1).minimumScaleFactor(0.48)
+                        .frame(height: l.y(29))
+                    WatchBandStrip(bands: match.gym.sortedGradeBands)
+                        .frame(height: l.y(18))
+                    HStack(spacing: 3) {
+                        Text(accuracy.map { "GPS \($0) ·" } ?? "")
+                        if authorized {
+                            Text("HealthKit 就绪")
+                        } else {
+                            Button("开启 HealthKit") { authorize() }
+                                .foregroundStyle(Color.ember)
+                        }
                     }
+                    .lineLimit(1).minimumScaleFactor(0.8).frame(height: l.y(17))
+                    pendingRow
+                } else {
+                    Text(locating ? "正在定位岩馆" : "未匹配岩馆")
+                        .font(l.font(16, .bold)).foregroundStyle(Color.ember)
+                    Text(locationHint)
+                        .foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.72)
+                        .frame(height: l.y(16))
+                    pendingRow
+                    Divider()
+                    HStack {
+                        Text(authorized ? "HealthKit 就绪" : "HealthKit 未授权")
+                        Spacer()
+                        if !authorized { Button("开启") { authorize() }.foregroundStyle(Color.ember) }
+                    }
+                    .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
+                    .frame(height: l.y(22))
                 }
-                .lineLimit(1).minimumScaleFactor(0.8).frame(height: l.y(17))
-                pendingRow
-            } else {
-                Text(locating ? "正在定位岩馆" : "未匹配岩馆")
-                    .font(l.font(16, .bold)).foregroundStyle(Color.ember)
-                Text(locationHint)
-                    .foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(height: l.y(16))
-                pendingRow
-                Divider()
-                HStack {
-                    Text(authorized ? "HealthKit 就绪" : "HealthKit 未授权")
-                    Spacer()
-                    if !authorized { Button("开启") { authorize() }.foregroundStyle(Color.ember) }
-                }
-                .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
-                .frame(height: l.y(22))
             }
+            .frame(height: l.y(84), alignment: .center)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: match?.gym.id)
 
             Button {
                 if match != nil || locating { start() }
                 else if needsPermission { allowLocation() }
                 else { pick() }
             } label: {
-                Text(match != nil || locating ? (waitingForStartLocation ? "正在定位…" : "开始训练") :
-                        (needsPermission ? "允许定位" : "选择岩馆"))
-                    .font(l.font(13, .bold)).frame(maxWidth: .infinity).frame(height: l.y(36))
-                    .foregroundStyle(Color.black)
-                    .background(match == nil ? Color.chalk : Color.go, in: Capsule())
+                HStack(spacing: l.x(5)) {
+                    if waitingForStartLocation || busy {
+                        ProgressView().controlSize(.small).tint(.black)
+                        Text(busy ? "请稍候" : "正在定位")
+                    } else if match != nil || locating {
+                        Image(systemName: "play.fill").font(l.font(11, .bold))
+                        Text("开始训练")
+                    } else {
+                        Text(needsPermission ? "允许定位" : "选择岩馆")
+                    }
+                }
+                .font(l.font(14, .bold)).frame(maxWidth: .infinity).frame(height: l.y(38))
+                .foregroundStyle(Color.black)
+                .background(match == nil ? Color.chalk : Color.go, in: Capsule())
             }
             .disabled(waitingForStartLocation || busy)
             .padding(.top, l.y(5))
@@ -108,10 +122,18 @@ struct WatchPreparation: View {
 
     private var pendingRow: some View {
         HStack {
-            Text(pendingCount == sessionCount ? "待同步 \(sessionCount) 场" : "待同步 \(pendingCount) 项")
+            if pendingCount == 0 {
+                Label("无待传记录", systemImage: "checkmark.circle")
+                    .foregroundStyle(Color.mist)
+            } else {
+                Text(pendingCount == sessionCount ? "待同步 \(sessionCount) 场" : "待同步 \(pendingCount) 项")
+            }
             Spacer()
             if pendingCount > 0 {
-                Button("重传") { retry() }.foregroundStyle(Color.frost)
+                Button(action: retry) {
+                    Text("重传").frame(width: l.x(42), height: l.y(22)).contentShape(Rectangle())
+                }
+                .foregroundStyle(Color.frost)
             }
         }
         .frame(height: l.y(20))

@@ -61,7 +61,10 @@ struct ContentView: View {
             }
         }
         .onChange(of: store.draft?.id) { _, id in
-            if id == nil { locateIfPreparing() }
+            if id == nil {
+                feedback(.success)
+                locateIfPreparing()
+            }
         }
         .onChange(of: location.authorization) { locateIfPreparing() }
         .onChange(of: location.state) { _, state in
@@ -102,10 +105,17 @@ struct ContentView: View {
                     authorized: authorized, waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
                     sessionCount: store.pendingSessions.count, pendingCount: store.pendingCount,
                     start: startClimbing, allowLocation: location.requestPermission, authorize: workout.requestAuthorization,
-                    pick: { sheet = .picker }, add: {
+                    pick: {
+                        waitingForStartLocation = false
+                        sheet = .picker
+                    }, add: {
+                        waitingForStartLocation = false
                         if location.lastCoordinate == nil { locateIfPreparing() }
                         sheet = .add
-                    }, relocate: relocate, retry: store.retryPendingUploads
+                    }, relocate: relocate, retry: {
+                        store.retryPendingUploads()
+                        feedback()
+                    }
                 )
                 VStack(alignment: .leading, spacing: 8) {
                     if match != nil && location.isAuthorized {
@@ -144,6 +154,7 @@ struct ContentView: View {
         guard workout.phase == .idle else { return }
         let date = Date()
         guard store.startDraft(gym: gym, at: date) else { return }
+        feedback()
         workout.startWorkout(at: date)
     }
 

@@ -46,7 +46,9 @@ struct RecordingTests {
         precondition(second.counter?.priorCount == 3 && second.counter?.totalCount == 3)
         precondition(second.incrementCounter() && second.incrementCounter())
         precondition(second.counter?.totalCount == 5)
+        precondition(second.pendingTries == 2)
         precondition(second.exitCounter() && second.counter == nil)
+        precondition(second.hasSavedCounter(for: original.id) && second.pendingTries == 2)
         precondition(second.startCounter(for: queue[0]))
         precondition(second.counter?.count == 2 && second.counter?.priorCount == 3 && second.counter?.totalCount == 5)
         let restored = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONEncoder().encode(second))
@@ -57,6 +59,7 @@ struct RecordingTests {
         precondition(second.record(band: purple, angle: .roof, bucket: .flash, result: .sent, attemptCount: 2, continuing: original, at: later))
         let continuation = second.lastActive!
         precondition(second.counter == nil && second.savedCounters?[original.id] == nil)
+        precondition(!second.hasSavedCounter(for: original.id) && second.pendingTries == 0)
         precondition(continuation.problemId == original.id && continuation.isContinuation && continuation.attemptCount == 2)
         precondition(second.sends == [red.code: 1] && second.relay(from: queue).isEmpty)
         precondition(second.correct(continuation.id, band: purple, angle: .roof, bucket: .five))
@@ -64,6 +67,7 @@ struct RecordingTests {
         precondition(second.toggle(.power, in: \.styles, for: continuation.id))
         precondition(second.undo() && second.relay(from: queue) == queue && second.problems == [original])
         precondition(second.savedCounters?[original.id]?.count == 2)
+        precondition(second.pendingTries == 2)
         precondition(second.restore() && second.relay(from: queue).isEmpty && second.problems[0].styles.isEmpty)
         precondition(second.savedCounters?[original.id] == nil)
         precondition(!second.record(band: red, angle: .vertical, bucket: .flash, continuing: original))
@@ -81,6 +85,7 @@ struct RecordingTests {
         precondition(flushDraft.startCounter(for: queue[0]) && flushDraft.incrementCounter() && flushDraft.incrementCounter())
         precondition(flushDraft.exitCounter())
         flushDraft.flushSavedCounters(at: start.addingTimeInterval(2100))
+        precondition(flushDraft.pendingTries == 0)
         precondition(flushDraft.attemptCount == 1 && flushDraft.lastActive?.result == .unfinished && flushDraft.lastActive?.attemptCount == 2 && flushDraft.savedCounters == nil)
 
         func payload(_ draft: ActiveClimbDraft) -> SyncSessionPayload {

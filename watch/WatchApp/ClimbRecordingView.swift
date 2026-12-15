@@ -29,6 +29,10 @@ struct ClimbRecordingView: View {
     @State private var dragging = false
     @State private var holdConsumed = false
     @State private var dragOffset: CGFloat = 0
+    @State private var neighbor: Page?
+    @State private var neighborSide: CGFloat = 1
+    @State private var lines: [RelayLine] = []
+    @State private var sends: [String: Int] = [:]
     @State private var lastSwipe = Date.distantPast
     @State private var wokeAt = Date.distantPast
     @State private var sleptAt: Date?
@@ -54,7 +58,6 @@ struct ClimbRecordingView: View {
             && Date().timeIntervalSince(wokeAt) > (page == .home ? 0.65 : 0.25)
     }
     private var canTapHome: Bool { page == .home && ready && acceptsTouch }
-    private var lines: [RelayLine] { draft.relay(from: store.relay) }
     private var crownCount: Int {
         guard ready && !pulse && !confirming && !confirmUndo else { return 0 }
         switch page {
@@ -97,11 +100,7 @@ struct ClimbRecordingView: View {
                 .transition(.opacity)
             } else {
                 ZStack(alignment: .bottom) {
-                    content
-                        .id(page)
-                        .transition(still ? .opacity : .push(from: forward ? .trailing : .leading))
-                        .frame(width: layout.size.width, height: layout.size.height)
-                        .offset(x: dragOffset)
+                    pages
                     indicators
                 }
                 .contentShape(Rectangle())
@@ -120,11 +119,18 @@ struct ClimbRecordingView: View {
                               sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: crownCount, initial: true) { _, count in focused = count > 1 }
         .onChange(of: page) { _, _ in
+            if page == .home && neighbor == nil { entry = EntrySelection() }
             crownOffset = 0
             focused = crownCount > 1
         }
+        .onChange(of: neighbor) { _, adjacent in
+            if adjacent == nil && page == .home { entry = EntrySelection() }
+        }
         .onChange(of: draft.counter?.line.id) { crownOffset = 0 }
-        .onChange(of: lines.map(\.id)) { _, ids in relayIndex = min(relayIndex, max(0, ids.count - 1)) }
+        // Heartbeats, fractional crown turns and drag frames do not change the queue.
+        .onChange(of: store.relay, initial: true) { refreshLines(keepSelection: true) }
+        .onChange(of: draft.attempts, initial: true) { refreshLines(keepSelection: false) }
+        .onChange(of: draft.problems) { refreshLines(keepSelection: false) }
         .onChange(of: ready) { _, active in
             if !active && (page == .core || page == .details) { home() }
         }
@@ -165,11 +171,42 @@ struct ClimbRecordingView: View {
                 feedback()
             }
             Button("取消", role: .cancel) {}
+        } message: {
+            if let last = draft.lastActive, let problem = draft.problem(for: last.id) {
+                Text("\(problem.gradeLabel) · \(problem.wallAngle.chineseLabel) · \(last.result == .sent ? "完攀" : "未完攀")")
+            }
         }
     }
 
-    @ViewBuilder private var content: some View {
-        switch page {
+    private func refreshLines(keepSelection: Bool) {
+        let oldID = lines.indices.contains(relayIndex) ? lines[relayIndex].id : nil
+        let next = draft.relay(from: store.relay)
+        let index = keepSelection ? next.firstIndex { $0.id == oldID } : nil
+        relayIndex = index ?? min(relayIndex, max(0, next.count - 1))
+        let newID = next.indices.contains(relayIndex) ? next[relayIndex].id : nil
+        if oldID != newID && page == .home {
+            crownOffset = 0
+        }
+        lines = next
+        sends = draft.sends
+    }
+
+    // Build the adjacent surface only while dragging or settling. The crown,
+    // touch targets and accessibility focus always belong to a single page.
+    private var pages: some View {
+        let visible = neighbor.map { [page, $0] } ?? [page]
+        return ForEach(visible, id: \.rawValue) { item in
+            surface(item)
+                .frame(width: layout.size.width, height: layout.size.height)
+                .offset(x: dragOffset + (item == page ? 0 : neighborSide * layout.size.width))
+                .allowsHitTesting(item == page)
+                .accessibilityHidden(item != page)
+                .transition(neighbor != nil || still ? .identity : .push(from: forward ? .trailing : .leading))
+        }
+    }
+
+    @ViewBuilder private func surface(_ item: Page) -> some View {
+        switch item {
         case .controls:
             WorkoutControls(draft: draft, layout: layout, phase: workout.phase, pause: togglePause, end: {
                 guard acceptsTouch, page == .controls else { return }
@@ -180,8 +217,10 @@ struct ClimbRecordingView: View {
         case .home:
             TrainingDashboard(
                 draft: draft, layout: layout, heartRate: workout.liveHeartRate,
-                calories: workout.capturedActiveKcal, dim: dim, still: still, ready: ready,
+                calories: workout.capturedActiveKcal, dim: dim, still: still, phase: workout.phase,
+                totals: sends,
                 lines: lines, index: draft.counter == nil ? relayIndex : actionIndex, canRestore: canRestore,
+                resume: { if page == .home && draft.pausedAt != nil { togglePause() } },
                 newRoute: {
                     guard canTapHome else { return }
                     begin(nil)
@@ -208,8 +247,8 @@ struct ClimbRecordingView: View {
         case .core, .details:
             if let band {
                 RecordingGrid(
-                    layout: layout, band: band, entry: entry, count: draft.sends[band.code, default: 0],
-                    details: page == .details ? entry.attemptID.flatMap { draft.problem(for: $0) } : nil,
+                    layout: layout, band: band, entry: entry, count: sends[band.code, default: 0],
+                    details: item == .details ? entry.attemptID.flatMap { draft.problem(for: $0) } : nil,
                     pulse: pulse, still: still, back: {
                         guard acceptsTouch else { return }
                         if page == .details {
@@ -231,6 +270,9 @@ struct ClimbRecordingView: View {
                         } else {
                             home()
                         }
+                    }, advance: {
+                        guard acceptsTouch, entry.attemptID != nil, page == item else { return }
+                        if item == .details { home(forward: true) } else { go(.details) }
                     }, chooseAngle: { angle in
                         select { $0.angle = $0.attemptID == nil && $0.angle == angle ? nil : angle }
                     }, chooseBucket: { bucket in
@@ -287,9 +329,7 @@ struct ClimbRecordingView: View {
         }
         .frame(width: layout.x(50), height: layout.y(15))
         .contentShape(Rectangle())
-        if page == .details {
-            Button { if acceptsTouch { home() } } label: { dots }.accessibilityLabel("完成，返回主屏").watchDoubleTap()
-        } else {
+        if page != .details && (page != .core || entry.attemptID == nil || pulse) {
             dots.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -304,8 +344,11 @@ struct ClimbRecordingView: View {
                 guard RecordingSwipe.moved(delta), !holdConsumed else { return }
                 if !dragging { dragging = true }
                 guard !still, !pulse, RecordingSwipe.horizontal(delta) else { return }
-                let limit = layout.x(22)
-                dragOffset = max(-limit, min(limit, delta.width * 0.52))
+                neighbor = destination(left: delta.width < 0)
+                neighborSide = delta.width < 0 ? 1 : -1
+                let distance = max(0, abs(delta.width) - 10)
+                let travel = neighbor == nil ? min(layout.x(11), distance * 0.2) : min(layout.size.width, distance)
+                dragOffset = -neighborSide * travel
             }
             .onEnded { value in
                 defer { finishContact() }
@@ -314,17 +357,27 @@ struct ClimbRecordingView: View {
                       RecordingSwipe.commits(value.translation, predicted: value.predictedEndTranslation,
                                              width: layout.size.width) else { return }
                 lastSwipe = Date()
-                switch (page, value.translation.width < 0) {
-                case (.controls, true): home()
-                case (.home, false): go(.controls)
-                case (.home, true): begin(nil)
-                case (.core, false): home()
-                case (.core, true) where entry.attemptID != nil: go(.details)
-                case (.details, false): go(.core)
-                case (.details, true): home(forward: true)
-                default: break
+                let left = value.translation.width < 0
+                guard let target = destination(left: left) else { return }
+                if target == .home {
+                    home(forward: left)
+                } else if page == .home && target == .core {
+                    begin(nil)
+                } else {
+                    go(target)
                 }
             }
+    }
+
+    private func destination(left: Bool) -> Page? {
+        switch (page, left) {
+        case (.controls, true), (.core, false), (.details, true): return .home
+        case (.home, false): return .controls
+        case (.home, true) where ready && draft.counter == nil && !bands.isEmpty: return .core
+        case (.core, true) where entry.attemptID != nil: return .details
+        case (.details, false): return .core
+        default: return nil
+        }
     }
 
     private func finishContact() {
@@ -334,19 +387,38 @@ struct ClimbRecordingView: View {
         }
         if holdConsumed { holdConsumed = false }
         if dragOffset != 0 {
-            withAnimation(still ? nil : .easeOut(duration: 0.14)) { dragOffset = 0 }
+            settle()
         }
     }
 
-    private func go(_ next: Page, forward override: Bool? = nil) {
-        forward = override ?? (next.rawValue > page.rawValue)
-        withAnimation(still ? nil : .easeOut(duration: 0.18)) { page = next }
+    private func settle(to next: Page? = nil) {
+        let duration = max(0.09, 0.19 - 0.1 * abs(dragOffset / layout.size.width))
+        withAnimation(still ? nil : .easeOut(duration: duration)) {
+            if let next {
+                neighbor = page
+                neighborSide = -neighborSide
+                page = next
+            }
+            dragOffset = 0
+        } completion: {
+            if dragOffset == 0 { neighbor = nil }
+        }
+    }
+
+    private func go(_ next: Page, forward direction: Bool? = nil) {
+        forward = direction ?? (next.rawValue > page.rawValue)
+        if neighbor == next && dragOffset != 0 {
+            settle(to: next)
+        } else {
+            neighbor = nil
+            dragOffset = 0
+            withAnimation(still ? nil : .easeOut(duration: 0.18)) { page = next }
+        }
     }
 
     private func home(forward: Bool? = nil) {
         pulse = false
         go(.home, forward: forward)
-        entry = EntrySelection()
     }
 
     private func begin(_ route: SyncProblemInput?) {
@@ -358,8 +430,8 @@ struct ClimbRecordingView: View {
 
     private func selectLine(_ line: RelayLine, hold: Bool) {
         guard ready, draft.counter == nil else { return }
-        if hold {
-            holdConsumed = touching
+        if hold || draft.hasSavedCounter(for: line.id) {
+            if hold { holdConsumed = touching }
             if store.update({ $0.startCounter(for: line) }) {
                 actionIndex = 0
                 canRestore = false
@@ -438,6 +510,7 @@ struct ClimbRecordingView: View {
         if store.update({ $0.setPaused(paused, at: Date()); return true }) {
             workout.setPaused(paused)
             feedback()
+            if !paused && page == .controls { home() }
         }
     }
 }

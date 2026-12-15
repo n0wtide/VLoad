@@ -28,6 +28,8 @@ struct LayoutPreview {
         let unfinished = EntrySelection(angle: .vertical, result: .unfinished, unfinishedMode: true)
         let unfinishedMore = EntrySelection(angle: .vertical, bucket: .gt7, result: .unfinished, unfinishedMode: true, unfinishedExtended: true, exactCount: 8)
 
+        var saved = busy
+        precondition(saved.exitCounter())
         var paused = draft
         paused.setPaused(true, at: Date())
         let longGym = GymRecord(id: "upper", name: "UPPER 攀岩（宝安壹方城店）", gradeBands: GymColorTemplate.upper.gradeBands)
@@ -64,6 +66,15 @@ struct LayoutPreview {
                 }
             }
             HStack(spacing: 12) {
+                dashboard(saved, small)
+                dashboard(paused, small)
+                grid(small, bands[7], EntrySelection(angle: .steepOverhang, bucket: .gt7,
+                     result: .unfinished, attemptID: "edit", unfinishedMode: true, unfinishedExtended: true, exactCount: 10))
+                face(small, nil) {
+                    EndTrainingConfirmation(draft: saved, layout: small, confirm: {}, cancel: {})
+                }
+            }
+            HStack(spacing: 12) {
                 dashboard(draft, large)
                 grid(large, bands[7], unfinished)
                 grid(large, bands[2], unfinishedMore)
@@ -90,11 +101,13 @@ struct LayoutPreview {
             .foregroundStyle(Color.chalk)
             .background(Color.black)
             .overlay(alignment: .topTrailing) {
-                Text("12:05").font(l.font(13, .semibold)).foregroundStyle(.white)
-                    .padding(.trailing, l.x(12)).padding(.top, l.y(9))
+                if page != 2 && page != 3 {
+                    Text("12:05").font(l.font(13, .semibold)).foregroundStyle(.white)
+                        .padding(.trailing, l.x(12)).padding(.top, l.y(9))
+                }
             }
             .overlay(alignment: .bottom) {
-                if let page {
+                if let page, page != 3 {
                     HStack(spacing: l.x(3)) {
                         ForEach(0..<4) { i in
                             Circle().fill(Color.white.opacity(i == page ? 1 : 0.3)).frame(width: l.x(4), height: l.x(4))
@@ -109,9 +122,9 @@ struct LayoutPreview {
     static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false) -> some View {
         face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: 112, calories: 3, dim: dim, still: true, ready: true,
+                draft: draft, layout: l, heartRate: 112, calories: 3, dim: dim, still: true, phase: .running, totals: draft.sends,
                 lines: draft.relay(from: []), index: index, canRestore: false,
-                newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
+                resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
         }
     }
@@ -130,9 +143,9 @@ struct LayoutPreview {
 
     static func grid(_ l: WatchLayout, _ band: GradeBand, _ entry: EntrySelection,
                      _ details: SyncProblemInput? = nil) -> some View {
-        face(l, details == nil ? 2 : 3) {
+        face(l, details == nil && entry.attemptID == nil ? 2 : 3) {
             RecordingGrid(layout: l, band: band, entry: entry, count: 2, details: details, pulse: false,
-                          still: true, back: {}, chooseAngle: { _ in }, chooseBucket: { _ in },
+                          still: true, back: {}, advance: {}, chooseAngle: { _ in }, chooseBucket: { _ in },
                           more: {}, startUnfinished: {}, chooseUnfinishedCount: { _ in }, moreUnfinished: {},
                           style: { _ in }, technique: { _ in })
         }
