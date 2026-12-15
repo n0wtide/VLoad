@@ -2,7 +2,7 @@
 
 纯个人自用的抱石数据采集与负荷管理系统（远端仓库：`https://github.com/n0wtide/VLoad`，Phase 0 探针包暂用代号 `ClimbProbe`）：以 Apple Watch 极简盲操采集为基础，同步至 iPhone 宿主及 Windows 本机 TypeScript + SQLite 后端，逐步演进双轨负荷预警、跨馆硬度校准与伤病恢复追踪。
 
-**当前阶段**：`Phase 1 Slice 1–2` 已完成真机与双端 CI 验收（本机 SQLite 后端 + 18 家门店自动认馆 + Watch → iPhone → Windows 全链路离线同步已打通），**Slice 3 正在开发**。功能分支 `feat/slice3-watch-ui` 已接入 Watch 四页录入和跨场续磕，待真机验收。
+**当前阶段**：`Phase 1 Slice 1–2` 已完成真机与双端 CI 验收（本机 SQLite 后端 + 18 家门店自动认馆 + Watch → iPhone → Windows 全链路离线同步已打通），**Slice 3 正在开发**。手表交互分支 `feat/watch-flow` 基于 `feat/slice3-watch-ui`，已接入四页录入和跨场续磕，待真机验收。
 
 ## 文档导航
 
