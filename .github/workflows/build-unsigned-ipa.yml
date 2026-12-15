@@ -32,14 +32,14 @@ jobs:
       - name: Exercise Watch recording and relay rules
         run: |
           xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine,WatchSyncProtocol}.swift \
-            watch/WatchApp/ClimbDraft.swift watch/Tests/RecordingTests.swift \
+            watch/WatchApp/{ClimbDraft,RecordingInteraction}.swift watch/Tests/RecordingTests.swift \
             -o "$RUNNER_TEMP/recording-tests"
           "$RUNNER_TEMP/recording-tests"
 
       - name: Render small and large SwiftUI layout fixtures
         run: |
           xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine}.swift \
-            watch/WatchApp/{ClimbDraft,WatchDesign,TrainingDashboard,RecordingGrid,WorkoutControls,WatchPreparation}.swift \
+            watch/WatchApp/{ClimbDraft,RecordingInteraction,WatchDesign,TrainingDashboard,RecordingGrid,WorkoutControls,WatchPreparation}.swift \
             watch/Tests/LayoutPreview.swift -o "$RUNNER_TEMP/layout-preview"
           "$RUNNER_TEMP/layout-preview" "$RUNNER_TEMP/watch-layout.png"
 

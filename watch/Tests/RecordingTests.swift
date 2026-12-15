@@ -3,7 +3,8 @@ import Foundation
 // Built with the app's production sources on the macOS CI runner.
 @main
 struct RecordingTests {
-    static func main() throws {
+    static func main() async throws {
+        try await checkGestures()
         let gym = GymRecord(id: "yanlang", name: "岩浪", gradeBands: GymColorTemplate.yanlang.gradeBands)
         let purple = gym.gradeBands[5]
         let red = gym.gradeBands[4]
@@ -114,5 +115,43 @@ struct RecordingTests {
         let decodedLegacyLine = try JSONDecoder().decode(RelayLine.self, from: JSONSerialization.data(withJSONObject: legacyLineDict))
         precondition(decodedLegacyLine.priorAttempts == 0)
         print("Recording checks passed: timing, tags, undo, relays, corrections, unfinished counts, counters, old drafts, LZFSE")
+    }
+
+    @MainActor
+    private static func checkGestures() async throws {
+        let hold = RecordingHold()
+        var fired = 0
+        let small = CGSize(width: 4, height: 3)
+        let drag = CGSize(width: 30, height: 4)
+        func track(_ delta: CGSize) {
+            hold.track(delta, delay: .milliseconds(30)) { fired += 1 }
+        }
+
+        track(.zero)
+        precondition(hold.release(small)) // immediate tap
+        track(.zero)
+        track(small)
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(hold.phase == .fired && fired == 1) // still touching
+        track(small)
+        try await Task.sleep(for: .milliseconds(70))
+        precondition(!hold.release(.zero) && fired == 1)
+
+        track(.zero)
+        track(drag)
+        track(.zero)
+        try await Task.sleep(for: .milliseconds(70))
+        precondition(!hold.release(.zero) && fired == 1)
+        track(.zero)
+        hold.reset() // interruption
+        try await Task.sleep(for: .milliseconds(70))
+        precondition(fired == 1 && hold.phase == .idle)
+
+        func flips(_ x: Int, _ y: Int, _ projected: Int) -> Bool {
+            RecordingSwipe.commits(CGSize(width: x, height: y), predicted: CGSize(width: projected, height: y), width: 162)
+        }
+        precondition(flips(30, 4, 30) && flips(-18, 3, -80))
+        precondition(!flips(28, 26, 85) && !flips(12, 1, 92) && !flips(-18, 1, 80))
+        print("Gesture checks passed: hold before release, no double fire, tap, slide, interrupt, swipe intent")
     }
 }

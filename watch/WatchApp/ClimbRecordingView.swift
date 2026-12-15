@@ -25,6 +25,10 @@ struct ClimbRecordingView: View {
     @State private var confirming = false
     @State private var confirmUndo = false
     @State private var canRestore = false
+    @GestureState private var touching = false
+    @State private var dragging = false
+    @State private var holdConsumed = false
+    @State private var dragOffset: CGFloat = 0
     @State private var lastSwipe = Date.distantPast
     @State private var wokeAt = Date.distantPast
     @State private var sleptAt: Date?
@@ -44,14 +48,15 @@ struct ClimbRecordingView: View {
     private var ready: Bool { draft.canRecord && workout.phase == .running }
     private var resting: Bool { dim || phase != .active }
     private var still: Bool { resting || reduceMotion }
-    private var canTapHome: Bool {
-        page == .home && ready && !resting
-            && Date().timeIntervalSince(wokeAt) > 0.65
-            && Date().timeIntervalSince(lastSwipe) > 0.30
+    private var acceptsTouch: Bool {
+        !resting && !dragging && !holdConsumed && !pulse && !confirming && !confirmUndo
+            && Date().timeIntervalSince(lastSwipe) > 0.14
+            && Date().timeIntervalSince(wokeAt) > (page == .home ? 0.65 : 0.25)
     }
+    private var canTapHome: Bool { page == .home && ready && acceptsTouch }
     private var lines: [RelayLine] { draft.relay(from: store.relay) }
     private var crownCount: Int {
-        guard ready && !pulse && !confirming else { return 0 }
+        guard ready && !pulse && !confirming && !confirmUndo else { return 0 }
         switch page {
         case .home: return draft.counter == nil ? lines.count : 3
         case .core: return entry.continuing ? 0 : bands.count
@@ -63,7 +68,7 @@ struct ClimbRecordingView: View {
         Binding(get: {
             Double(page == .core ? grade : (draft.counter == nil ? relayIndex : actionIndex)) + crownOffset
         }, set: { value in
-            guard crownCount > 1, !resting else { return }
+            guard crownCount > 1, !resting, !touching else { return }
             let index = min(max(0, Int(value.rounded())), crownCount - 1)
             // Keep fractional input until the next detent, including slow turns.
             crownOffset = value - Double(index)
@@ -91,13 +96,20 @@ struct ClimbRecordingView: View {
                 .frame(maxHeight: .infinity)
                 .transition(.opacity)
             } else {
-                content
-                    .id(page)
-                    .transition(still ? .opacity : .push(from: forward ? .trailing : .leading))
-                    .frame(width: layout.size.width, height: layout.size.height)
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(swipe)
-                indicators
+                ZStack(alignment: .bottom) {
+                    content
+                        .id(page)
+                        .transition(still ? .opacity : .push(from: forward ? .trailing : .leading))
+                        .frame(width: layout.size.width, height: layout.size.height)
+                        .offset(x: dragOffset)
+                    indicators
+                }
+                .contentShape(Rectangle())
+                .disabled(resting)
+                .simultaneousGesture(swipe)
+                .onChange(of: touching) { _, active in
+                    if !active { finishContact() }
+                }
             }
         }
         .clipped()
@@ -118,6 +130,7 @@ struct ClimbRecordingView: View {
         }
         .onChange(of: resting) { _, asleep in
             if asleep {
+                finishContact()
                 sleptAt = Date()
                 confirming = false
                 confirmUndo = false
@@ -136,7 +149,7 @@ struct ClimbRecordingView: View {
         }
         .task(id: pulse) {
             guard pulse else { return }
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(reduceMotion ? 75 : 170)) } catch { return }
             pulse = false
             if page == .core { go(.details) }
         }
@@ -159,8 +172,11 @@ struct ClimbRecordingView: View {
         switch page {
         case .controls:
             WorkoutControls(draft: draft, layout: layout, phase: workout.phase, pause: togglePause, end: {
+                guard acceptsTouch, page == .controls else { return }
                 confirming = true
-            }, lock: { WKInterfaceDevice.current().enableWaterLock() })
+            }, lock: {
+                if acceptsTouch && page == .controls { WKInterfaceDevice.current().enableWaterLock() }
+            })
         case .home:
             TrainingDashboard(
                 draft: draft, layout: layout, heartRate: workout.liveHeartRate,
@@ -179,7 +195,11 @@ struct ClimbRecordingView: View {
                     projectAction()
                 },
                 undo: {
-                    if canTapHome && draft.lastActive != nil { confirmUndo = true }
+                    if canTapHome && draft.lastActive != nil {
+                        holdConsumed = touching
+                        feedback()
+                        confirmUndo = true
+                    }
                 },
                 restore: {
                     if canTapHome && store.update({ $0.restore() }) { canRestore = false; feedback() }
@@ -191,6 +211,7 @@ struct ClimbRecordingView: View {
                     layout: layout, band: band, entry: entry, count: draft.sends[band.code, default: 0],
                     details: page == .details ? entry.attemptID.flatMap { draft.problem(for: $0) } : nil,
                     pulse: pulse, still: still, back: {
+                        guard acceptsTouch else { return }
                         if page == .details {
                             go(.core)
                         } else if entry.unfinishedExtended {
@@ -222,11 +243,12 @@ struct ClimbRecordingView: View {
                             $0.exactCount = same ? nil : bucket.defaultCount
                         }
                     }, more: {
-                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+                        guard acceptsTouch, ready, page == .core else { return }
+                        if !entry.extended { holdConsumed = touching }
                         entry.extended.toggle()
                         feedback()
                     }, startUnfinished: {
-                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+                        guard acceptsTouch, ready, page == .core else { return }
                         entry.unfinishedMode = true
                         entry.unfinishedExtended = false
                         entry.extended = false
@@ -245,7 +267,8 @@ struct ClimbRecordingView: View {
                             $0.exactCount = same ? nil : tries
                         }
                     }, moreUnfinished: {
-                        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+                        guard acceptsTouch, ready, page == .core else { return }
+                        holdConsumed = touching
                         entry.unfinishedExtended = true
                         feedback()
                     }, style: { toggle($0, in: \.styles) }, technique: { toggle($0, in: \.techniques) }
@@ -265,41 +288,64 @@ struct ClimbRecordingView: View {
         .frame(width: layout.x(50), height: layout.y(15))
         .contentShape(Rectangle())
         if page == .details {
-            Button(action: home) { dots }.accessibilityLabel("完成，返回主屏").watchDoubleTap()
+            Button { if acceptsTouch { home() } } label: { dots }.accessibilityLabel("完成，返回主屏").watchDoubleTap()
         } else {
             dots.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 
-    // Keep the crown on the visible page. A native pager keeps adjacent pages
-    // alive and can assign focus to the hidden grade or relay control.
+    // Observe the same contact as the controls. A high-priority drag defers
+    // a stationary child's long press until the parent fails on finger-up.
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 14).onEnded { value in
-            let dx = value.translation.width
-            guard !pulse, !resting, Date().timeIntervalSince(wokeAt) > 0.25,
-                  abs(dx) > 22, abs(dx) > abs(value.translation.height) * 1.15 else { return }
-            lastSwipe = Date()
-            switch (page, dx < 0) {
-            case (.controls, true): home()
-            case (.home, false): go(.controls)
-            case (.home, true): begin(nil)
-            case (.core, false): home()
-            case (.core, true) where entry.attemptID != nil: go(.details)
-            case (.details, false): go(.core)
-            case (.details, true): home()
-            default: break
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touching) { _, active, _ in active = true }
+            .onChanged { value in
+                let delta = value.translation
+                guard RecordingSwipe.moved(delta), !holdConsumed else { return }
+                if !dragging { dragging = true }
+                guard !still, !pulse, RecordingSwipe.horizontal(delta) else { return }
+                let limit = layout.x(22)
+                dragOffset = max(-limit, min(limit, delta.width * 0.52))
             }
+            .onEnded { value in
+                defer { finishContact() }
+                guard !pulse, !resting, !holdConsumed, !confirmUndo,
+                      Date().timeIntervalSince(wokeAt) > 0.25,
+                      RecordingSwipe.commits(value.translation, predicted: value.predictedEndTranslation,
+                                             width: layout.size.width) else { return }
+                lastSwipe = Date()
+                switch (page, value.translation.width < 0) {
+                case (.controls, true): home()
+                case (.home, false): go(.controls)
+                case (.home, true): begin(nil)
+                case (.core, false): home()
+                case (.core, true) where entry.attemptID != nil: go(.details)
+                case (.details, false): go(.core)
+                case (.details, true): home(forward: true)
+                default: break
+                }
+            }
+    }
+
+    private func finishContact() {
+        if dragging {
+            lastSwipe = Date()
+            dragging = false
+        }
+        if holdConsumed { holdConsumed = false }
+        if dragOffset != 0 {
+            withAnimation(still ? nil : .easeOut(duration: 0.14)) { dragOffset = 0 }
         }
     }
 
-    private func go(_ next: Page) {
-        forward = next.rawValue > page.rawValue
-        withAnimation(still ? nil : .easeOut(duration: 0.23)) { page = next }
+    private func go(_ next: Page, forward override: Bool? = nil) {
+        forward = override ?? (next.rawValue > page.rawValue)
+        withAnimation(still ? nil : .easeOut(duration: 0.18)) { page = next }
     }
 
-    private func home() {
+    private func home(forward: Bool? = nil) {
         pulse = false
-        go(.home)
+        go(.home, forward: forward)
         entry = EntrySelection()
     }
 
@@ -313,6 +359,7 @@ struct ClimbRecordingView: View {
     private func selectLine(_ line: RelayLine, hold: Bool) {
         guard ready, draft.counter == nil else { return }
         if hold {
+            holdConsumed = touching
             if store.update({ $0.startCounter(for: line) }) {
                 actionIndex = 0
                 canRestore = false
@@ -352,7 +399,7 @@ struct ClimbRecordingView: View {
     }
 
     private func select(_ change: (inout EntrySelection) -> Void) {
-        guard !pulse, ready, Date().timeIntervalSince(lastSwipe) > 0.2 else { return }
+        guard acceptsTouch, ready, page == .core else { return }
         let old = entry
         change(&entry)
         guard entry.angle != nil && entry.bucket != nil else { feedback(); return }
@@ -381,12 +428,12 @@ struct ClimbRecordingView: View {
     }
 
     private func toggle<T: Equatable>(_ value: T, in field: WritableKeyPath<SyncProblemInput, [T]>) {
-        guard let id = entry.attemptID, ready else { return }
+        guard acceptsTouch, page == .details, let id = entry.attemptID, ready else { return }
         feedback(store.update { $0.toggle(value, in: field, for: id) } ? .click : .failure)
     }
 
     private func togglePause() {
-        guard workout.phase == .running else { return }
+        guard acceptsTouch, workout.phase == .running else { return }
         let paused = draft.pausedAt == nil
         if store.update({ $0.setPaused(paused, at: Date()); return true }) {
             workout.setPaused(paused)

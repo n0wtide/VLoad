@@ -89,10 +89,8 @@ struct TrainingDashboard: View {
                         .frame(height: l.y(32)).disabled(!ready)
                 } else {
                     sends
-                        .contentShape(Rectangle())
-                        .onLongPressGesture(minimumDuration: 0.65, perform: undo)
-                        .accessibilityAction(named: Text("撤销上一条"), undo)
-                        .allowsHitTesting(ready)
+                        .watchChoice(longLabel: "撤销上一条", duration: 650, hold: undo)
+                        .disabled(!ready || draft.lastActive == nil)
                 }
             }
             .frame(height: l.y(34))
@@ -126,6 +124,7 @@ struct TrainingDashboard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(line.problem.gradeLabel) \(line.problem.wallAngle.chineseLabel) 第\(number(line))条 \(draft.isCurrent(line.id) ? "本场" : "历史")")
                     .watchChoice(longLabel: "进入嗑线模式", tap: { selectLine(line, false) }, hold: { selectLine(line, true) })
+                    .id(line.id)
                 } else {
                     Button(action: newRoute) {
                         Text("暂无待续 · 点此记新线")

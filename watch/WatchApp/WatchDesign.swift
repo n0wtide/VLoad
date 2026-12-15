@@ -98,64 +98,60 @@ struct GradeAmbientBackground: View {
 }
 
 struct PressFeedback: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.72 : 1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
-    }
-}
-
-private struct WatchChoiceStyle: ButtonStyle {
-    let onRelease: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.72 : 1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, pressed in
-                if !pressed { onRelease() }
-            }
+            .opacity(configuration.isPressed ? 0.76 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: configuration.isPressed ? 0.055 : 0.12),
+                       value: configuration.isPressed)
     }
 }
 
 private struct WatchChoiceView<Label: View>: View {
     let longLabel: String
-    let tap: () -> Void
+    let duration: Int
+    let tap: (() -> Void)?
     let hold: () -> Void
     let label: Label
-    @State private var held = false
-    @State private var suppressTapUntil = Date.distantPast
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var touching = false
+    @StateObject private var press = RecordingHold()
 
     var body: some View {
-        Button {
-            if held || Date() < suppressTapUntil {
-                held = false
-                return
+        let down = press.phase == .waiting
+        label
+            .opacity(down ? 0.82 : 1)
+            .overlay(alignment: .bottom) {
+                Capsule().fill(Color.frost)
+                    .frame(width: 36, height: 2)
+                    .scaleEffect(x: down ? 1 : 0, y: 1)
+                    .animation(down && !reduceMotion ? .linear(duration: Double(duration) / 1000) : nil, value: down)
+                    .padding(.bottom, 3)
+                    .allowsHitTesting(false)
             }
-            tap()
-        } label: {
-            label
-        }
-        .buttonStyle(WatchChoiceStyle {
-            if held {
-                suppressTapUntil = Date().addingTimeInterval(0.15)
-                held = false
-            }
-        })
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
-                .onEnded { _ in
-                    held = true
-                    hold()
+            .scaleEffect(down && !reduceMotion ? 0.965 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: down)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($touching) { _, active, _ in active = true }
+                .onChanged { value in
+                    guard enabled else { return }
+                    press.track(value.translation, delay: .milliseconds(duration), perform: hold)
                 }
-        )
-        .onDisappear {
-            held = false
-            suppressTapUntil = .distantPast
-        }
-        .accessibilityAction(named: Text(longLabel)) { hold() }
+                .onEnded { value in
+                    if press.release(value.translation), enabled { tap?() }
+                })
+            // GestureState also resets when the OS interrupts without onEnded.
+            .onChange(of: touching) { _, active in if !active { press.reset() } }
+            .onChange(of: enabled) { _, active in if !active && touching { press.cancel() } }
+            .onDisappear { press.reset() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { (tap ?? hold)() }
+            .accessibilityAction(named: Text(longLabel)) { hold() }
     }
 }
 
@@ -182,9 +178,9 @@ extension View {
         #endif
     }
 
-    // Use a real Button for reliable watchOS taps while suppressing tap release after a long press.
-    func watchChoice(longLabel: String, tap: @escaping () -> Void, hold: @escaping () -> Void) -> some View {
-        WatchChoiceView(longLabel: longLabel, tap: tap, hold: hold, label: self.contentShape(Rectangle()))
+    func watchChoice(longLabel: String, duration: Int = 450, tap: (() -> Void)? = nil,
+                     hold: @escaping () -> Void) -> some View {
+        WatchChoiceView(longLabel: longLabel, duration: duration, tap: tap, hold: hold, label: self)
     }
 }
 
