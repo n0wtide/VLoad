@@ -4,7 +4,7 @@
 .gitattributes[FR5T]: F:统一 Git 文本检出的行尾以稳定 AOCI 源码摘要 | R:code:.github/workflows/server-ci.yml | A:* text=auto eol=lf | S:AOCI 基线绑定原始字节，Windows autocrlf 改写会造成跨平台全树过期
 .gitignore[FC4T]: F:排除 Xcode 和 Node 构建产物、本机数据库、环境文件及机器绑定的 Codex 配置 | R:code:server/src/index.ts,code:watch/project.yml | A:- | S:-
 AGENTS.md[SG7S]: F:规定切片定界、Git 与 CI 分工、真机验收以及现役采集端和本机后端的 AOCI 治理 | R:code:docs/STATUS.md,code:docs/BACKLOG.md,code:.github/workflows/server-ci.yml | A:切片 DoD,四条协作铁律,AOCI 认知恢复与批次维护 | S:Host 压缩后重传完整索引并仅提交一次认知证明；更新须绑定机器候选和源码摘要；手表交互、镁粉误触与训练霸屏改动须真机验收
-README.md[SG4T]: F:介绍 VLoad 离线采集与手表打磨分支，指引启动后端、构建和 Windows 侧载 | R:code:docs/STATUS.md,code:docs/specs/phase1-slice3-ui.md,code:.github/workflows/build-unsigned-ipa.yml | A:npm --prefix server start,ClimbProbe-unsigned-ipa | S:使用带 HK421J6T7P 补丁的 WatchBridge 签装
+README.md[SG4T]: F:介绍 VLoad 离线采集与手表打磨分支，指引启动后端、下载布局预览和配套包及 Windows 签装 | R:code:docs/STATUS.md,code:docs/specs/phase1-slice3-ui.md,code:.github/workflows/build-unsigned-ipa.yml | A:npm --prefix server start,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:使用带 HK421J6T7P 补丁的 WatchBridge 签装
 
 ===D:/Pi/watch-app/.github/workflows/===
 build-unsigned-ipa.yml[OV7S]: F:在 macOS 运行手势与录入测试，渲染表盘预览并构建配套 IPA | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/LayoutPreview.swift,code:watch/WatchApp/RecordingInteraction.swift | A:workflow_dispatch,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:两次 swiftc 均显式编入手势源文件。校验配套标识、训练后台和健康权限，内外包分别临时签名
@@ -12,7 +12,7 @@ server-ci.yml[OQ7T]: F:在 Linux 运行后端类型检查、单测及独立 AOCI
 
 ===D:/Pi/watch-app/docs/===
 BACKLOG.md[SW4T]: F:登记手表录入真机验收、热身与微纹理以及负荷分析等分阶段待办 | R:code:docs/STATUS.md,code:docs/specs/phase1-slice3-ui.md | A:Phase 1–3 待办 | S:切片中途出现的新想法先入待办
-STATUS.md[SW6T]: F:交接手表分支构建、真机手势和跨场续磕验收，记录早期验证与续签待办 | R:code:docs/specs/phase1-slice3-ui.md,code:docs/specs/phase1-slice2-sync.md,code:.github/workflows/build-unsigned-ipa.yml | A:Watch 交互打磨,下一步,Slice 2 历史验收 | S:此构建不含手机收尾和复盘预研。长按须在松手前观察，布局预览无法验证触感或帧率
+STATUS.md[SW6T]: F:交接手表分支构建验证、真机长按与续磕测试步骤及历史验收和续签待办 | R:code:docs/specs/phase1-slice3-ui.md,code:watch/Tests/RecordingTests.swift,code:.github/workflows/build-unsigned-ipa.yml | A:Watch 交互打磨,下一步,Slice 2 历史验收 | S:此构建不含手机收尾和复盘预研。自动测试在松手前断言触发，布局预览无法验证真机触感和帧率
 architecture-skeleton.md[SG8M]: F:描述抱石记录体验、Watch 到 Windows 的离线优先架构、数据模型及后续负荷分析 | R:code:docs/specs/phase1-roadmap.md,code:docs/specs/phase0-probe.md,code:docs/watch-app-findings.md,code:docs/specs/phase1-slice1-server.md,code:server/src/domain/vocabulary.ts | A:双页录入和撤销,三段同步设计,核心实体,双轨负荷模型 | S:Page 1 两列选完即落盘，Page 2 可选补充；接旧线跨场复用 Problem；热身页不入正式记录库，可留场次时长元数据
 watch-app-findings.md[SH5T]: F:记录 Windows 签装 Apple Watch 配套包的工具调查与 HealthKit 真机结果 | R:code:docs/specs/phase0-probe.md,code:.github/workflows/build-unsigned-ipa.yml,code:docs/retro/phase0.md | A:手动续签流程,真机排查记录 | S:开发者模式须双端分别完成；原版 WatchBridge 用描述文件覆盖 entitlements，缺 HealthKit capability；跨旧描述文件到期再确认续签
 
