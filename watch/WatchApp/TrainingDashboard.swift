@@ -81,7 +81,7 @@ struct TrainingDashboard: View {
     private var metrics: some View {
         let l = layout
         let arrangement = showsStrip
-            ? AnyLayout(HStackLayout(spacing: l.x(5)))
+            ? AnyLayout(HStackLayout(spacing: l.x(4)))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: l.y(1)))
         return arrangement {
             HStack(spacing: l.x(3)) {
@@ -94,7 +94,8 @@ struct TrainingDashboard: View {
                 metric(heartRate)
                 HeartPulse(rate: heartRate, still: still || paused, layout: l)
             }
-            .layoutPriority(1)
+            // Reserve enough room on the left for four digits and the kcal label.
+            .frame(width: showsStrip ? l.x(63) : nil, alignment: .trailing)
         }
         .frame(height: l.y(showsStrip ? 29 : 67))
     }
@@ -233,8 +234,8 @@ struct TrainingDashboard: View {
             return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
         } ?? "—"
         return Text(text)
-            .font(layout.font(28, .semibold, rounded: true)).monospacedDigit()
-            .lineLimit(1).minimumScaleFactor(0.75)
+            .font(layout.font(28, .semibold, rounded: true).monospacedDigit())
+            .lineLimit(1).minimumScaleFactor(0.58)
     }
 
     private func number(_ line: RelayLine) -> Int {
@@ -256,15 +257,12 @@ struct TrainingDashboard: View {
         let groups = draft.gym.sortedGradeBands.reversed().filter { totals[$0.code] != nil }
         let count = totals.values.reduce(0, +)
         let l = layout
-        return HStack(spacing: l.x(5)) {
-            HStack(alignment: .firstTextBaseline, spacing: l.x(3)) {
-                Text("已过")
-                Text("\(count)")
-                    .font(l.font(24, .bold, rounded: true)).monospacedDigit()
-                    .foregroundStyle(Color.chalk)
-                Text("条")
-            }
-            .font(l.font(16, .semibold)).foregroundStyle(Color.mist)
+        let total = Text("\(count)").font(l.font(24, .bold, rounded: true).monospacedDigit())
+            .foregroundColor(.chalk)
+        return HStack(spacing: l.x(3)) {
+            Text("已过 \(total) 条")
+                .font(l.font(16, .semibold)).foregroundStyle(Color.mist)
+                .minimumScaleFactor(0.64)
             if draft.lastActive != nil {
                 Image(systemName: "arrow.uturn.backward")
                     .font(l.font(12, .semibold)).foregroundStyle(Color.mist)
@@ -272,7 +270,7 @@ struct TrainingDashboard: View {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups.prefix(3)) { band in
-                    HStack(spacing: l.x(4)) {
+                    HStack(spacing: l.x(3)) {
                         GradeDot(band: band, size: l.x(8))
                         Text("\(totals[band.code, default: 0])")
                     }
@@ -280,13 +278,15 @@ struct TrainingDashboard: View {
                 }
             }
             .font(l.font(12, .semibold, rounded: true)).monospacedDigit()
+            .fixedSize()
             if groups.count > 3 {
                 let extra = groups.dropFirst(3).reduce(0) { $0 + totals[$1.code, default: 0] }
-                Text("+\(extra)").font(l.font(11, .semibold, rounded: true)).foregroundStyle(Color.mist)
+                Text("+\(extra)").font(l.font(11, .semibold, rounded: true))
+                    .foregroundStyle(Color.mist).fixedSize()
             }
         }
         .lineLimit(1).minimumScaleFactor(0.75)
-        .padding(.trailing, l.x(4))
+        .padding(.trailing, l.x(2))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
@@ -326,7 +326,7 @@ private struct DashboardClock: View {
         let time = DashboardTime.readout(elapsed: elapsed, dim: dim)
         let yellow = Color(vloadHex: "#FFE43D")
         return Text(verbatim: time)
-            .font(layout.font(34, .bold, rounded: true)).monospacedDigit()
+            .font(layout.font(34, .bold, rounded: true).monospacedDigit())
             .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.6)
             .foregroundStyle(yellow)
             .frame(maxWidth: .infinity, alignment: .leading)
