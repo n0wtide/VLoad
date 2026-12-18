@@ -32,6 +32,9 @@ struct ClimbRecordingView: View {
     @State private var neighbor: Page?
     @State private var neighborSide: CGFloat = 1
     @State private var lines: [RelayLine] = []
+    // The home surface is removed between pages. Preserve its old footprint until the
+    // return transition finishes, without delaying data, crown selection or new entries.
+    @State private var relayBeforeReturn: [RelayLine]?
     @State private var sends: [String: Int] = [:]
     @State private var lastSwipe = Date.distantPast
     @State private var wokeAt = Date.distantPast
@@ -151,6 +154,7 @@ struct ClimbRecordingView: View {
             }
             .onChange(of: resting) { _, asleep in
                 if asleep {
+                    relayBeforeReturn = nil
                     finishContact()
                     sleptAt = Date()
                     confirming = false
@@ -162,6 +166,9 @@ struct ClimbRecordingView: View {
                     if page == .details, let sleptAt, Date().timeIntervalSince(sleptAt) >= 3 { home() }
                     sleptAt = nil
                 }
+            }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced { relayBeforeReturn = nil }
             }
             .task(id: resting) {
                 guard resting, page == .core || page == .details else { return }
@@ -203,6 +210,12 @@ struct ClimbRecordingView: View {
     private func refreshLines(keepSelection: Bool) {
         let oldID = lines.indices.contains(relayIndex) ? lines[relayIndex].id : nil
         let next = draft.relay(from: store.relay)
+        if page != .home && !still && ready {
+            let before = relayBeforeReturn ?? lines
+            relayBeforeReturn = before.isEmpty == next.isEmpty ? nil : before
+        } else if relayBeforeReturn?.isEmpty == next.isEmpty {
+            relayBeforeReturn = nil
+        }
         let index = keepSelection ? next.firstIndex { $0.id == oldID } : nil
         relayIndex = index ?? min(relayIndex, max(0, next.count - 1))
         let newID = next.indices.contains(relayIndex) ? next[relayIndex].id : nil
@@ -240,16 +253,18 @@ struct ClimbRecordingView: View {
         case .home:
             TrainingDashboard(
                 draft: draft, layout: layout, heartRate: workout.liveHeartRate,
-                calories: workout.capturedActiveKcal, dim: dim, still: still, phase: workout.phase,
+                calories: workout.capturedActiveKcal, dim: dim, still: still,
+                active: page == .home && (phase == .active || dim), phase: workout.phase,
                 totals: sends,
-                lines: lines, index: draft.counter == nil ? relayIndex : actionIndex, canRestore: canRestore,
+                lines: relayBeforeReturn ?? lines, index: draft.counter == nil ? relayIndex : actionIndex,
+                canRestore: canRestore, returning: relayBeforeReturn != nil,
                 resume: { if page == .home && draft.pausedAt != nil { togglePause() } },
                 newRoute: {
                     guard canTapHome else { return }
                     begin(nil)
                 },
                 selectLine: { line, hold in
-                    guard canTapHome else { return }
+                    guard canTapHome, lines.contains(where: { $0.id == line.id }) else { return }
                     selectLine(line, hold: hold)
                 },
                 projectAction: {
@@ -424,7 +439,10 @@ struct ClimbRecordingView: View {
             }
             dragOffset = 0
         } completion: {
-            if dragOffset == 0 { neighbor = nil }
+            if dragOffset == 0 {
+                neighbor = nil
+                if page == .home { relayBeforeReturn = nil }
+            }
         }
     }
 
@@ -435,7 +453,11 @@ struct ClimbRecordingView: View {
         } else {
             neighbor = nil
             dragOffset = 0
-            withAnimation(still ? nil : .easeOut(duration: 0.18)) { page = next }
+            withAnimation(still ? nil : .easeOut(duration: 0.18)) {
+                page = next
+            } completion: {
+                if page == .home && neighbor == nil { relayBeforeReturn = nil }
+            }
         }
     }
 

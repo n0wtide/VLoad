@@ -109,9 +109,53 @@ struct PressFeedback: ButtonStyle {
     }
 }
 
+#if os(macOS)
+extension EnvironmentValues {
+    @Entry var previewDate = Date()
+    @Entry var previewUndoProgress: CGFloat? = nil
+}
+#endif
+
+// Start on the exposed edge beside the heart. Follow the perimeter clockwise.
+private struct UndoPerimeter: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let left = rect.minX, right = rect.maxX, top = rect.minY, bottom = rect.maxY
+        var path = Path()
+        path.move(to: CGPoint(x: left, y: rect.midY))
+        let corners = [CGPoint(x: left, y: top), CGPoint(x: right, y: top),
+                       CGPoint(x: right, y: bottom), CGPoint(x: left, y: bottom)]
+        for (index, point) in corners.enumerated() {
+            path.addArc(tangent1End: point, tangent2End: corners[(index + 1) % 4], radius: radius)
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct UndoOutline: View {
+    let progress: CGFloat
+    let scale: CGFloat
+
+    var body: some View {
+        let outline = UndoPerimeter(radius: 10 * scale)
+        outline.stroke(Color.frost.opacity(0.22), lineWidth: scale)
+            .overlay {
+                outline.trim(from: 0, to: progress)
+                    .stroke(Color.frost, style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round))
+            }
+            .padding(.horizontal, -4 * scale)
+            .padding(.vertical, -1 * scale)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct WatchChoiceView<Label: View>: View {
     let longLabel: String
     let duration: Int
+    let outlineScale: CGFloat?
     let tap: (() -> Void)?
     let hold: () -> Void
     let label: Label
@@ -119,21 +163,41 @@ private struct WatchChoiceView<Label: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var touching = false
     @StateObject private var press = RecordingHold()
+    #if os(macOS)
+    @Environment(\.previewUndoProgress) private var previewProgress
+    #endif
+
+    @ViewBuilder private func outline(_ scale: CGFloat) -> some View {
+        #if os(macOS)
+        if let previewProgress { UndoOutline(progress: previewProgress, scale: scale) }
+        #else
+        if press.phase == .waiting || press.phase == .fired {
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: press.phase == .fired)) { _ in
+                UndoOutline(progress: press.progress, scale: scale)
+            }
+            .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.08))))
+        }
+        #endif
+    }
 
     var body: some View {
         let down = press.phase == .waiting
         label
-            .opacity(down ? 0.82 : 1)
+            .opacity(down && outlineScale == nil ? 0.82 : 1)
             .overlay(alignment: .bottom) {
-                Capsule().fill(Color.frost)
-                    .frame(width: 36, height: 2)
-                    .scaleEffect(x: down ? 1 : 0, y: 1)
-                    .animation(down && !reduceMotion ? .linear(duration: Double(duration) / 1000) : nil, value: down)
-                    .padding(.bottom, 3)
-                    .allowsHitTesting(false)
+                if let outlineScale {
+                    outline(outlineScale)
+                } else {
+                    Capsule().fill(Color.frost)
+                        .frame(width: 36, height: 2)
+                        .scaleEffect(x: down ? 1 : 0, y: 1)
+                        .animation(down && !reduceMotion ? .linear(duration: Double(duration) / 1000) : nil, value: down)
+                        .padding(.bottom, 3)
+                        .allowsHitTesting(false)
+                }
             }
-            .scaleEffect(down && !reduceMotion ? 0.965 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: down)
+            .scaleEffect(down && outlineScale == nil && !reduceMotion ? 0.965 : 1)
+            .animation(reduceMotion || outlineScale != nil ? nil : .easeOut(duration: 0.08), value: down)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .updating($touching) { _, active, _ in active = true }
@@ -178,9 +242,10 @@ extension View {
         #endif
     }
 
-    func watchChoice(longLabel: String, duration: Int = 450, tap: (() -> Void)? = nil,
+    func watchChoice(longLabel: String, duration: Int = 450, outlineScale: CGFloat? = nil, tap: (() -> Void)? = nil,
                      hold: @escaping () -> Void) -> some View {
-        WatchChoiceView(longLabel: longLabel, duration: duration, tap: tap, hold: hold, label: self)
+        WatchChoiceView(longLabel: longLabel, duration: duration, outlineScale: outlineScale,
+                        tap: tap, hold: hold, label: self)
     }
 }
 

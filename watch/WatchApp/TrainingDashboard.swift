@@ -7,11 +7,13 @@ struct TrainingDashboard: View {
     let calories: Double?
     let dim: Bool
     let still: Bool
+    let active: Bool
     let phase: WorkoutPhase
     let totals: [String: Int]
     let lines: [RelayLine]
     let index: Int
     let canRestore: Bool
+    let returning: Bool
     let resume: () -> Void
     let newRoute: () -> Void
     let selectLine: (RelayLine, Bool) -> Void
@@ -21,6 +23,7 @@ struct TrainingDashboard: View {
     private var ready: Bool { phase == .running && draft.canRecord }
     private var paused: Bool { draft.pausedAt != nil }
     private var selected: RelayLine? { lines.indices.contains(index) ? lines[index] : lines.first }
+    private var hasStrip: Bool { !ready || draft.counter != nil || !lines.isEmpty }
 
     var body: some View {
         let l = layout
@@ -43,29 +46,15 @@ struct TrainingDashboard: View {
                     }
                     .frame(width: l.x(91), height: l.y(32))
                     .padding(.leading, l.x(2))
+                    .padding(.bottom, hasStrip ? 0 : l.y(11))
                     // Leave the upper trailing corner to the actual watchOS time.
-                    TimelineView(.periodic(from: .now, by: dim || paused ? 60 : 1)) { tick in
-                        let seconds = Int(draft.elapsed(at: tick.date))
-                        let hours = seconds / 3600
-                        let minutes = (seconds / 60) % 60
-                        Text(dim ? String(format: "%02d:%02d", hours, minutes)
-                             : String(format: "%02d:%02d:%02d", hours, minutes, seconds % 60))
-                            .font(l.font(34, .bold, rounded: true)).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.6)
-                            .foregroundStyle(Color(vloadHex: "#FFE43D"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(height: l.y(40))
+                    TrainingTime(draft: draft, layout: l, active: active && ready, dim: dim)
+                        .frame(height: l.y(40))
+                        .padding(.bottom, hasStrip ? 0 : l.y(12))
                     HStack(spacing: l.x(4)) {
-                        metric(calories, minDigits: 2)
-                        Text("动态\n千卡").font(l.font(10.5)).foregroundStyle(Color.mist)
+                        metric(calories, size: 26.5, minDigits: 2)
+                        Text("动态\n千卡").font(l.font(10.5, .semibold)).foregroundStyle(Color.mist)
                         Spacer(minLength: 0)
-                        if ready && draft.counter == nil && !dim && !lines.isEmpty {
-                            Label("记新线", systemImage: "plus")
-                                .labelStyle(.titleAndIcon)
-                                .font(l.font(10.5, .semibold)).foregroundStyle(Color.frost)
-                                .lineLimit(1).minimumScaleFactor(0.78)
-                        }
                     }
                     .frame(height: l.y(30))
                 }
@@ -76,12 +65,14 @@ struct TrainingDashboard: View {
             .disabled(!ready || draft.counter != nil || dim)
             .allowsHitTesting(!dim && ready && draft.counter == nil)
             .accessibilityHint("轻点记录新线路")
+            .padding(.bottom, hasStrip ? 0 : l.y(13))
 
             HStack(spacing: l.x(3)) {
                 HStack(spacing: l.x(4)) {
-                    metric(heartRate)
-                    HeartPulse(rate: heartRate, still: still || paused, layout: l)
-                }.layoutPriority(1)
+                    metric(heartRate, size: 25)
+                    HeartPulse(rate: heartRate, still: still || !active || paused, layout: l)
+                }
+                .frame(width: l.x(67), alignment: .leading)
                 Spacer(minLength: 0)
                 if let counter = draft.counter {
                     VStack(alignment: .trailing, spacing: l.y(1)) {
@@ -106,20 +97,29 @@ struct TrainingDashboard: View {
                     }.disabled(!ready)
                 } else {
                     sends
-                        .watchChoice(longLabel: "撤销上一条", duration: 650, hold: undo)
+                        .watchChoice(longLabel: "撤销上一条", duration: 650, outlineScale: l.scale, hold: undo)
                         .disabled(!ready || draft.lastActive == nil)
                 }
             }
             .frame(height: l.y(34))
 
-            actionStrip
-                .lineLimit(1).minimumScaleFactor(0.72)
-                .frame(height: l.y(46))
-                .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
-                .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
             Spacer(minLength: 0)
         }
+        .frame(height: l.y(182), alignment: .top)
+        .overlay(alignment: .bottom) {
+            if hasStrip {
+                actionStrip
+                    .lineLimit(1).minimumScaleFactor(0.72)
+                    .frame(height: l.y(46))
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
+                    .transition(.offset(y: l.y(44)).combined(with: .opacity))
+            }
+        }
+        .animation(still ? nil : .smooth(duration: hasStrip ? 0.32 : 0.26), value: hasStrip)
         .padding(.horizontal, l.x(10))
+        .clipped()
+        .frame(maxHeight: .infinity, alignment: .top)
         .opacity(dim ? 0.52 : 1)
     }
 
@@ -164,13 +164,8 @@ struct TrainingDashboard: View {
                 if lines.count > 1 { position(lines.count) }
             }
             .animation(still ? nil : .easeOut(duration: 0.12), value: line.id)
-        } else {
-            Button(action: newRoute) {
-                Label("记录新线", systemImage: "plus")
-                    .font(l.font(13, .semibold)).foregroundStyle(Color.frost)
-                    .frame(maxWidth: .infinity).frame(height: l.y(38))
-                    .background(Color.frost.opacity(0.14), in: Capsule())
-            }
+            .disabled(returning)
+            .accessibilityHidden(returning)
         }
     }
 
@@ -229,13 +224,13 @@ struct TrainingDashboard: View {
         .id(line.id)
     }
 
-    private func metric(_ number: Double?, minDigits: Int = 1) -> some View {
+    private func metric(_ number: Double?, size: CGFloat, minDigits: Int = 1) -> some View {
         let text = number.map { value -> String in
             let rounded = max(0, Int(value.rounded()))
             return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
         } ?? "—"
         return Text(text)
-            .font(layout.font(28, .semibold, rounded: true)).monospacedDigit()
+            .font(layout.font(size, .semibold, rounded: true)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.75)
     }
 
@@ -265,7 +260,7 @@ struct TrainingDashboard: View {
             }
             .foregroundStyle(Color.mist)
             if count > 0 {
-                HStack(spacing: l.x(6)) {
+                HStack(spacing: l.x(count >= 10 ? 4 : 6)) {
                     ForEach(groups.prefix(groups.count > 3 ? 2 : 3)) { band in
                         HStack(spacing: l.x(2)) {
                             GradeDot(band: band, size: l.x(7))
@@ -276,13 +271,53 @@ struct TrainingDashboard: View {
                         Text("+\(groups.dropFirst(2).reduce(0) { $0 + totals[$1.code, default: 0] })")
                     }
                 }
-                .font(l.font(11.5, .semibold, rounded: true))
+                .font(l.font(11.5, .semibold, rounded: true)).monospacedDigit()
             }
         }
         .lineLimit(1).minimumScaleFactor(0.68)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
+    }
+}
+
+private struct TrainingTime: View {
+    let draft: ActiveClimbDraft
+    let layout: WatchLayout
+    let active: Bool
+    let dim: Bool
+    #if os(macOS)
+    @Environment(\.previewDate) private var previewDate
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        time(at: previewDate)
+        #else
+        if !active || draft.pausedAt != nil || draft.endedAt != nil {
+            time(at: .now)
+        } else {
+            // Align second and minute ticks to effective training time, including resumed sessions.
+            let origin = draft.startedAt.addingTimeInterval(draft.pausedDuration ?? 0)
+            TimelineView(.periodic(from: origin, by: dim ? 60 : 1)) { tick in
+                if !dim && draft.elapsed(at: tick.date) < 3600 {
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { frame in
+                        time(at: frame.date)
+                    }
+                } else {
+                    time(at: tick.date)
+                }
+            }
+        }
+        #endif
+    }
+
+    private func time(at date: Date) -> some View {
+        Text(verbatim: TrainingClock.text(draft.elapsed(at: date), dim: dim))
+            .font(layout.font(31, .bold, rounded: true)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.4 * layout.scale)
+            .foregroundStyle(Color(vloadHex: "#FFE43D"))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -295,7 +330,7 @@ private struct HeartPulse: View {
         TimelineView(.animation(minimumInterval: 1 / 15, paused: still || rate == nil)) { tick in
             let phase = (tick.date.timeIntervalSinceReferenceDate * (rate ?? 0) / 60).truncatingRemainder(dividingBy: 1)
             Image(systemName: "heart.fill")
-                .font(layout.font(14, .semibold))
+                .font(layout.font(13, .semibold))
                 .foregroundStyle(Color(vloadHex: "#FF4649"))
                 .scaleEffect(still ? 1 : 1 + 0.10 * max(0, 1 - phase * 4))
                 .accessibilityLabel("心率")

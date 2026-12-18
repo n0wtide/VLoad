@@ -5,10 +5,26 @@ import Foundation
 struct RecordingTests {
     static func main() async throws {
         try await checkGestures()
+        precondition(TrainingClock.text(0) == "00:00.00")
+        precondition(TrainingClock.text(9.999) == "00:09.99")
+        precondition(TrainingClock.text(2743.281) == "45:43.28")
+        precondition(TrainingClock.text(3599.999) == "59:59.99")
+        precondition(TrainingClock.text(3600) == "01:00:00")
+        precondition(TrainingClock.text(3723.99) == "01:02:03")
+        precondition(TrainingClock.text(3723.99, dim: true) == "01:02")
+        precondition(TrainingClock.text(2743.281, dim: true) == "00:45")
+        precondition(TrainingClock.text(360000) == "100:00:00")
         let gym = GymRecord(id: "yanlang", name: "岩浪", gradeBands: GymColorTemplate.yanlang.gradeBands)
         let purple = gym.gradeBands[5]
         let red = gym.gradeBands[4]
         let start = Date(timeIntervalSince1970: 1_790_000_000)
+        var stopwatch = ActiveClimbDraft(id: "clock", gym: gym, startedAt: start)
+        stopwatch.setPaused(true, at: start.addingTimeInterval(3599.875))
+        let resume = start.addingTimeInterval(3614.875)
+        precondition(TrainingClock.text(stopwatch.elapsed(at: resume)) == "59:59.87")
+        stopwatch.setPaused(false, at: resume)
+        precondition(TrainingClock.text(stopwatch.elapsed(at: resume.addingTimeInterval(0.125))) == "01:00:00")
+        print("Stopwatch checks passed: hundredths, hour rollover, pause, resume, dim")
         var first = ActiveClimbDraft(id: "one", gym: gym, startedAt: start)
         let now = start.addingTimeInterval(120)
         first.setPaused(true, at: now)
@@ -134,16 +150,19 @@ struct RecordingTests {
 
         track(.zero)
         precondition(hold.release(small)) // immediate tap
+        precondition(hold.progress == 0)
         track(.zero)
         track(small)
         try await Task.sleep(for: .milliseconds(100))
         precondition(hold.phase == .fired && fired == 1) // still touching
+        precondition(hold.progress == 1)
         track(small)
         try await Task.sleep(for: .milliseconds(70))
         precondition(!hold.release(.zero) && fired == 1)
 
         track(.zero)
         track(drag)
+        precondition(hold.progress == 0)
         track(.zero)
         try await Task.sleep(for: .milliseconds(70))
         precondition(!hold.release(.zero) && fired == 1)
@@ -151,6 +170,9 @@ struct RecordingTests {
         hold.reset() // interruption
         try await Task.sleep(for: .milliseconds(70))
         precondition(fired == 1 && hold.phase == .idle)
+        precondition(hold.progress == 0)
+        precondition(!RecordingSwipe.moved(CGSize(width: 11.9, height: 0)))
+        precondition(RecordingSwipe.moved(CGSize(width: 12, height: 0)))
 
         func flips(_ x: Int, _ y: Int, _ projected: Int) -> Bool {
             RecordingSwipe.commits(CGSize(width: x, height: y), predicted: CGSize(width: projected, height: y), width: 162)

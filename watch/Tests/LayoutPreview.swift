@@ -11,10 +11,12 @@ struct LayoutPreview {
         let large = WatchLayout(size: CGSize(width: 198, height: 242))
         let bands = GymColorTemplate.yanlang.gradeBands
         let gym = GymRecord(id: "preview", name: "岩浪", gradeBands: bands)
-        var draft = ActiveClimbDraft(id: "preview", gym: gym, startedAt: Date().addingTimeInterval(-2743))
+        let now = Date()
+        var draft = ActiveClimbDraft(id: "preview", gym: gym, startedAt: now.addingTimeInterval(-2743.281))
         for i in [1, 2, 2, 4, 4, 4, 5, 5] {
             _ = draft.record(band: bands[i], angle: .slab, bucket: .flash)
         }
+        let before = draft
         _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .three, result: .unfinished, attemptCount: 3)
         let line = draft.relay(from: [])[0]
         var busy = draft
@@ -31,9 +33,9 @@ struct LayoutPreview {
         var saved = busy
         precondition(saved.exitCounter())
         var paused = draft
-        paused.setPaused(true, at: Date())
+        paused.setPaused(true, at: now)
         let longGym = GymRecord(id: "upper", name: "UPPER 攀岩（宝安壹方城店）", gradeBands: GymColorTemplate.upper.gradeBands)
-        let empty = ActiveClimbDraft(id: "empty", gym: longGym, startedAt: Date().addingTimeInterval(-138))
+        let empty = ActiveClimbDraft(id: "empty", gym: longGym, startedAt: now.addingTimeInterval(-138.281))
         let sheet = VStack(spacing: 12) {
             HStack(spacing: 12) {
                 face(small, 0) {
@@ -80,11 +82,13 @@ struct LayoutPreview {
                 grid(large, bands[2], unfinishedMore)
                 grid(large, bands[2], complete, detail)
             }
+            variations(small, before: before, after: draft, now: now)
         }
         .padding(16)
         .background(Color(vloadHex: "#171A1F"))
         .environment(\.colorScheme, .dark)
         .environment(\.locale, Locale(identifier: "zh_CN"))
+        .environment(\.previewDate, now)
         let renderer = ImageRenderer(content: sheet)
         renderer.scale = 2
         guard let image = renderer.cgImage,
@@ -119,11 +123,59 @@ struct LayoutPreview {
             .clipShape(RoundedRectangle(cornerRadius: l.x(28), style: .continuous))
     }
 
-    static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false) -> some View {
+    // Preserve the original six rows for direct comparison with 6b07737.
+    static func variations(_ l: WatchLayout, before: ActiveClimbDraft, after: ActiveClimbDraft, now: Date) -> some View {
+        let bands = before.gym.gradeBands
+        let entry = EntrySelection(angle: .vertical, bucket: .two)
+        let none = after.relay(from: [])[0].problem
+        var partial = none
+        partial.styles = [.balance]
+        partial.techniques = [.pinch]
+        var full = partial
+        full.styles.append(.endurance)
+        full.techniques.append(.shoulderBack)
+        var single = ActiveClimbDraft(id: "single", gym: before.gym, startedAt: now.addingTimeInterval(-3723))
+        _ = single.record(band: bands[3], angle: .slab, bucket: .flash)
+        var first = single
+        _ = first.record(band: bands[5], angle: .slightOverhang, bucket: .three, result: .unfinished, attemptCount: 3)
+        let two = [bands[5].code: 4, bands[3].code: 12]
+        let three = [bands[7].code: 12, bands[5].code: 32, bands[3].code: 57]
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                dashboard(before, l)
+                dashboard(after, l)
+                dashboard(single, l, rate: 94, kcal: 327)
+                dashboard(first, l, rate: 94, kcal: 327)
+            }
+            HStack(spacing: 12) {
+                dashboard(before, l, rate: 99, kcal: 99, totals: two)
+                    .environment(\.previewDate, before.startedAt.addingTimeInterval(3599.999))
+                dashboard(before, l, rate: 100, kcal: 100, totals: two)
+                    .environment(\.previewDate, before.startedAt.addingTimeInterval(3600))
+                dashboard(first, l, rate: 188, kcal: 1024, totals: three)
+                dashboard(first, l, rate: nil, kcal: nil)
+            }
+            HStack(spacing: 12) {
+                ForEach([0.12, 0.4, 0.75, 1.0], id: \.self) { progress in
+                    dashboard(after, l).environment(\.previewUndoProgress, CGFloat(progress))
+                }
+            }
+            HStack(spacing: 12) {
+                grid(l, bands[5], entry, none)
+                grid(l, bands[5], entry, partial)
+                grid(l, bands[5], entry, full)
+                dashboard(single, l, dim: true, rate: 98, kcal: 367)
+            }
+        }
+    }
+
+    static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false,
+                          rate: Double? = 112, kcal: Double? = 3, totals: [String: Int]? = nil) -> some View {
         face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: 112, calories: 3, dim: dim, still: true, phase: .running, totals: draft.sends,
-                lines: draft.relay(from: []), index: index, canRestore: false,
+                draft: draft, layout: l, heartRate: rate, calories: kcal, dim: dim, still: true,
+                active: false, phase: .running, totals: totals ?? draft.sends,
+                lines: draft.relay(from: []), index: index, canRestore: false, returning: false,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
         }

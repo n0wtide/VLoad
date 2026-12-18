@@ -1,6 +1,24 @@
 import Combine
 import Foundation
 
+/// Display only. ActiveClimbDraft remains the single source of elapsed time.
+enum TrainingClock {
+    private static let pairs = (0..<100).map { $0 < 10 ? "0\($0)" : String($0) }
+
+    static func text(_ elapsed: TimeInterval, dim: Bool = false) -> String {
+        let seconds = Int(elapsed)
+        let minutes = pairs[seconds / 60 % 60]
+        let remainder = pairs[seconds % 60]
+        if !dim && seconds < 3600 {
+            // Truncate at the centisecond boundary. Never round 59:59.999 into an hour.
+            return "\(minutes):\(remainder).\(pairs[Int(elapsed * 100) % 100])"
+        }
+        let hours = seconds / 3600
+        let prefix = "\(hours < 100 ? pairs[hours] : String(hours)):\(minutes)"
+        return dim ? prefix : "\(prefix):\(remainder)"
+    }
+}
+
 /// One contact owns either a tap, a timed hold, or a drag. Only a fresh touch
 /// can arm a new timer, even if the finger moves back to its starting point.
 @MainActor
@@ -8,6 +26,14 @@ final class RecordingHold: ObservableObject {
     enum Phase { case idle, waiting, fired, cancelled }
     @Published private(set) var phase = Phase.idle
     private var timer: Task<Void, Never>?
+    private var started = ContinuousClock.now
+    private var duration = Duration.zero
+
+    var progress: CGFloat {
+        if phase == .fired { return 1 }
+        guard phase == .waiting, duration > .zero else { return 0 }
+        return min(1, started.duration(to: .now) / duration)
+    }
 
     func track(_ movement: CGSize, delay: Duration, perform: @escaping () -> Void) {
         if RecordingSwipe.moved(movement) {
@@ -15,9 +41,12 @@ final class RecordingHold: ObservableObject {
             return
         }
         guard phase == .idle else { return }
+        started = .now
+        duration = delay
+        let deadline = started.advanced(by: delay)
         phase = .waiting
         timer = Task { [weak self] in
-            do { try await Task.sleep(for: delay) } catch { return }
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
             guard let self, !Task.isCancelled, self.phase == .waiting else { return }
             self.phase = .fired
             self.timer = nil
