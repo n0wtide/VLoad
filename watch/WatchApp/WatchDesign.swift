@@ -109,6 +109,25 @@ struct PressFeedback: ButtonStyle {
     }
 }
 
+/// Start half a perimeter apart so a fingertip over one end never hides both.
+struct HoldOutline: View {
+    let progress: CGFloat
+
+    var body: some View {
+        let edge = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let pen = StrokeStyle(lineWidth: 2, lineCap: .round)
+        ZStack {
+            edge.stroke(Color.frost.opacity(0.24), lineWidth: 1.5)
+            edge.trim(from: 0, to: progress / 2).stroke(Color.frost, style: pen)
+            edge.trim(from: 0.5, to: 0.5 + progress / 2).stroke(Color.frost, style: pen)
+        }
+        .padding(.horizontal, -3)
+        .padding(.vertical, -1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct WatchChoiceView<Label: View>: View {
     let longLabel: String
     let duration: Int
@@ -129,15 +148,10 @@ private struct WatchChoiceView<Label: View>: View {
             .opacity(down ? 0.82 : 1)
             .overlay(alignment: .bottom) {
                 if outline {
-                    let edge = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    ZStack {
-                        edge.stroke(Color.frost.opacity(active ? 0.22 : 0), lineWidth: 1.5)
-                        edge.trim(from: 0, to: active ? 1 : 0)
-                            .stroke(Color.frost, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .animation(active && !reduceMotion ? timing : nil, value: active)
-                    }
-                    .padding(-2)
-                    .allowsHitTesting(false)
+                    HoldOutline(progress: active ? 1 : 0)
+                        .animation(active && !reduceMotion ? timing : nil, value: active)
+                        .opacity(active ? 1 : 0)
+                        .animation(nil, value: active)
                 } else {
                     Capsule().fill(Color.frost)
                         .frame(width: 36, height: 2)

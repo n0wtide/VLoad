@@ -47,8 +47,14 @@ struct LayoutPreview {
             HStack(spacing: 12) {
                 dashboard(sentOnly, small, calories: 327)
                 dashboard(draft, small, calories: 327)
-                dashboard(long, small, calories: 1024)
+                dashboard(long, small, calories: 1024, heartRate: 188)
                 grid(small, bands[7], ten, detail)
+            }
+            HStack(spacing: 12) {
+                dashboard(empty, small, calories: nil, heartRate: nil)
+                dashboard(draft, small, calories: 327, holdProgress: 0.25)
+                dashboard(draft, small, calories: 327, holdProgress: 0.65)
+                dashboard(multiGrade, small, calories: 1024, holdProgress: 1)
             }
             HStack(spacing: 12) {
                 face(small, 0) {
@@ -134,13 +140,24 @@ struct LayoutPreview {
     }
 
     static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false,
-                          calories: Double = 3) -> some View {
-        face(l, 1) {
+                          calories: Double? = 3, heartRate: Double? = 112, holdProgress: CGFloat? = nil) -> some View {
+        let lines = draft.relay(from: [])
+        return face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: 112, calories: calories, dim: dim, still: true, phase: .running, totals: draft.sends,
-                lines: draft.relay(from: []), index: index, canRestore: false,
+                draft: draft, layout: l, heartRate: heartRate, calories: calories, dim: dim, still: true, phase: .running, totals: draft.sends,
+                lines: lines, index: index, canRestore: false,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
+            // ImageRenderer has no touch event stream. Sample the actual stroke
+            // above the page dots and, when present, the relay strip.
+            .overlay(alignment: .bottom) {
+                if let holdProgress {
+                    HoldOutline(progress: holdProgress)
+                        .frame(height: l.y(lines.isEmpty ? 44 : 43))
+                        .padding(.horizontal, l.x(10))
+                        .padding(.bottom, l.y(15 + (lines.isEmpty ? 0 : 44)))
+                }
+            }
         }
     }
 

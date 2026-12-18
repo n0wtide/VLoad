@@ -45,10 +45,11 @@ struct TrainingDashboard: View {
                             }
                         }
                     }
-                    .frame(width: l.x(91), height: l.y(showsStrip ? 30 : 32))
+                    .frame(width: l.x(91), height: l.y(30))
                     .padding(.leading, l.x(2))
                     DashboardClock(draft: draft, layout: l, dim: dim)
-                        .frame(height: l.y(showsStrip ? 36 : 39))
+                        .frame(height: l.y(showsStrip ? 35 : 36))
+                        .padding(.top, showsStrip ? 0 : l.y(8))
                     metrics
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,23 +82,26 @@ struct TrainingDashboard: View {
     private var metrics: some View {
         let l = layout
         let arrangement = showsStrip
-            ? AnyLayout(HStackLayout(spacing: l.x(4)))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: l.y(1)))
+            ? AnyLayout(HStackLayout(spacing: l.x(8)))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: l.y(3)))
         return arrangement {
-            HStack(spacing: l.x(3)) {
+            HStack(spacing: l.x(showsStrip ? 3 : 5)) {
                 metric(calories, minDigits: 2)
-                Text("动态\n千卡").font(l.font(11, .semibold))
+                Text(showsStrip ? "动态\n千卡" : "动态千卡")
+                    .font(l.font(showsStrip ? 11.5 : 13, .semibold))
                     .fixedSize().foregroundStyle(Color.mist)
+                    .contentTransition(.opacity)
+                    .accessibilityLabel("动态千卡")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: l.x(3)) {
                 metric(heartRate)
                 HeartPulse(rate: heartRate, still: still || paused, layout: l)
             }
-            // Reserve enough room on the left for four digits and the kcal label.
-            .frame(width: showsStrip ? l.x(63) : nil, alignment: .trailing)
+            // Keep a three-digit pulse clear of the unit even at 1,000 kcal.
+            .frame(width: showsStrip ? l.x(56) : nil, alignment: .trailing)
         }
-        .frame(height: l.y(showsStrip ? 29 : 67))
+        .frame(height: l.y(showsStrip ? 30 : 64))
     }
 
     @ViewBuilder private var summary: some View {
@@ -234,8 +238,8 @@ struct TrainingDashboard: View {
             return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
         } ?? "—"
         return Text(text)
-            .font(layout.font(28, .semibold, rounded: true).monospacedDigit())
-            .lineLimit(1).minimumScaleFactor(0.58)
+            .font(layout.font(showsStrip ? 21 : 24, .semibold, rounded: true).monospacedDigit())
+            .lineLimit(1).minimumScaleFactor(0.72)
     }
 
     private func number(_ line: RelayLine) -> Int {
@@ -324,17 +328,21 @@ private struct DashboardClock: View {
 
     private func readout(_ elapsed: TimeInterval) -> some View {
         let time = DashboardTime.readout(elapsed: elapsed, dim: dim)
-        // Six digits and two separators fill the 142 pt lane. Fitting a whole
-        // string on every tick can resize even the stationary minute digits.
-        let scale = min(1, 142 / (20.5 * CGFloat(time.count - 2) + 18))
+        // Fixed slots keep both formats aligned without measuring a new string
+        // on every tick. Only unusually long workouts need to scale down.
+        let digit: CGFloat = 19
+        let separator: CGFloat = 8.5
+        let separators: CGFloat = dim ? 1 : 2
+        let width = digit * (CGFloat(time.count) - separators) + separator * separators
+        let scale = min(1, 142 / width)
         return HStack(alignment: .firstTextBaseline, spacing: 0) {
             ForEach(Array(time.enumerated()), id: \.offset) { _, glyph in
                 Text(verbatim: String(glyph))
                     .fixedSize()
-                    .frame(width: layout.x((glyph.isNumber ? 20.5 : 9) * scale))
+                    .frame(width: layout.x((glyph.isNumber ? digit : separator) * scale))
             }
         }
-        .font(layout.font(31.5 * scale, .bold, rounded: true))
+        .font(layout.font(29 * scale, .bold, rounded: true))
         .foregroundStyle(Color(vloadHex: "#FFE43D"))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -351,7 +359,7 @@ private struct HeartPulse: View {
         TimelineView(.animation(minimumInterval: 1 / 15, paused: still || rate == nil)) { tick in
             let phase = (tick.date.timeIntervalSinceReferenceDate * (rate ?? 0) / 60).truncatingRemainder(dividingBy: 1)
             Image(systemName: "heart.fill")
-                .font(layout.font(14, .semibold))
+                .font(layout.font(12.5, .semibold))
                 .foregroundStyle(Color(vloadHex: "#FF4649"))
                 .scaleEffect(still ? 1 : 1 + 0.10 * max(0, 1 - phase * 4))
                 .accessibilityLabel("心率")
