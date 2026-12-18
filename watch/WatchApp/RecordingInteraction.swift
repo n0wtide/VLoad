@@ -1,26 +1,19 @@
 import Combine
 import Foundation
 
-/// Split the readout so the hundredths can have a quieter typographic weight.
-struct DashboardTime {
-    let main: String
-    let fraction: String
-
-    init(elapsed: TimeInterval, dim: Bool) {
+enum DashboardTime {
+    static func readout(elapsed: TimeInterval, dim: Bool) -> String {
         let hundredths = Int(max(0, elapsed) * 100)
         let seconds = hundredths / 100
         let hours = seconds / 3600
         let minutes = seconds / 60 % 60
         if dim {
-            main = String(format: "%02d:%02d", hours, minutes)
-            fraction = ""
-        } else if hours > 0 {
-            main = String(format: "%02d:%02d:%02d", hours, minutes, seconds % 60)
-            fraction = ""
-        } else {
-            main = String(format: "%02d:%02d", minutes, seconds % 60)
-            fraction = String(format: ".%02d", hundredths % 100)
+            return String(format: "%02d:%02d", hours, minutes)
         }
+        if hours > 0 {
+            return String(format: "%02d:%02d:%02d", hours, minutes, seconds % 60)
+        }
+        return String(format: "%02d:%02d.%02d", minutes, seconds % 60, hundredths % 100)
     }
 
     static func nextTick(after elapsed: TimeInterval, lowFrequency: Bool) -> TimeInterval {

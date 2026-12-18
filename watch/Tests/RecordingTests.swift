@@ -126,8 +126,7 @@ struct RecordingTests {
     private static func checkClock(gym: GymRecord, start: Date) {
         var draft = ActiveClimbDraft(id: "clock", gym: gym, startedAt: start)
         func read(_ offset: TimeInterval, dim: Bool = false) -> String {
-            let time = DashboardTime(elapsed: draft.elapsed(at: start.addingTimeInterval(offset)), dim: dim)
-            return time.main + time.fraction
+            DashboardTime.readout(elapsed: draft.elapsed(at: start.addingTimeInterval(offset)), dim: dim)
         }
         precondition(read(0) == "00:00.00" && read(65.125) == "01:05.12")
         precondition(read(3599.999) == "59:59.99" && read(3600) == "01:00:00")

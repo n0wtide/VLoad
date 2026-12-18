@@ -12,10 +12,14 @@ struct LayoutPreview {
         let bands = GymColorTemplate.yanlang.gradeBands
         let gym = GymRecord(id: "preview", name: "岩浪", gradeBands: bands)
         var draft = ActiveClimbDraft(id: "preview", gym: gym, startedAt: Date().addingTimeInterval(-2743))
-        for i in [1, 2, 2, 4, 4, 4, 5, 5] {
+        for i in [2, 2, 2, 4, 4, 4, 5, 5] {
             _ = draft.record(band: bands[i], angle: .slab, bucket: .flash)
         }
         let sentOnly = draft
+        var multiGrade = sentOnly
+        for i in [0, 1, 2, 2, 2, 2, 2, 2, 2] {
+            _ = multiGrade.record(band: bands[i], angle: .vertical, bucket: .two)
+        }
         _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .three, result: .unfinished, attemptCount: 3)
         let line = draft.relay(from: [])[0]
         var busy = draft
@@ -50,7 +54,7 @@ struct LayoutPreview {
                 face(small, 0) {
                     WorkoutControls(draft: draft, layout: small, phase: .running, pause: {}, end: {}, lock: {})
                 }
-                dashboard(draft, small)
+                dashboard(multiGrade, small)
                 grid(small, bands[5], EntrySelection())
                 grid(small, bands[5], complete, detail)
             }

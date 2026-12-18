@@ -45,27 +45,11 @@ struct TrainingDashboard: View {
                             }
                         }
                     }
-                    .frame(width: l.x(91), height: l.y(32))
+                    .frame(width: l.x(91), height: l.y(showsStrip ? 30 : 32))
                     .padding(.leading, l.x(2))
                     DashboardClock(draft: draft, layout: l, dim: dim)
-                        .frame(height: l.y(36))
-                        .padding(.top, showsStrip ? 0 : l.y(12))
-                    HStack(spacing: l.x(4)) {
-                        metric(calories, minDigits: 2)
-                        Text("动态\n千卡").font(l.font(11.5, .semibold))
-                            .fixedSize().foregroundStyle(Color.mist)
-                        Spacer(minLength: 0)
-                        if ready && draft.counter == nil && !dim {
-                            HStack(spacing: l.x(3)) {
-                                Image(systemName: "plus")
-                                Text("记新线")
-                            }
-                            .font(l.font(11, .semibold)).foregroundStyle(Color.frost)
-                            .lineLimit(1).minimumScaleFactor(0.78)
-                        }
-                    }
-                    .frame(height: l.y(32))
-                    .padding(.top, showsStrip ? 0 : l.y(10))
+                        .frame(height: l.y(showsStrip ? 36 : 39))
+                    metrics
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -75,55 +59,73 @@ struct TrainingDashboard: View {
             .allowsHitTesting(!dim && ready && draft.counter == nil)
             .accessibilityHint("轻点记录新线路")
 
-            HStack(spacing: l.x(3)) {
-                HStack(spacing: l.x(4)) {
-                    metric(heartRate)
-                    HeartPulse(rate: heartRate, still: still || paused, layout: l)
-                }.layoutPriority(1)
-                Spacer(minLength: 0)
-                if let counter = draft.counter {
-                    VStack(alignment: .trailing, spacing: l.y(1)) {
-                        HStack(spacing: l.x(3)) {
-                            GradeDot(band: band(counter.line), size: l.x(7))
-                            Text("\(counter.line.problem.wallAngle.chineseLabel) #\(number(counter.line))")
-                            marker(counter.line)
-                        }
-                        .font(l.font(10)).foregroundStyle(Color.mist)
-                        Text("累计 \(counter.totalCount) 把").font(l.font(12, .bold)).foregroundStyle(Color.ember)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(still ? nil : .easeOut(duration: 0.14), value: counter.totalCount)
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                } else if canRestore {
-                    Button(action: restore) {
-                        Label("恢复", systemImage: "arrow.uturn.left")
-                            .font(l.font(11, .semibold)).foregroundStyle(Color.frost)
-                            .frame(maxWidth: .infinity).frame(height: l.y(30))
-                            .background(Color.frost.opacity(0.16), in: Capsule())
-                    }.disabled(!ready)
-                } else {
-                    sends
-                        .watchChoice(longLabel: "撤销上一条", duration: 650, outline: true, hold: undo)
-                        .disabled(!ready || draft.lastActive == nil)
-                }
-            }
-            .frame(height: l.y(36))
-            .padding(.top, showsStrip ? 0 : l.y(12))
+            summary
+                .frame(height: l.y(showsStrip ? 43 : 44))
 
             if showsStrip {
                 actionStrip
                     .lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(height: l.y(46))
+                    .frame(height: l.y(44))
                     .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
                     .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
-                    .transition(still ? .identity : .offset(y: l.y(46)).combined(with: .opacity))
+                    .transition(still ? .identity : .offset(y: l.y(44)).combined(with: .opacity))
             }
             Spacer(minLength: 0)
         }
         .animation(still ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: showsStrip)
         .padding(.horizontal, l.x(10))
         .opacity(dim ? 0.52 : 1)
+    }
+
+    // Keep the same two readouts alive while they make room for the relay.
+    private var metrics: some View {
+        let l = layout
+        let arrangement = showsStrip
+            ? AnyLayout(HStackLayout(spacing: l.x(5)))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: l.y(1)))
+        return arrangement {
+            HStack(spacing: l.x(3)) {
+                metric(calories, minDigits: 2)
+                Text("动态\n千卡").font(l.font(11, .semibold))
+                    .fixedSize().foregroundStyle(Color.mist)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: l.x(3)) {
+                metric(heartRate)
+                HeartPulse(rate: heartRate, still: still || paused, layout: l)
+            }
+            .layoutPriority(1)
+        }
+        .frame(height: l.y(showsStrip ? 29 : 67))
+    }
+
+    @ViewBuilder private var summary: some View {
+        let l = layout
+        if let counter = draft.counter {
+            HStack(spacing: l.x(4)) {
+                GradeDot(band: band(counter.line), size: l.x(9))
+                Text("\(counter.line.problem.wallAngle.chineseLabel) #\(number(counter.line))")
+                marker(counter.line)
+                Spacer(minLength: 0)
+                Text("累计 \(counter.totalCount) 把").font(l.font(14, .bold)).foregroundStyle(Color.ember)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(still ? nil : .easeOut(duration: 0.14), value: counter.totalCount)
+            }
+            .font(l.font(12, .semibold)).foregroundStyle(Color.mist)
+            .lineLimit(1).minimumScaleFactor(0.7)
+        } else if canRestore {
+            Button(action: restore) {
+                Label("恢复", systemImage: "arrow.uturn.left")
+                    .font(l.font(14, .semibold)).foregroundStyle(Color.frost)
+                    .frame(maxWidth: .infinity).frame(height: l.y(34))
+                    .background(Color.frost.opacity(0.16), in: Capsule())
+            }.disabled(!ready)
+        } else {
+            sends
+                .watchChoice(longLabel: "撤销上一条", duration: 650, outline: true, hold: undo)
+                .disabled(!ready || draft.lastActive == nil)
+        }
     }
 
     @ViewBuilder private var actionStrip: some View {
@@ -231,7 +233,7 @@ struct TrainingDashboard: View {
             return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
         } ?? "—"
         return Text(text)
-            .font(layout.font(24, .semibold, rounded: true)).monospacedDigit()
+            .font(layout.font(28, .semibold, rounded: true)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.75)
     }
 
@@ -254,30 +256,38 @@ struct TrainingDashboard: View {
         let groups = draft.gym.sortedGradeBands.reversed().filter { totals[$0.code] != nil }
         let count = totals.values.reduce(0, +)
         let l = layout
-        return VStack(alignment: .trailing, spacing: 1) {
-            HStack(spacing: l.x(3)) {
-                if draft.lastActive != nil { Image(systemName: "arrow.uturn.backward").font(l.font(9)) }
-                Text("已过 \(count) 条").font(l.font(10.5)).monospacedDigit()
+        return HStack(spacing: l.x(5)) {
+            HStack(alignment: .firstTextBaseline, spacing: l.x(3)) {
+                Text("已过")
+                Text("\(count)")
+                    .font(l.font(24, .bold, rounded: true)).monospacedDigit()
+                    .foregroundStyle(Color.chalk)
+                Text("条")
             }
-            .foregroundStyle(Color.mist)
-            if count > 0 {
-                HStack(spacing: l.x(6)) {
-                    ForEach(groups.prefix(groups.count > 3 ? 2 : 3)) { band in
-                        HStack(spacing: l.x(2)) {
-                            GradeDot(band: band, size: l.x(7))
-                            Text("\(totals[band.code, default: 0])")
-                        }
+            .font(l.font(16, .semibold)).foregroundStyle(Color.mist)
+            if draft.lastActive != nil {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(l.font(12, .semibold)).foregroundStyle(Color.mist)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(groups.prefix(3)) { band in
+                    HStack(spacing: l.x(4)) {
+                        GradeDot(band: band, size: l.x(8))
+                        Text("\(totals[band.code, default: 0])")
                     }
-                    if groups.count > 3 {
-                        Text("+\(groups.dropFirst(2).reduce(0) { $0 + totals[$1.code, default: 0] })")
-                    }
+                    .frame(height: l.y(13.5))
                 }
-                .font(l.font(11.5, .semibold, rounded: true))
+            }
+            .font(l.font(12, .semibold, rounded: true)).monospacedDigit()
+            if groups.count > 3 {
+                let extra = groups.dropFirst(3).reduce(0) { $0 + totals[$1.code, default: 0] }
+                Text("+\(extra)").font(l.font(11, .semibold, rounded: true)).foregroundStyle(Color.mist)
             }
         }
-        .lineLimit(1).minimumScaleFactor(0.68)
-        .padding(.horizontal, l.x(3))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .lineLimit(1).minimumScaleFactor(0.75)
+        .padding(.trailing, l.x(4))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
     }
@@ -313,23 +323,14 @@ private struct DashboardClock: View {
     }
 
     private func readout(_ elapsed: TimeInterval) -> some View {
-        let time = DashboardTime(elapsed: elapsed, dim: dim)
+        let time = DashboardTime.readout(elapsed: elapsed, dim: dim)
         let yellow = Color(vloadHex: "#FFE43D")
-        return HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: time.main)
-                .font(layout.font(29, .bold, rounded: true))
-            if !time.fraction.isEmpty {
-                Text(verbatim: time.fraction)
-                    .font(layout.font(23, .semibold, rounded: true))
-                    .foregroundStyle(yellow.opacity(0.86))
-            }
-        }
-        .monospacedDigit()
-        .lineLimit(1).minimumScaleFactor(0.74)
-        .foregroundStyle(yellow)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("训练时长 " + time.main + time.fraction)
+        return Text(verbatim: time)
+            .font(layout.font(34, .bold, rounded: true)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.6)
+            .foregroundStyle(yellow)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel("训练时长 " + time)
     }
 }
 
@@ -342,7 +343,7 @@ private struct HeartPulse: View {
         TimelineView(.animation(minimumInterval: 1 / 15, paused: still || rate == nil)) { tick in
             let phase = (tick.date.timeIntervalSinceReferenceDate * (rate ?? 0) / 60).truncatingRemainder(dividingBy: 1)
             Image(systemName: "heart.fill")
-                .font(layout.font(12.5, .semibold))
+                .font(layout.font(14, .semibold))
                 .foregroundStyle(Color(vloadHex: "#FF4649"))
                 .scaleEffect(still ? 1 : 1 + 0.10 * max(0, 1 - phase * 4))
                 .accessibilityLabel("心率")
