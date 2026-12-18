@@ -324,13 +324,21 @@ private struct DashboardClock: View {
 
     private func readout(_ elapsed: TimeInterval) -> some View {
         let time = DashboardTime.readout(elapsed: elapsed, dim: dim)
-        let yellow = Color(vloadHex: "#FFE43D")
-        return Text(verbatim: time)
-            .font(layout.font(34, .bold, rounded: true).monospacedDigit())
-            .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.6)
-            .foregroundStyle(yellow)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel("训练时长 " + time)
+        // Six digits and two separators fill the 142 pt lane. Fitting a whole
+        // string on every tick can resize even the stationary minute digits.
+        let scale = min(1, 142 / (20.5 * CGFloat(time.count - 2) + 18))
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            ForEach(Array(time.enumerated()), id: \.offset) { _, glyph in
+                Text(verbatim: String(glyph))
+                    .fixedSize()
+                    .frame(width: layout.x((glyph.isNumber ? 20.5 : 9) * scale))
+            }
+        }
+        .font(layout.font(31.5 * scale, .bold, rounded: true))
+        .foregroundStyle(Color(vloadHex: "#FFE43D"))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("训练时长 " + time)
     }
 }
 
