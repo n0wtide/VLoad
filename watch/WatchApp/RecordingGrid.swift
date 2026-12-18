@@ -167,7 +167,7 @@ struct RecordingGrid: View {
             .padding(.horizontal, l.x(5))
             .frame(height: l.y(26)).contentShape(Rectangle())
         }
-        .padding(.top, l.y(8))
+        .padding(.top, l.y(details == nil ? 8 : 5))
         .animation(still ? nil : .easeOut(duration: 0.13), value: entry.summary)
         .animation(still ? nil : .easeOut(duration: 0.12), value: band.id)
         .accessibilityHint(details == nil ? "返回上一步或训练主屏" : "修改这一条")
@@ -237,13 +237,14 @@ struct RecordingGrid: View {
         let bg = solid ? (accent ?? .chalk) : (project || selected ? tint.opacity(0.16) : fill.opacity(dim ? 0.06 : 0.135))
         let border = project || selected ? tint.opacity(selected ? 0.88 : 0.48) : fill.opacity(dim ? 0.05 : 0.10)
         let text: Color = solid ? .black : (project || selected ? tint : (dim ? Color.mist.opacity(0.67) : .chalk))
-        let height = l.y(details != nil ? 24.8 : (entry.attemptID != nil && !pulse ? 27.5 : 29))
+        // Keep the bottom action's full 26 pt target and the header's 26 pt return target.
+        let height = l.y(details != nil ? 25.4 : (entry.attemptID != nil && !pulse ? 27.5 : 29))
         let shape = RoundedRectangle(cornerRadius: l.x(9), style: .continuous)
         return Text(title)
-            .font(l.font(14, selected || project ? .semibold : .medium))
+            .font(l.font(details == nil ? 14 : 14.5, selected || project ? .semibold : .medium))
             .lineLimit(1).minimumScaleFactor(0.74)
             .foregroundStyle(text)
-            .frame(maxWidth: .infinity).frame(height: height - l.y(3))
+            .frame(maxWidth: .infinity).frame(height: height - l.y(details == nil ? 3 : 2))
             .background(bg, in: shape)
             .overlay { shape.strokeBorder(solid ? Color.clear : border, lineWidth: selected ? 1 : 0.65) }
             .overlay(alignment: .topTrailing) {
