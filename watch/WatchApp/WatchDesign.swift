@@ -112,6 +112,7 @@ struct PressFeedback: ButtonStyle {
 private struct WatchChoiceView<Label: View>: View {
     let longLabel: String
     let duration: Int
+    let outline: Bool
     let tap: (() -> Void)?
     let hold: () -> Void
     let label: Label
@@ -122,17 +123,31 @@ private struct WatchChoiceView<Label: View>: View {
 
     var body: some View {
         let down = press.phase == .waiting
+        let active = down || press.phase == .fired
+        let timing = Animation.linear(duration: Double(duration) / 1000)
         label
             .opacity(down ? 0.82 : 1)
             .overlay(alignment: .bottom) {
-                Capsule().fill(Color.frost)
-                    .frame(width: 36, height: 2)
-                    .scaleEffect(x: down ? 1 : 0, y: 1)
-                    .animation(down && !reduceMotion ? .linear(duration: Double(duration) / 1000) : nil, value: down)
-                    .padding(.bottom, 3)
+                if outline {
+                    let edge = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    ZStack {
+                        edge.stroke(Color.frost.opacity(active ? 0.22 : 0), lineWidth: 1.5)
+                        edge.trim(from: 0, to: active ? 1 : 0)
+                            .stroke(Color.frost, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .animation(active && !reduceMotion ? timing : nil, value: active)
+                    }
+                    .padding(-2)
                     .allowsHitTesting(false)
+                } else {
+                    Capsule().fill(Color.frost)
+                        .frame(width: 36, height: 2)
+                        .scaleEffect(x: down ? 1 : 0, y: 1)
+                        .animation(down && !reduceMotion ? timing : nil, value: down)
+                        .padding(.bottom, 3)
+                        .allowsHitTesting(false)
+                }
             }
-            .scaleEffect(down && !reduceMotion ? 0.965 : 1)
+            .scaleEffect(down && !outline && !reduceMotion ? 0.965 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: down)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -178,9 +193,9 @@ extension View {
         #endif
     }
 
-    func watchChoice(longLabel: String, duration: Int = 450, tap: (() -> Void)? = nil,
-                     hold: @escaping () -> Void) -> some View {
-        WatchChoiceView(longLabel: longLabel, duration: duration, tap: tap, hold: hold, label: self)
+    func watchChoice(longLabel: String, duration: Int = 450, outline: Bool = false,
+                     tap: (() -> Void)? = nil, hold: @escaping () -> Void) -> some View {
+        WatchChoiceView(longLabel: longLabel, duration: duration, outline: outline, tap: tap, hold: hold, label: self)
     }
 }
 

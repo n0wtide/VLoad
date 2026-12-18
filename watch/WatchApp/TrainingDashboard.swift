@@ -18,9 +18,13 @@ struct TrainingDashboard: View {
     let projectAction: () -> Void
     let undo: () -> Void
     let restore: () -> Void
+    var deferRelay = false
     private var ready: Bool { phase == .running && draft.canRecord }
     private var paused: Bool { draft.pausedAt != nil }
     private var selected: RelayLine? { lines.indices.contains(index) ? lines[index] : lines.first }
+    private var showsStrip: Bool {
+        !ready || draft.counter != nil || (!deferRelay && selected != nil)
+    }
 
     var body: some View {
         let l = layout
@@ -45,18 +49,23 @@ struct TrainingDashboard: View {
                     .padding(.leading, l.x(2))
                     DashboardClock(draft: draft, layout: l, dim: dim)
                         .frame(height: l.y(36))
+                        .padding(.top, showsStrip ? 0 : l.y(12))
                     HStack(spacing: l.x(4)) {
                         metric(calories, minDigits: 2)
-                        Text("动态\n千卡").font(l.font(10.5)).foregroundStyle(Color.mist)
+                        Text("动态\n千卡").font(l.font(11.5, .semibold))
+                            .fixedSize().foregroundStyle(Color.mist)
                         Spacer(minLength: 0)
-                        if ready && draft.counter == nil && !dim && !lines.isEmpty {
-                            Label("记新线", systemImage: "plus")
-                                .labelStyle(.titleAndIcon)
-                                .font(l.font(10.5, .semibold)).foregroundStyle(Color.frost)
-                                .lineLimit(1).minimumScaleFactor(0.78)
+                        if ready && draft.counter == nil && !dim {
+                            HStack(spacing: l.x(3)) {
+                                Image(systemName: "plus")
+                                Text("记新线")
+                            }
+                            .font(l.font(11, .semibold)).foregroundStyle(Color.frost)
+                            .lineLimit(1).minimumScaleFactor(0.78)
                         }
                     }
-                    .frame(height: l.y(30))
+                    .frame(height: l.y(32))
+                    .padding(.top, showsStrip ? 0 : l.y(10))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -95,19 +104,24 @@ struct TrainingDashboard: View {
                     }.disabled(!ready)
                 } else {
                     sends
-                        .watchChoice(longLabel: "撤销上一条", duration: 650, hold: undo)
+                        .watchChoice(longLabel: "撤销上一条", duration: 650, outline: true, hold: undo)
                         .disabled(!ready || draft.lastActive == nil)
                 }
             }
-            .frame(height: l.y(34))
+            .frame(height: l.y(36))
+            .padding(.top, showsStrip ? 0 : l.y(12))
 
-            actionStrip
-                .lineLimit(1).minimumScaleFactor(0.72)
-                .frame(height: l.y(46))
-                .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
-                .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
+            if showsStrip {
+                actionStrip
+                    .lineLimit(1).minimumScaleFactor(0.72)
+                    .frame(height: l.y(46))
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: draft.counter?.line.id)
+                    .transition(still ? .identity : .offset(y: l.y(46)).combined(with: .opacity))
+            }
             Spacer(minLength: 0)
         }
+        .animation(still ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: showsStrip)
         .padding(.horizontal, l.x(10))
         .opacity(dim ? 0.52 : 1)
     }
@@ -153,13 +167,6 @@ struct TrainingDashboard: View {
                 if lines.count > 1 { position(lines.count) }
             }
             .animation(still ? nil : .easeOut(duration: 0.12), value: line.id)
-        } else {
-            Button(action: newRoute) {
-                Label("记录新线", systemImage: "plus")
-                    .font(l.font(13, .semibold)).foregroundStyle(Color.frost)
-                    .frame(maxWidth: .infinity).frame(height: l.y(38))
-                    .background(Color.frost.opacity(0.14), in: Capsule())
-            }
         }
     }
 
@@ -224,7 +231,7 @@ struct TrainingDashboard: View {
             return minDigits > 1 ? String(format: "%0\(minDigits)d", rounded) : "\(rounded)"
         } ?? "—"
         return Text(text)
-            .font(layout.font(28, .semibold, rounded: true)).monospacedDigit()
+            .font(layout.font(24, .semibold, rounded: true)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.75)
     }
 
@@ -269,6 +276,7 @@ struct TrainingDashboard: View {
             }
         }
         .lineLimit(1).minimumScaleFactor(0.68)
+        .padding(.horizontal, l.x(3))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
@@ -334,7 +342,7 @@ private struct HeartPulse: View {
         TimelineView(.animation(minimumInterval: 1 / 15, paused: still || rate == nil)) { tick in
             let phase = (tick.date.timeIntervalSinceReferenceDate * (rate ?? 0) / 60).truncatingRemainder(dividingBy: 1)
             Image(systemName: "heart.fill")
-                .font(layout.font(14, .semibold))
+                .font(layout.font(12.5, .semibold))
                 .foregroundStyle(Color(vloadHex: "#FF4649"))
                 .scaleEffect(still ? 1 : 1 + 0.10 * max(0, 1 - phase * 4))
                 .accessibilityLabel("心率")

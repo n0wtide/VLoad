@@ -32,6 +32,7 @@ struct ClimbRecordingView: View {
     @State private var neighbor: Page?
     @State private var neighborSide: CGFloat = 1
     @State private var lines: [RelayLine] = []
+    @State private var pendingRelay = false
     @State private var sends: [String: Int] = [:]
     @State private var lastSwipe = Date.distantPast
     @State private var wokeAt = Date.distantPast
@@ -58,6 +59,9 @@ struct ClimbRecordingView: View {
             && Date().timeIntervalSince(wokeAt) > (page == .home ? 0.65 : 0.25)
     }
     private var canTapHome: Bool { page == .home && ready && acceptsTouch }
+    private var canRevealRelay: Bool {
+        pendingRelay && page == .home && !resting && !touching && !confirming && !confirmUndo
+    }
     private var crownCount: Int {
         guard ready && !pulse && !confirming && !confirmUndo else { return 0 }
         switch page {
@@ -172,6 +176,15 @@ struct ClimbRecordingView: View {
 
     var body: some View {
         training
+            .task(id: canRevealRelay) {
+                // The first unfinished line is usually saved two pages away.
+                // Let the home surface settle before lifting the metrics.
+                guard canRevealRelay else { return }
+                if !still {
+                    do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+                }
+                pendingRelay = false
+            }
             .task(id: pulse) {
                 guard pulse else { return }
                 let delay: Int = reduceMotion ? 75 : 170
@@ -208,6 +221,11 @@ struct ClimbRecordingView: View {
         let newID = next.indices.contains(relayIndex) ? next[relayIndex].id : nil
         if oldID != newID && page == .home {
             crownOffset = 0
+        }
+        if next.isEmpty {
+            pendingRelay = false
+        } else if lines.isEmpty {
+            pendingRelay = !still && (page != .home || touching)
         }
         lines = next
         sends = draft.sends
@@ -265,7 +283,8 @@ struct ClimbRecordingView: View {
                 },
                 restore: {
                     if canTapHome && store.update({ $0.restore() }) { canRestore = false; feedback() }
-                }
+                },
+                deferRelay: pendingRelay
             )
         case .core, .details:
             if let band {
