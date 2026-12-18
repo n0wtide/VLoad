@@ -2,7 +2,7 @@
 
 纯个人自用的抱石数据采集与负荷管理系统（远端仓库：`https://github.com/n0wtide/VLoad`，Phase 0 探针包暂用代号 `ClimbProbe`）：以 Apple Watch 极简盲操采集为基础，同步至 iPhone 宿主及 Windows 本机 TypeScript + SQLite 后端，逐步演进双轨负荷预警、跨馆硬度校准与伤病恢复追踪。
 
-**当前阶段**　`Phase 1 Slice 1–2` 已完成真机与双端 CI 验收（本机 SQLite 后端 + 18 家门店自动认馆 + Watch → iPhone → Windows 全链路离线同步已打通），**Slice 3 正在开发**。Watch 四页录入和跨场续磕已接入，40 mm 主屏与标签页精修待真机验收。分支及验证状态见 [STATUS](docs/STATUS.md)。
+**当前阶段**　`Phase 1 Slice 1–2` 已完成真机与双端 CI 验收（本机 SQLite 后端 + 18 家门店自动认馆 + Watch → iPhone → Windows 全链路离线同步已打通），**Slice 3 正在开发**。Watch 四页录入和跨场续磕已接入，用户已实测 40 mm 精修版并反馈续磕短按问题。下轮训练控制和收尾功能已定范围，尚未实现。分支及验证状态见 [STATUS](docs/STATUS.md)。
 
 ## 文档导航
 
@@ -14,6 +14,7 @@
 | [docs/specs/phase1-slice1-server.md](docs/specs/phase1-slice1-server.md) | Slice 1 规格（本机后端、SQLite 4 表、幂等同步与 CI） |
 | [docs/specs/phase1-slice2-sync.md](docs/specs/phase1-slice2-sync.md) | Slice 2 规格（18 门店自动认馆、离线队列同步与 HKWorkoutSession 加固） |
 | [docs/specs/phase1-slice3-ui.md](docs/specs/phase1-slice3-ui.md) | Watch 操作、稿2 交互约定与真机验收项 |
+| [docs/specs/watch-training.md](docs/specs/watch-training.md) | 下一版 Watch 交互、训练控制、收尾与录像验收依据 |
 | [docs/specs/phase0-probe.md](docs/specs/phase0-probe.md) | Phase 0 探针规格书与验收标准 |
 | [docs/retro/phase0.md](docs/retro/phase0.md) | Phase 0 三句复盘与 AC-4 到期备忘 |
 | [docs/architecture-skeleton.md](docs/architecture-skeleton.md) | 整体产品与系统架构骨架（v0.4） |

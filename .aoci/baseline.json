@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T09:36:27Z",
-  "updated_at": "2026-12-18T09:22:27Z",
+  "updated_at": "2026-12-18T13:29:39Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,15 +35,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "68c0c898fbccbfe9da2406623c5944b78704cebcc07124eb959be8ed86ab24c8",
-      "size": 3190,
-      "normalized_sha256": "68c0c898fbccbfe9da2406623c5944b78704cebcc07124eb959be8ed86ab24c8"
+      "sha256": "31ca9cc1d204b6d34a0d56e63b72a46d4f369b27df36ba1114af5655998daea1",
+      "size": 3401,
+      "normalized_sha256": "31ca9cc1d204b6d34a0d56e63b72a46d4f369b27df36ba1114af5655998daea1"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "e2f662af3701549f9315b02eaeffbbf826f04af65db3306dceec53f4417a0018",
-      "size": 29894,
-      "normalized_sha256": "e2f662af3701549f9315b02eaeffbbf826f04af65db3306dceec53f4417a0018"
+      "sha256": "204ae481d6fd4f43d6255df24eff86992b3e7938a37b6516da6d480398b5b94f",
+      "size": 30865,
+      "normalized_sha256": "204ae481d6fd4f43d6255df24eff86992b3e7938a37b6516da6d480398b5b94f"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "docs/STATUS.md": {
       "role": "index",
-      "sha256": "2df97752c1829fd426f76bdb61ab226096837b70ec93ade02614660ba870a4e3",
-      "size": 4040,
-      "normalized_sha256": "2df97752c1829fd426f76bdb61ab226096837b70ec93ade02614660ba870a4e3"
+      "sha256": "83eb4a88da6bc4616cb20bc68f207be86720459cf8240da041be6b0b1963c4a7",
+      "size": 5270,
+      "normalized_sha256": "83eb4a88da6bc4616cb20bc68f207be86720459cf8240da041be6b0b1963c4a7"
     },
     "docs/architecture-skeleton.md": {
       "role": "index",
@@ -110,6 +110,12 @@
       "sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130",
       "size": 10907,
       "normalized_sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130"
+    },
+    "docs/specs/watch-training.md": {
+      "role": "index",
+      "sha256": "8f475ff8c286fe52610acd16a6c8d7e5039e43fd0b98b3652ed487f127e54a6c",
+      "size": 9027,
+      "normalized_sha256": "8f475ff8c286fe52610acd16a6c8d7e5039e43fd0b98b3652ed487f127e54a6c"
     },
     "docs/watch-app-findings.md": {
       "role": "index",
