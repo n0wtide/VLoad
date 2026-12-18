@@ -15,6 +15,7 @@ struct LayoutPreview {
         for i in [1, 2, 2, 4, 4, 4, 5, 5] {
             _ = draft.record(band: bands[i], angle: .slab, bucket: .flash)
         }
+        let sentOnly = draft
         _ = draft.record(band: bands[5], angle: .slightOverhang, bucket: .three, result: .unfinished, attemptCount: 3)
         let line = draft.relay(from: [])[0]
         var busy = draft
@@ -34,7 +35,17 @@ struct LayoutPreview {
         paused.setPaused(true, at: Date())
         let longGym = GymRecord(id: "upper", name: "UPPER 攀岩（宝安壹方城店）", gradeBands: GymColorTemplate.upper.gradeBands)
         let empty = ActiveClimbDraft(id: "empty", gym: longGym, startedAt: Date().addingTimeInterval(-138))
+        var long = ActiveClimbDraft(id: "long", gym: gym, startedAt: Date().addingTimeInterval(-3723))
+        _ = long.record(band: bands[7], angle: .steepOverhang, bucket: .gt7, result: .unfinished, attemptCount: 10)
+        let ten = EntrySelection(angle: .steepOverhang, bucket: .gt7, result: .unfinished,
+                                 attemptID: "edit", unfinishedMode: true, unfinishedExtended: true, exactCount: 10)
         let sheet = VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                dashboard(sentOnly, small, calories: 327)
+                dashboard(draft, small, calories: 327)
+                dashboard(long, small, calories: 1024)
+                grid(small, bands[7], ten, detail)
+            }
             HStack(spacing: 12) {
                 face(small, 0) {
                     WorkoutControls(draft: draft, layout: small, phase: .running, pause: {}, end: {}, lock: {})
@@ -68,8 +79,7 @@ struct LayoutPreview {
             HStack(spacing: 12) {
                 dashboard(saved, small)
                 dashboard(paused, small)
-                grid(small, bands[7], EntrySelection(angle: .steepOverhang, bucket: .gt7,
-                     result: .unfinished, attemptID: "edit", unfinishedMode: true, unfinishedExtended: true, exactCount: 10))
+                grid(small, bands[7], ten)
                 face(small, nil) {
                     EndTrainingConfirmation(draft: saved, layout: small, confirm: {}, cancel: {})
                 }
@@ -119,10 +129,11 @@ struct LayoutPreview {
             .clipShape(RoundedRectangle(cornerRadius: l.x(28), style: .continuous))
     }
 
-    static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false) -> some View {
+    static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false,
+                          calories: Double = 3) -> some View {
         face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: 112, calories: 3, dim: dim, still: true, phase: .running, totals: draft.sends,
+                draft: draft, layout: l, heartRate: 112, calories: calories, dim: dim, still: true, phase: .running, totals: draft.sends,
                 lines: draft.relay(from: []), index: index, canRestore: false,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
