@@ -43,19 +43,8 @@ struct TrainingDashboard: View {
                     }
                     .frame(width: l.x(91), height: l.y(32))
                     .padding(.leading, l.x(2))
-                    // Leave the upper trailing corner to the actual watchOS time.
-                    TimelineView(.periodic(from: .now, by: dim || paused ? 60 : 1)) { tick in
-                        let seconds = Int(draft.elapsed(at: tick.date))
-                        let hours = seconds / 3600
-                        let minutes = (seconds / 60) % 60
-                        Text(dim ? String(format: "%02d:%02d", hours, minutes)
-                             : String(format: "%02d:%02d:%02d", hours, minutes, seconds % 60))
-                            .font(l.font(34, .bold, rounded: true)).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.74).tracking(-0.6)
-                            .foregroundStyle(Color(vloadHex: "#FFE43D"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(height: l.y(40))
+                    DashboardClock(draft: draft, layout: l, dim: dim)
+                        .frame(height: l.y(36))
                     HStack(spacing: l.x(4)) {
                         metric(calories, minDigits: 2)
                         Text("动态\n千卡").font(l.font(10.5)).foregroundStyle(Color.mist)
@@ -283,6 +272,56 @@ struct TrainingDashboard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
+    }
+}
+
+private struct DashboardSchedule: TimelineSchedule {
+    let origin: Date
+    let dim: Bool
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> some Sequence<Date> {
+        let slow = dim || mode == .lowFrequency
+        return sequence(first: startDate) { previous in
+            let next = DashboardTime.nextTick(after: previous.timeIntervalSince(origin), lowFrequency: slow)
+            return origin.addingTimeInterval(next)
+        }
+    }
+}
+
+private struct DashboardClock: View {
+    let draft: ActiveClimbDraft
+    let layout: WatchLayout
+    let dim: Bool
+
+    var body: some View {
+        if let frozen = draft.pausedAt ?? draft.endedAt {
+            readout(draft.elapsed(at: frozen))
+        } else {
+            let origin = draft.startedAt.addingTimeInterval(draft.pausedDuration ?? 0)
+            TimelineView(DashboardSchedule(origin: origin, dim: dim)) { tick in
+                readout(tick.date.timeIntervalSince(origin))
+            }
+        }
+    }
+
+    private func readout(_ elapsed: TimeInterval) -> some View {
+        let time = DashboardTime(elapsed: elapsed, dim: dim)
+        let yellow = Color(vloadHex: "#FFE43D")
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: time.main)
+                .font(layout.font(29, .bold, rounded: true))
+            if !time.fraction.isEmpty {
+                Text(verbatim: time.fraction)
+                    .font(layout.font(23, .semibold, rounded: true))
+                    .foregroundStyle(yellow.opacity(0.86))
+            }
+        }
+        .monospacedDigit()
+        .lineLimit(1).minimumScaleFactor(0.74)
+        .foregroundStyle(yellow)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("训练时长 " + time.main + time.fraction)
     }
 }
 

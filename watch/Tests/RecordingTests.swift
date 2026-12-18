@@ -9,6 +9,7 @@ struct RecordingTests {
         let purple = gym.gradeBands[5]
         let red = gym.gradeBands[4]
         let start = Date(timeIntervalSince1970: 1_790_000_000)
+        checkClock(gym: gym, start: start)
         var first = ActiveClimbDraft(id: "one", gym: gym, startedAt: start)
         let now = start.addingTimeInterval(120)
         first.setPaused(true, at: now)
@@ -120,6 +121,25 @@ struct RecordingTests {
         let decodedLegacyLine = try JSONDecoder().decode(RelayLine.self, from: JSONSerialization.data(withJSONObject: legacyLineDict))
         precondition(decodedLegacyLine.priorAttempts == 0)
         print("Recording checks passed: timing, tags, undo, relays, corrections, unfinished counts, counters, old drafts, LZFSE")
+    }
+
+    private static func checkClock(gym: GymRecord, start: Date) {
+        var draft = ActiveClimbDraft(id: "clock", gym: gym, startedAt: start)
+        func read(_ offset: TimeInterval, dim: Bool = false) -> String {
+            let time = DashboardTime(elapsed: draft.elapsed(at: start.addingTimeInterval(offset)), dim: dim)
+            return time.main + time.fraction
+        }
+        precondition(read(0) == "00:00.00" && read(65.125) == "01:05.12")
+        precondition(read(3599.999) == "59:59.99" && read(3600) == "01:00:00")
+        precondition(read(7323.8) == "02:02:03" && read(7323.8, dim: true) == "02:02")
+        draft.setPaused(true, at: start.addingTimeInterval(3599.75))
+        precondition(read(3700) == "59:59.75" && read(3700, dim: true) == "00:59")
+        draft.setPaused(false, at: start.addingTimeInterval(3700))
+        precondition(read(3700.25) == "01:00:00")
+        precondition(DashboardTime.nextTick(after: 3599.999, lowFrequency: false) == 3600)
+        precondition(DashboardTime.nextTick(after: 3600, lowFrequency: false) == 3601)
+        precondition(DashboardTime.nextTick(after: 30, lowFrequency: true) == 60)
+        print("Clock checks passed: hundredths, hour rollover, pause, resume, dim and cadence")
     }
 
     @MainActor
