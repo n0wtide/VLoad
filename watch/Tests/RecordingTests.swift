@@ -285,9 +285,21 @@ struct RecordingTests {
             RecordingSwipe.landsOnRings(from: rings, delta: CGSize(width: 3, height: dy),
                                         predicted: CGSize(width: 3, height: predicted), height: 197)
         }
-        precondition(lands(false, 45, 48) && !lands(true, -45, -46))
-        precondition(!lands(false, -80, -100) && !lands(false, 20, -70) && lands(true, -9, -105))
-        precondition(RecordingSwipe.progress(from: false, translation: -10, height: 197) == 0)
+        precondition(lands(false, -65, -68) && !lands(true, 65, 68))
+        precondition(!lands(false, 80, 100) && lands(true, -80, -100))
+        precondition(!lands(false, -40, -43) && lands(true, 40, 43))
+        precondition(lands(false, -20, -100) && !lands(true, 20, 100))
+        precondition(!lands(false, -70, -10) && lands(true, 70, -10))
+        precondition(!lands(false, -10, -105) && lands(true, 10, 105))
+        for distance in 0...130 {
+            let dy = CGFloat(distance)
+            let up = RecordingSwipe.progress(from: false, translation: -dy, height: 197)
+            let down = RecordingSwipe.progress(from: true, translation: dy, height: 197)
+            precondition(abs(up + down - 1) < 0.000001 && (0...1).contains(up))
+            if dy <= 12 { precondition(up == 0) }
+            if dy == 13 { precondition(up > 0 && up < 0.02) }
+            if dy >= 113 { precondition(up == 1) }
+        }
         print("Gesture checks passed: hold before release, no double fire, tap, slide, interrupt, swipe intent")
     }
 }

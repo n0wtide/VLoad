@@ -13,12 +13,12 @@ struct DashboardTransition: ViewModifier {
     let layout: WatchLayout
 
     func body(content: Content) -> some View {
-        let distance = incoming ? progress - 1 : progress
+        let distance = incoming ? 1 - progress : -progress
         let hidden = abs(distance)
         content
-            .offset(y: still ? 0 : layout.y(16) * distance)
-            .blur(radius: still ? 0 : hidden * 5 * layout.scale)
-            .opacity(max(0, 1 - Double(hidden) * 1.45))
+            .offset(y: still ? 0 : layout.y(22) * distance)
+            .blur(radius: still ? 0 : hidden * 4 * layout.scale)
+            .opacity(max(0, min(1, (0.64 - Double(hidden)) / 0.52)))
             .allowsHitTesting(hidden == 0)
             .accessibilityHidden(hidden > 0)
     }
@@ -82,12 +82,10 @@ struct ActivityPage: View {
                 metric("站立", data?.stand, "小时", colors[2])
             }
             .frame(width: layout.x(68), alignment: .leading)
-            .modifier(DashboardTransition(progress: progress, incoming: true, still: still, layout: layout))
-            if progress > 0.48 {
+            Group {
                 if let data {
                     rings(data)
                         .frame(width: layout.x(65), height: layout.x(65))
-                        .offset(y: still ? 0 : layout.y(15) * (progress - 1))
                         .accessibilityHidden(true)
                 } else {
                     Text(activityHint).font(layout.font(10.5)).foregroundStyle(Color.mist)
@@ -97,6 +95,7 @@ struct ActivityPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(DashboardTransition(progress: progress, incoming: true, still: still, layout: layout))
         .allowsHitTesting(false)
     }
 

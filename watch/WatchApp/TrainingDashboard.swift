@@ -15,6 +15,14 @@ struct RelaySnapshot {
     }
 }
 
+private struct RouteTouchArea: Shape {
+    let maximumHeight: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: min(rect.height, maximumHeight)))
+    }
+}
+
 struct TrainingDashboard: View {
     let draft: ActiveClimbDraft
     let layout: WatchLayout
@@ -88,9 +96,9 @@ struct TrainingDashboard: View {
                     .modifier(outgoing)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                .contentShape(RouteTouchArea(maximumHeight: progress > 0 ? l.y(71) : .infinity))
             }
-            .watchDoubleTap(ready && draft.counter == nil)
+            .watchDoubleTap(ready && draft.counter == nil && progress == 0)
             .disabled(!ready || draft.counter != nil || dim)
             .allowsHitTesting(!dim && ready && draft.counter == nil)
             .accessibilityHint("轻点记录新线路")
@@ -148,11 +156,10 @@ struct TrainingDashboard: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if progress > 0 {
-                ActivityPage(layout: l, data: activity, progress: progress, still: still, activityHint: activityHint)
-                    .frame(height: l.y(111))
-                    .accessibilityHidden(progress < 1)
-            }
+            // Keep the incoming view mounted during settlement in both directions.
+            ActivityPage(layout: l, data: activity, progress: progress, still: still, activityHint: activityHint)
+                .frame(height: l.y(111))
+                .accessibilityHidden(progress < 1)
         }
         .animation(still ? nil : .smooth(duration: hasStrip ? 0.32 : 0.26), value: hasStrip)
         .padding(.horizontal, l.x(10))
@@ -200,7 +207,7 @@ struct TrainingDashboard: View {
                         .background(bg, in: Capsule())
                         .overlay { Capsule().strokeBorder(fg.opacity(index == 1 ? 0.8 : 0.15)) }
                 }
-                .watchDoubleTap(index == 0)
+                .watchDoubleTap(index == 0 && progress == 0)
                 .accessibilityHint("转动表冠切换加一次、完攀或退出")
                 position(3)
             }

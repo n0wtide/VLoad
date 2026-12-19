@@ -97,20 +97,28 @@ enum RecordingSwipe {
         return abs(delta.height) > abs(delta.width) * 1.2 ? .vertical : nil
     }
 
+    // Up reveals the lower page. Subtract the same slop used to lock the axis
+    // so the first frame and a drag back through the origin stay continuous.
+    private static let slop: CGFloat = 12
+
     static func progress(from rings: Bool, translation: CGFloat, height: CGFloat) -> CGFloat {
-        min(1, max(0, (rings ? 1 : 0) + translation / (height * 0.56)))
+        let travel = translation * (rings ? 1 : -1)
+        let progress = min(1, max(0, travel - slop) / max(1, height * 0.51))
+        return rings ? 1 - progress : progress
     }
 
     static func landsOnRings(from rings: Bool, delta: CGSize, predicted: CGSize, height: CGFloat) -> Bool {
-        let travel = delta.height * (rings ? -1 : 1)
-        guard travel >= 16, abs(delta.height) > abs(delta.width),
-              travel >= height * 0.22 ||
-                (delta.height * predicted.height > 0 && abs(predicted.height) > height * 0.42) else { return rings }
-        return !rings
+        let sign: CGFloat = rings ? 1 : -1
+        let travel = delta.height * sign
+        guard travel >= 16, abs(delta.height) > abs(delta.width) else { return rings }
+        let projected = predicted.height * sign
+        // A deliberate reverse flick cancels even after the distance threshold.
+        if projected < travel - height * 0.12 && projected < height * 0.30 { return rings }
+        return travel >= height * 0.30 || projected > height * 0.43 ? !rings : rings
     }
 
     static func moved(_ delta: CGSize) -> Bool {
-        delta.width * delta.width + delta.height * delta.height >= 12 * 12
+        delta.width * delta.width + delta.height * delta.height >= slop * slop
     }
 
     static func horizontal(_ delta: CGSize) -> Bool {

@@ -429,7 +429,7 @@ struct ClimbRecordingView: View {
             .updating($touching) { _, active, _ in active = true }
             .onChanged { value in
                 let delta = value.translation
-                guard RecordingSwipe.moved(delta), !holdConsumed else { return }
+                guard !holdConsumed, dragging || RecordingSwipe.moved(delta) else { return }
                 if !dragging { dragging = true }
                 if direction == nil { direction = RecordingSwipe.direction(delta) }
                 guard !still, !pulse else { return }
@@ -482,7 +482,11 @@ struct ClimbRecordingView: View {
 
     private func finishContact() {
         direction = nil
-        withAnimation(still ? nil : .easeOut(duration: 0.19)) { verticalProgress = onRings ? 1 : 0 }
+        let target: CGFloat = onRings ? 1 : 0
+        if verticalProgress != target {
+            let duration = 0.16 + 0.14 * Double(abs(target - verticalProgress))
+            withAnimation(still ? nil : .smooth(duration: duration)) { verticalProgress = target }
+        }
         if dragging {
             lastSwipe = Date()
             dragging = false
