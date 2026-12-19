@@ -9,6 +9,7 @@ struct WatchPreparation: View {
     let needsPermission: Bool
     let canRelocate: Bool
     let authorized: Bool
+    var needsHealthUpdate = false
     let waitingForStartLocation: Bool
     let busy: Bool
     let sessionCount: Int
@@ -48,8 +49,10 @@ struct WatchPreparation: View {
                         .frame(height: l.y(18))
                     HStack(spacing: 3) {
                         Text(accuracy.map { "GPS \($0) ·" } ?? "")
-                        if authorized {
-                            Text("HealthKit 就绪")
+                        if needsHealthUpdate && authorized {
+                            Button("更新健康授权", action: authorize).foregroundStyle(Color.ember)
+                        } else if authorized {
+                            Text("训练可写")
                         } else {
                             Button("开启 HealthKit") { authorize() }
                                 .foregroundStyle(Color.ember)
@@ -66,9 +69,11 @@ struct WatchPreparation: View {
                     pendingRow
                     Divider()
                     HStack {
-                        Text(authorized ? "HealthKit 就绪" : "HealthKit 未授权")
+                        Text(authorized ? "训练可写" : "HealthKit 未授权")
                         Spacer()
-                        if !authorized { Button("开启") { authorize() }.foregroundStyle(Color.ember) }
+                        if !authorized || needsHealthUpdate {
+                            Button(authorized ? "更新授权" : "开启", action: authorize).foregroundStyle(Color.ember)
+                        }
                     }
                     .foregroundStyle(authorized ? Color.mist : Color(vloadHex: "#FFABA5"))
                     .frame(height: l.y(22))

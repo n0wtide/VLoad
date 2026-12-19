@@ -208,6 +208,15 @@ struct RecordingTests {
         let job = try disk.read(EffortJob.self, at: checkout.jobURL(draft.id))
         let segments = try disk.read([SegmentBoundary].self, at: checkout.segmentsURL(draft.id))
         precondition(job.score == 8 && job.workoutID == summary.workoutID && segments == draft.segments)
+        // Two old unsent scores survive a restart and independent phone ACKs.
+        let previous = EffortJob(id: "previous", workoutID: UUID(), score: 6)
+        try disk.write(previous, at: checkout.jobURL(previous.id))
+        let pending = disk.load(EffortJob.self, from: checkout.jobs) { _ in preconditionFailure() }
+        precondition(pending.count == 2 && pending.contains(job) && pending.contains(previous))
+        precondition(previous.syncID == "climbprobe.effort.previous" && previous.syncID != job.syncID)
+        try disk.remove(at: checkout.jobURL(previous.id))
+        let remaining = disk.load(EffortJob.self, from: checkout.jobs) { _ in preconditionFailure() }
+        precondition(remaining == [job])
         print("Checkout checks passed: skip, confirm, relaunch, freeze, replay, independent HealthKit job and splits")
     }
 

@@ -57,11 +57,13 @@ struct ContentView: View {
         }
         .onAppear {
             locateIfPreparing()
+            workout.checkAccess()
             store.retryPendingUploads()
             store.retryEfforts(using: workout)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                workout.checkAccess()
                 store.reconcileRest()
                 store.retryPendingUploads()
                 store.retryEfforts(using: workout)
@@ -114,6 +116,10 @@ struct ContentView: View {
         return workout.canWriteEffort ? nil : "耗能已存手表，关联训练需健康授权"
     }
 
+    private func authorize() {
+        workout.requestAuthorization { store.retryEfforts(using: workout) }
+    }
+
     private func prepare(_ l: WatchLayout) -> some View {
         let locating = location.state == .locating || (location.state == .idle && location.isAuthorized)
         let accuracy = location.accuracyText?.replacingOccurrences(of: " ", with: "")
@@ -123,9 +129,9 @@ struct ContentView: View {
                 WatchPreparation(
                     l: l, match: match, locating: locating, accuracy: accuracy, locationHint: locationHint,
                     needsPermission: location.authorization == .notDetermined, canRelocate: location.isAuthorized,
-                    authorized: authorized, waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
+                    authorized: authorized, needsHealthUpdate: workout.needsHealthUpdate, waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
                     sessionCount: store.pendingSessions.count, pendingCount: store.pendingCount,
-                    start: startClimbing, allowLocation: location.requestPermission, authorize: workout.requestAuthorization,
+                    start: startClimbing, allowLocation: location.requestPermission, authorize: authorize,
                     pick: {
                         waitingForStartLocation = false
                         sheet = .picker
@@ -147,13 +153,15 @@ struct ContentView: View {
                         Button("允许定位") { location.requestPermission() }.foregroundStyle(Color.frost)
                     }
                     if authorized {
-                        Button("更新健康授权") { workout.requestAuthorization() }.foregroundStyle(Color.frost)
+                        Button(workout.needsHealthUpdate ? "更新健康授权" : "检查健康授权", action: authorize)
+                            .foregroundStyle(workout.needsHealthUpdate ? Color.ember : Color.frost)
                     }
                     Text(workout.status)
                     if let status = store.effortStatus {
                         Text(status)
                         if store.hasPendingEffort {
-                            Button("重试耗能关联") { store.retryEfforts(using: workout) }.foregroundStyle(Color.frost)
+                            Button("重试耗能关联") { store.retryEfforts(using: workout) }
+                                .foregroundStyle(Color.frost).disabled(store.processingEffort)
                         }
                     }
                     Text(store.status)

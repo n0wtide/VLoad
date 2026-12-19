@@ -57,11 +57,8 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     private var healthWarning: String?
     private var saveSummary: ((WorkoutSummary) -> Void)?
 
-    func requestAuthorization() {
-        guard HKHealthStore.isHealthDataAvailable() else {
-            status = "当前设备不支持 HealthKit"
-            return
-        }
+    @Published private(set) var needsHealthUpdate = false
+    private var access: (write: Set<HKSampleType>, read: Set<HKObjectType>) {
         let workout = HKObjectType.workoutType()
         var write: Set<HKSampleType> = [workout]
         var read: Set<HKObjectType> = [workout, heartRateType, energyType, HKObjectType.activitySummaryType(),
@@ -71,13 +68,34 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             write.insert(effort)
             read.insert(effort)
         }
+        return (write, read)
+    }
+
+    func checkAccess() {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        let types = access
+        healthStore.getRequestStatusForAuthorization(toShare: types.write, read: types.read) { result, _ in
+            Task { @MainActor in self.needsHealthUpdate = result == .shouldRequest }
+        }
+    }
+
+    func requestAuthorization(onComplete: @escaping () -> Void) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            status = "当前设备不支持 HealthKit"
+            return
+        }
+        let (write, read) = access
+        status = "正在请求健康授权"
         healthStore.requestAuthorization(toShare: write, read: read) { success, error in
             Task { @MainActor in
                 if let error {
                     self.status = "HealthKit 授权失败：\(error.localizedDescription)"
                 } else if success {
-                    let granted = self.healthStore.authorizationStatus(for: workout) == .sharingAuthorized
-                    self.status = granted ? "HealthKit 训练写入已授权" : "请在设置中允许 HealthKit 训练写入"
+                    self.checkAccess()
+                    if !self.canWriteWorkout { self.status = "请在设置中允许训练写入" }
+                    else if self.supportsEffort && !self.canWriteEffort { self.status = "训练可写，耗能写入未开启" }
+                    else { self.status = self.supportsEffort ? "训练与耗能可写" : "训练可写" }
+                    onComplete()
                 } else {
                     self.status = "HealthKit 授权流程未完成"
                 }

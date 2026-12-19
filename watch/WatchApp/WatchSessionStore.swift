@@ -119,7 +119,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
     }
 
     private var checkout: WorkoutCheckout { WorkoutCheckout(disk: disk) }
-    private var processingEffort = false
+    @Published private(set) var processingEffort = false
     @Published private(set) var effortStatus: String?
     @Published private(set) var hasPendingEffort = false
 
@@ -178,21 +178,25 @@ final class WatchSessionStore: NSObject, ObservableObject {
         guard !processingEffort, draft == nil else { return }
         let jobs = disk.load(EffortJob.self, from: checkout.jobs, onError: report)
         guard !jobs.isEmpty else { return }
+        effortStatus = "正在核对 \(jobs.count) 条耗能…"
         processingEffort = true
         Task {
             defer { processingEffort = false }
             var failed = 0
+            var reason = ""
             for job in jobs {
                 do {
                     try await manager.deliver(job)
-                    try disk.remove(at: checkout.jobURL(job.id))
+                    do { try disk.remove(at: checkout.jobURL(job.id)) }
+                    catch { throw SyncInputError("已关联，清理待办失败") }
                 } catch {
                     failed += 1
+                    if failed == 1 { reason = error.localizedDescription }
                     logger.error("Effort pending: \(error.localizedDescription)")
                 }
             }
             hasPendingEffort = failed > 0
-            effortStatus = failed == 0 ? "耗能已关联到健康训练" : "\(failed) 条耗能待关联，请检查健康权限后重试"
+            effortStatus = failed == 0 ? "耗能已关联到健康训练" : "\(failed) 条耗能待关联 · \(reason)"
         }
     }
 
