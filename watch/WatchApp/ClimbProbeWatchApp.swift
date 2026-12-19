@@ -26,8 +26,8 @@ final class ClimbProbeWatchDelegate: NSObject, WKApplicationDelegate {
     }
 
     private func recoverWorkout() {
-        if let summary = store.draft?.summary {
-            store.complete(summary)
+        if store.draft?.summary != nil {
+            store.resumeCheckout()
             return
         }
 

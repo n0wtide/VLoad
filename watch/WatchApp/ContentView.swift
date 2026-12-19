@@ -27,7 +27,12 @@ struct ContentView: View {
         GeometryReader { proxy in
             let layout = WatchLayout(size: proxy.size)
             Group {
-                if let draft = store.draft {
+                if let draft = store.draft, let summary = draft.summary {
+                    TrainingReview(layout: layout, summary: summary, effort: draft.effort,
+                                   frozen: draft.finalized == true, healthHint: healthHint(for: draft),
+                                   confirm: store.confirmEffort, close: store.closeSummary)
+                        .id(draft.id)
+                } else if let draft = store.draft {
                     ClimbRecordingView(draft: draft, workout: workout, store: store, layout: layout) {
                         finish(draft)
                     }
@@ -53,17 +58,20 @@ struct ContentView: View {
         .onAppear {
             locateIfPreparing()
             store.retryPendingUploads()
+            store.retryEfforts(using: workout)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 store.reconcileRest()
                 store.retryPendingUploads()
+                store.retryEfforts(using: workout)
                 locateIfPreparing()
             }
         }
         .onChange(of: store.draft?.id) { _, id in
             if id == nil {
                 feedback(.success)
+                store.retryEfforts(using: workout)
                 locateIfPreparing()
             }
         }
@@ -94,6 +102,15 @@ struct ContentView: View {
         }
     }
 
+    private func healthHint(for draft: ActiveClimbDraft) -> String? {
+        if draft.summary?.workoutID == nil {
+            return draft.expectsWorkout == true ? "训练已存手表，健康训练待核对" : "训练仅保存在本地，仍可同步"
+        }
+        guard draft.effort?.score != nil else { return nil }
+        if !workout.supportsEffort { return "健康耗能需 watchOS 11 或更高版本" }
+        return workout.canWriteEffort ? nil : "耗能已存手表，关联训练需健康授权"
+    }
+
     private func prepare(_ l: WatchLayout) -> some View {
         let locating = location.state == .locating || (location.state == .idle && location.isAuthorized)
         let accuracy = location.accuracyText?.replacingOccurrences(of: " ", with: "")
@@ -115,6 +132,7 @@ struct ContentView: View {
                         sheet = .add
                     }, relocate: relocate, retry: {
                         store.retryPendingUploads()
+                        store.retryEfforts(using: workout)
                         feedback()
                     }
                 )
@@ -125,7 +143,16 @@ struct ContentView: View {
                     if location.authorization == .notDetermined {
                         Button("允许定位") { location.requestPermission() }.foregroundStyle(Color.frost)
                     }
+                    if authorized {
+                        Button("更新健康授权") { workout.requestAuthorization() }.foregroundStyle(Color.frost)
+                    }
                     Text(workout.status)
+                    if let status = store.effortStatus {
+                        Text(status)
+                        if store.hasPendingEffort {
+                            Button("重试耗能关联") { store.retryEfforts(using: workout) }.foregroundStyle(Color.frost)
+                        }
+                    }
                     Text(store.status)
                 }
                 .foregroundStyle(Color.mist).padding(.top, l.y(14)).padding(.bottom, 16)
@@ -154,9 +181,9 @@ struct ContentView: View {
     private func start(at gym: GymRecord) {
         guard workout.phase == .idle else { return }
         let date = Date()
-        guard store.startDraft(gym: gym, at: date) else { return }
+        guard store.startDraft(gym: gym, at: date), let id = store.draft?.id else { return }
         feedback()
-        workout.startWorkout(at: date)
+        workout.startWorkout(at: date, sessionID: id)
     }
 
     private func startClimbing() {
@@ -177,7 +204,7 @@ struct ContentView: View {
             store.complete(summary)
             return
         }
-        guard let endedAt = store.markEnded(at: Date()) else { return }
+        guard let endedAt = store.markEnded(at: Date(), expectsWorkout: workout.hasHealthSession && workout.supportsEffort) else { return }
         workout.finishWorkout(startedAt: draft.startedAt, endedAt: endedAt, save: store.complete)
     }
 

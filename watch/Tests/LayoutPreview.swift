@@ -85,6 +85,8 @@ struct LayoutPreview {
             variations(small, before: before, after: draft, now: now)
             inSession(small, draft, now)
             inSession(large, draft, now)
+            review(small, now)
+            review(large, now)
         }
         .padding(16)
         .background(Color(vloadHex: "#171A1F"))
@@ -107,13 +109,13 @@ struct LayoutPreview {
             .foregroundStyle(Color.chalk)
             .background(Color.black)
             .overlay(alignment: .topTrailing) {
-                if page != 2 && page != 3 {
+                if page != 2 && page != 3 && page != -1 {
                     Text("12:05").font(l.font(13, .semibold)).foregroundStyle(.white)
                         .padding(.trailing, l.x(12)).padding(.top, l.y(9))
                 }
             }
             .overlay(alignment: .bottom) {
-                if let page, page != 3 {
+                if let page, page != 3 && page >= 0 {
                     HStack(spacing: l.x(3)) {
                         ForEach(0..<4) { i in
                             Circle().fill(Color.white.opacity(i == page ? 1 : 0.3)).frame(width: l.x(4), height: l.x(4))
@@ -167,6 +169,38 @@ struct LayoutPreview {
                 grid(l, bands[5], entry, partial)
                 grid(l, bands[5], entry, full)
                 dashboard(single, l, dim: true, rate: 98, kcal: 367)
+            }
+        }
+    }
+
+    static func review(_ l: WatchLayout, _ now: Date) -> some View {
+        let empty = WorkoutSummary(startedAt: now.addingTimeInterval(-66), endedAt: now)
+        var full = WorkoutSummary(startedAt: now.addingTimeInterval(-38920), endedAt: now,
+                                  avgHr: 164, maxHr: 201, activeKcal: 1024)
+        full.totalKcal = 1293
+        full.minHr = 74
+        full.temperatureC = 16
+        full.humidity = 94
+        func recap(_ data: WorkoutSummary, _ choice: Effort) -> WorkoutRecap {
+            WorkoutRecap(layout: l, summary: data, effort: choice, healthHint: nil, frozen: false, close: {}, edit: {})
+        }
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                ForEach([0, 1, 5, 10], id: \.self) { i in
+                    face(l, -1) {
+                        EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: i == 0 ? nil : .rated(i))
+                    }
+                }
+            }
+            HStack(spacing: 12) {
+                face(l, -1) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .skipped) }
+                face(l, -1) { EffortRating(layout: l, confirm: { _ in }, cancel: {}, choice: .rated(8)) }
+                face(l, nil) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .rated(1), listing: true) }
+                face(l, nil) { recap(full, .rated(10)) }
+            }
+            HStack(spacing: 12) {
+                recap(full, .rated(10)).content.frame(width: l.size.width).background(.black)
+                recap(empty, .skipped).content.frame(width: l.size.width).background(.black)
             }
         }
     }

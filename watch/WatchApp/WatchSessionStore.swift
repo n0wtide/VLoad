@@ -78,13 +78,14 @@ final class WatchSessionStore: NSObject, ObservableObject {
         return saveDraft(next)
     }
 
-    func markEnded(at date: Date) -> Date? {
+    func markEnded(at date: Date, expectsWorkout: Bool) -> Date? {
         guard var next = draft else { return nil }
         if let endedAt = next.endedAt { return endedAt }
         let endedAt = max(date, next.startedAt)
         next.endRest()
         next.flushSavedCounters(at: endedAt)
         next.endedAt = endedAt
+        next.expectsWorkout = expectsWorkout
         return saveDraft(next) ? endedAt : nil
     }
 
@@ -110,32 +111,45 @@ final class WatchSessionStore: NSObject, ObservableObject {
         scheduleRestAlert()
     }
 
+    private var checkout: WorkoutCheckout { WorkoutCheckout(disk: disk) }
+    private var processingEffort = false
+    @Published private(set) var effortStatus: String?
+    @Published private(set) var hasPendingEffort = false
+
     func complete(_ summary: WorkoutSummary) {
-        guard var draft, draft.endedAt != nil else { return }
-        var summary = summary
-        summary.durationSec = Int(draft.elapsed(at: summary.endedAt).rounded())
+        guard var next = draft, next.endedAt != nil else { return }
+        if next.summary == nil {
+            var summary = summary
+            summary.durationSec = Int(next.elapsed(at: summary.endedAt).rounded())
+            next.summary = summary
+            guard saveDraft(next) else { return }
+        }
+        resumeCheckout()
+    }
+
+    func confirmEffort(_ value: Effort) -> Bool {
+        guard var next = draft, next.confirm(value) else { return false }
+        return saveDraft(next)
+    }
+
+    func closeSummary() {
+        guard var next = draft, next.freeze(), saveDraft(next) else { return }
+        resumeCheckout()
+    }
+
+    // A leftover draft can coexist with a durable outbox after interrupted cleanup.
+    // A draft still being reviewed is never sent, including on launch and activation.
+    func resumeCheckout() {
+        guard let draft else { return }
+        let existing = pendingSessions.contains { $0.id == draft.id }
+        guard existing || draft.finalized == true else { return }
         do {
-            // An existing outbox file can be newer than a draft left over after interrupted cleanup.
-            if !pendingSessions.contains(where: { $0.id == draft.id }) {
-                draft.summary = summary
-                self.draft = draft
-                do { try disk.write(draft, at: draftURL) } catch { report(error) }
-                let payload = SyncSessionPayload(
-                    session: SyncSessionInput(
-                        id: draft.id, gymId: draft.gym.id,
-                        startedAt: VLoadDateCodec.isoString(from: summary.startedAt),
-                        endedAt: VLoadDateCodec.isoString(from: summary.endedAt),
-                        durationSec: summary.durationSec, avgHr: summary.avgHr, maxHr: summary.maxHr,
-                        activeKcal: summary.activeKcal, hrZones: nil, source: "watch"
-                    ),
-                    problems: draft.problems, attempts: draft.attempts
+            if !existing {
+                let pending = try checkout.enqueue(
+                    draft, gym: pendingGyms.first { $0.id == draft.gym.id }, at: file(draft.id, in: sessionsURL)
                 )
-                let pending = QueuedWatchSession(
-                    payload: payload, customGym: pendingGyms.first(where: { $0.id == draft.gym.id })
-                )
-                try disk.write(pending, at: file(pending.id, in: sessionsURL))
                 pendingSessions.append(pending)
-                relay = RelayLine.merging(relay, sessions: [payload])
+                relay = RelayLine.merging(relay, sessions: [pending.payload])
             }
             try disk.remove(at: draftURL)
             manualGymID = nil
@@ -145,6 +159,28 @@ final class WatchSessionStore: NSObject, ObservableObject {
         } catch {
             recordingError = "场次仍在手表，请重试：\(error.localizedDescription)"
             report(error)
+        }
+    }
+
+    func retryEfforts(using manager: ClimbWorkoutManager) {
+        guard !processingEffort, draft == nil else { return }
+        let jobs = disk.load(EffortJob.self, from: checkout.jobs, onError: report)
+        guard !jobs.isEmpty else { return }
+        processingEffort = true
+        Task {
+            defer { processingEffort = false }
+            var failed = 0
+            for job in jobs {
+                do {
+                    try await manager.deliver(job)
+                    try disk.remove(at: checkout.jobURL(job.id))
+                } catch {
+                    failed += 1
+                    logger.error("Effort pending: \(error.localizedDescription)")
+                }
+            }
+            hasPendingEffort = failed > 0
+            effortStatus = failed == 0 ? "耗能已关联到健康训练" : "\(failed) 条耗能待关联，请检查健康权限后重试"
         }
     }
 

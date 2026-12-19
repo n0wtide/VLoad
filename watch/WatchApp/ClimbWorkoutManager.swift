@@ -14,6 +14,16 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     }
 
     var pauseChanged: ((Bool, Date) -> Void)?
+    var hasHealthSession: Bool { session != nil }
+    var supportsEffort: Bool {
+        if #available(watchOS 11, *) { return HKHealthStore.isHealthDataAvailable() }
+        return false
+    }
+
+    var canWriteEffort: Bool {
+        guard #available(watchOS 11, *), supportsEffort else { return false }
+        return healthStore.authorizationStatus(for: HKQuantityType(.workoutEffortScore)) == .sharingAuthorized
+    }
 
     func todayActivity() async -> ActivityReadout? {
         guard HKHealthStore.isHealthDataAvailable() else { return nil }
@@ -25,7 +35,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         if paused { session.pause() } else { session.resume() }
     }
 
-    private let healthStore = HKHealthStore()
+    let healthStore = HKHealthStore()
     private let heartRateType = HKQuantityType(.heartRate)
     private let energyType = HKQuantityType(.activeEnergyBurned)
     private let bpm = HKUnit.count().unitDivided(by: .minute())
@@ -33,6 +43,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     private var lastHeartRateInterval: DateInterval?
     private var averageHeartRate: Double?
     private var maximumHeartRate: Double?
+    private var minimumHeartRate: Double?
     @Published private(set) var capturedActiveKcal: Double?
 
     private var session: HKWorkoutSession?
@@ -52,7 +63,15 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             return
         }
         let workout = HKObjectType.workoutType()
-        healthStore.requestAuthorization(toShare: [workout], read: [workout, heartRateType, energyType, HKObjectType.activitySummaryType()]) { success, error in
+        var write: Set<HKSampleType> = [workout]
+        var read: Set<HKObjectType> = [workout, heartRateType, energyType, HKObjectType.activitySummaryType(),
+                                      HKQuantityType(.basalEnergyBurned)]
+        if #available(watchOS 11, *) {
+            let effort = HKQuantityType(.workoutEffortScore)
+            write.insert(effort)
+            read.insert(effort)
+        }
+        healthStore.requestAuthorization(toShare: write, read: read) { success, error in
             Task { @MainActor in
                 if let error {
                     self.status = "HealthKit 授权失败：\(error.localizedDescription)"
@@ -66,7 +85,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         }
     }
 
-    func startWorkout(at date: Date) {
+    func startWorkout(at date: Date, sessionID: String) {
         guard phase == .idle else { return }
         phase = .starting
         workoutStartDate = date
@@ -89,6 +108,12 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
                     guard self.builder === builder, self.phase == .starting else { return }
                     self.startTimeout?.cancel()
                     if success, error == nil {
+                        builder.addMetadata([HKMetadataKeyExternalUUID: sessionID]) { _, error in
+                            guard let error else { return }
+                            Task { @MainActor in
+                                if self.builder === builder { self.healthWarning = error.localizedDescription }
+                            }
+                        }
                         self.phase = .running
                         self.status = "正在采集 HealthKit 数据"
                     } else {
@@ -217,25 +242,43 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
                 builder.finishWorkout { workout, error in
                     Task { @MainActor in
                         guard self.builder === builder, self.phase == .finishing else { return }
-                        self.finishWithSummary(warning: error?.localizedDescription ?? (workout == nil ? "HealthKit 未返回训练" : nil))
+                        self.finishWithSummary(warning: error?.localizedDescription ?? (workout == nil ? "HealthKit 未返回训练" : nil),
+                                               workout: workout)
                     }
                 }
             }
         }
     }
 
-    private func finishWithSummary(warning: String?, allowBuilderRead: Bool = true) {
+    private func finishWithSummary(warning: String?, allowBuilderRead: Bool = true, workout: HKWorkout? = nil) {
         guard let workoutStartDate, let endDate, let saveSummary else { return }
         if allowBuilderRead, session?.state == .stopped, let builder {
             readStatistics(from: builder)
         }
         // Prefer cached HealthKit aggregates, which include samples coalesced into one callback.
         let average = averageHeartRate ?? (hrSamples.isEmpty ? nil : hrSamples.reduce(0, +) / Double(hrSamples.count))
-        let summary = WorkoutSummary(
-            startedAt: workoutStartDate, endedAt: endDate, avgHr: average,
-            maxHr: maximumHeartRate ?? hrSamples.max(), activeKcal: capturedActiveKcal
+        let heart = workout?.statistics(for: heartRateType)
+        let kcal = workout?.statistics(for: energyType)?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        var summary = WorkoutSummary(
+            startedAt: workoutStartDate, endedAt: endDate,
+            avgHr: heart?.averageQuantity()?.doubleValue(for: bpm) ?? average,
+            maxHr: heart?.maximumQuantity()?.doubleValue(for: bpm) ?? maximumHeartRate ?? hrSamples.max(),
+            activeKcal: kcal ?? capturedActiveKcal
         )
+        summary.minHr = heart?.minimumQuantity()?.doubleValue(for: bpm) ?? minimumHeartRate
+        if let kcal, let basal = workout?.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity() {
+            summary.totalKcal = kcal + basal.doubleValue(for: .kilocalorie())
+        }
+        let metadata = workout?.metadata
+        if let temperature = metadata?[HKMetadataKeyWeatherTemperature] as? HKQuantity, temperature.is(compatibleWith: .degreeCelsius()) {
+            summary.temperatureC = temperature.doubleValue(for: .degreeCelsius())
+        }
+        if let humidity = metadata?[HKMetadataKeyWeatherHumidity] as? HKQuantity, humidity.is(compatibleWith: .percent()) {
+            summary.humidity = humidity.doubleValue(for: .percent()) * 100
+        }
+        summary.workoutID = workout?.uuid
         let warning = warning ?? healthWarning
+        summary.warning = warning
         if let session, session.state != .ended { session.end() }
         status = warning.map { "HealthKit：\($0)（攀爬记录仍可同步）" } ?? "已写入苹果健康"
         reset()
@@ -269,6 +312,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         lastHeartRateInterval = nil
         averageHeartRate = nil
         maximumHeartRate = nil
+        minimumHeartRate = nil
         capturedActiveKcal = nil
         phase = .idle
     }
@@ -288,6 +332,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             }
             averageHeartRate = heartRate.averageQuantity()?.doubleValue(for: bpm) ?? averageHeartRate
             maximumHeartRate = heartRate.maximumQuantity()?.doubleValue(for: bpm) ?? maximumHeartRate
+            minimumHeartRate = heartRate.minimumQuantity()?.doubleValue(for: bpm) ?? minimumHeartRate
         }
         if collectedTypes?.contains(energyType) ?? true,
            let energy = builder.statistics(for: energyType)?.sumQuantity() {
