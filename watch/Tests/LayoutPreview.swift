@@ -195,7 +195,7 @@ struct LayoutPreview {
             HStack(spacing: 12) {
                 face(l, -1) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .skipped) }
                 face(l, -1) { EffortRating(layout: l, confirm: { _ in }, cancel: {}, choice: .rated(8)) }
-                face(l, nil) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .rated(1), listing: true) }
+                face(l, -1) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .rated(1), listing: true) }
                 face(l, nil) { recap(full, .rated(10)) }
             }
             HStack(alignment: .top, spacing: 12) {
@@ -231,18 +231,35 @@ struct LayoutPreview {
                 face(l, nil) { RestPicker(layout: l, confirm: { _ in }, cancel: {}, steps: 120, custom: true) }
                 dashboard(paused, l)
             }
+            HStack(spacing: 12) {
+                face(l, 0) {
+                    WorkoutControls(draft: draft, layout: l, phase: .running, lastRestSeconds: 120,
+                                    pause: {}, end: {}, rest: { _ in }, segment: {})
+                }
+                face(l, 0) {
+                    WorkoutControls(draft: draft, layout: l, phase: .running, lastRestSeconds: 1785,
+                                    pause: {}, end: {}, rest: { _ in }, segment: {})
+                }
+                face(l, nil) { EndTrainingConfirmation(draft: draft, layout: l, saving: true, confirm: {}, cancel: {}) }
+                dashboard(draft, l, progress: 1, activityHint: "暂无数据\n检查活动授权")
+            }
+            HStack(spacing: 12) {
+                ForEach([0.18, 0.38, 0.56, 0.78], id: \.self) { step in
+                    dashboard(draft, l, progress: CGFloat(step), activity: rings)
+                }
+            }
         }
     }
 
     static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false,
                           progress: CGFloat = 0, activity: ActivityReadout? = nil,
-                          rate: Double? = 112, kcal: Double? = 3, totals: [String: Int]? = nil) -> some View {
+                          activityHint: String = "暂无数据", rate: Double? = 112, kcal: Double? = 3, totals: [String: Int]? = nil) -> some View {
         face(l, 1) {
             TrainingDashboard(
-                draft: draft, layout: l, heartRate: rate, calories: kcal, dim: dim, still: true,
+                draft: draft, layout: l, heartRate: rate, calories: kcal, dim: dim, still: progress == 0 || progress == 1,
                 active: false, phase: .running, totals: totals ?? draft.sends,
                 lines: draft.relay(from: []), index: index, canRestore: false, frozen: nil,
-                progress: progress, activity: activity,
+                progress: progress, activity: activity, activityHint: activityHint,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
         }

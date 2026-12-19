@@ -46,6 +46,7 @@ struct ReviewButton: View {
     let label: String
     var primary = false
     var enabled = true
+    var expanded = false
     let action: () -> Void
 
     var body: some View {
@@ -54,7 +55,7 @@ struct ReviewButton: View {
                 .foregroundStyle(primary ? Color.black : Color.white)
                 .frame(width: layout.x(28), height: layout.x(28))
                 .background(Color.white.opacity(primary ? 0.95 : 0.16), in: Circle())
-                .frame(width: layout.x(38), height: layout.y(37))
+                .frame(width: layout.x(expanded ? 48 : 38), height: layout.y(expanded ? 44 : 37))
                 .contentShape(Rectangle())
         }
         .opacity(enabled ? 1 : 0.4)
@@ -111,7 +112,18 @@ struct EffortRating: View {
                 .overlay(alignment: .top) { ratingHeader }
             }
         }
-        .watchStatusBarHidden(!listing)
+        .watchStatusBarHidden(true)
+        .overlay(alignment: .top) {
+            if listing {
+                HStack(alignment: .top) {
+                    ReviewButton(layout: l, icon: "xmark", label: "返回评级", expanded: true) { showList(false) }
+                        .padding(.leading, l.x(2))
+                    Spacer()
+                    clock.padding(.top, l.y(9)).padding(.trailing, l.x(12))
+                }
+                .transition(.opacity)
+            }
+        }
         .onAppear { crown = Double(choice?.score ?? 0) }
         .onChange(of: listing, initial: true) { _, visible in focused = !visible }
         .accessibilityAction(.escape) {
@@ -119,19 +131,22 @@ struct EffortRating: View {
         }
     }
 
+    private var clock: some View {
+        #if os(macOS)
+        Text("12:05").font(l.font(13, .semibold))
+        #else
+        TimelineView(.everyMinute) { tick in
+            Text(tick.date, format: .dateTime.hour().minute()).font(l.font(13, .semibold))
+        }
+        #endif
+    }
+
     private var ratingHeader: some View {
         HStack(alignment: .top, spacing: 0) {
             if let cancel {
                 ReviewButton(layout: l, icon: "chevron.left", label: "取消修改", action: cancel)
             } else {
-                #if os(macOS)
-                Text("12:05").font(l.font(13, .semibold)).padding(.top, l.y(9)).padding(.leading, l.x(7))
-                #else
-                TimelineView(.everyMinute) { tick in
-                    Text(tick.date, format: .dateTime.hour().minute())
-                        .font(l.font(13, .semibold)).padding(.top, l.y(9)).padding(.leading, l.x(7))
-                }
-                #endif
+                clock.padding(.top, l.y(9)).padding(.leading, l.x(7))
             }
             Spacer()
             ReviewButton(layout: l, icon: "checkmark", label: "确认耗能", primary: true, enabled: choice != nil) {
@@ -182,10 +197,7 @@ struct EffortRating: View {
 
     private var explanations: some View {
         VStack(spacing: 0) {
-            HStack {
-                ReviewButton(layout: l, icon: "xmark", label: "返回评级") { showList(false) }
-                Spacer()
-            }.padding(.leading, l.x(6)).padding(.top, l.y(3))
+            Color.clear.frame(height: l.y(44)).allowsHitTesting(false)
             ReviewScroll {
                 VStack(alignment: .leading, spacing: l.y(11)) {
                     Text("按整场训练的感受打分，包括尝试和休息。")
@@ -200,6 +212,8 @@ struct EffortRating: View {
                 }
                 .padding(.bottom, l.y(20))
             }
+            .contentShape(Rectangle())
+            .clipped()
             .padding(.horizontal, l.x(9))
         }
     }
