@@ -27,6 +27,11 @@ struct ClimbRecordingView: View {
     @State private var canRestore = false
     @GestureState private var touching = false
     @State private var dragging = false
+    @State private var direction: RecordingSwipe.Direction?
+    @State private var onRings = false
+    @State private var verticalProgress: CGFloat = 0
+    @State private var activity: ActivityReadout?
+    @State private var activityDay: Date?
     @State private var holdConsumed = false
     @State private var dragOffset: CGFloat = 0
     @State private var neighbor: Page?
@@ -64,7 +69,7 @@ struct ClimbRecordingView: View {
     private var crownCount: Int {
         guard ready && !pulse && !confirming && !confirmUndo else { return 0 }
         switch page {
-        case .home: return draft.counter == nil ? lines.count : 3
+        case .home: return onRings ? 0 : (draft.counter == nil ? lines.count : 3)
         case .core: return entry.continuing ? 0 : bands.count
         default: return 0
         }
@@ -180,6 +185,21 @@ struct ClimbRecordingView: View {
 
     var body: some View {
         training
+            .task(id: page == .home && !resting && (onRings || verticalProgress > 0)) {
+                guard page == .home, !resting, onRings || verticalProgress > 0 else { return }
+                while !Task.isCancelled {
+                    let today = Calendar.current.startOfDay(for: .now)
+                    if today != activityDay { activity = nil }
+                    let result = await workout.todayActivity()
+                    guard !Task.isCancelled else { return }
+                    guard Calendar.current.isDateInToday(today) else { continue }
+                    activity = result
+                    activityDay = today
+                    let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)
+                    let interval = min(60, max(1, tomorrow?.timeIntervalSinceNow ?? 60))
+                    do { try await Task.sleep(for: .seconds(interval)) } catch { return }
+                }
+            }
             .task(id: pulse) {
                 guard pulse else { return }
                 let delay: Int = reduceMotion ? 75 : 170
@@ -261,6 +281,7 @@ struct ClimbRecordingView: View {
                 lines: relayBeforeReturn?.lines ?? lines,
                 index: relayBeforeReturn?.index ?? (draft.counter == nil ? relayIndex : actionIndex),
                 canRestore: canRestore, frozen: relayBeforeReturn,
+                progress: verticalProgress, activity: activityDay.map { Calendar.current.isDateInToday($0) } == true ? activity : nil,
                 resume: { if page == .home && draft.pausedAt != nil { togglePause() } },
                 newRoute: {
                     guard canTapHome else { return }
@@ -388,7 +409,13 @@ struct ClimbRecordingView: View {
                 let delta = value.translation
                 guard RecordingSwipe.moved(delta), !holdConsumed else { return }
                 if !dragging { dragging = true }
-                guard !still, !pulse, RecordingSwipe.horizontal(delta) else { return }
+                if direction == nil { direction = RecordingSwipe.direction(delta) }
+                guard !still, !pulse else { return }
+                if direction == .vertical, page == .home {
+                    verticalProgress = RecordingSwipe.progress(from: onRings, translation: delta.height, height: layout.size.height)
+                    return
+                }
+                guard direction == .horizontal else { return }
                 neighbor = destination(left: delta.width < 0)
                 neighborSide = delta.width < 0 ? 1 : -1
                 let distance = max(0, abs(delta.width) - 10)
@@ -398,8 +425,14 @@ struct ClimbRecordingView: View {
             .onEnded { value in
                 defer { finishContact() }
                 guard !pulse, !resting, !holdConsumed, !confirmUndo,
-                      Date().timeIntervalSince(wokeAt) > 0.25,
-                      RecordingSwipe.commits(value.translation, predicted: value.predictedEndTranslation,
+                      Date().timeIntervalSince(wokeAt) > 0.25 else { return }
+                let axis = direction ?? RecordingSwipe.direction(value.translation)
+                if axis == .vertical, page == .home {
+                    onRings = RecordingSwipe.landsOnRings(from: onRings, delta: value.translation,
+                                                         predicted: value.predictedEndTranslation, height: layout.size.height)
+                    return
+                }
+                guard axis == .horizontal, RecordingSwipe.commits(value.translation, predicted: value.predictedEndTranslation,
                                              width: layout.size.width) else { return }
                 lastSwipe = Date()
                 let left = value.translation.width < 0
@@ -426,6 +459,8 @@ struct ClimbRecordingView: View {
     }
 
     private func finishContact() {
+        direction = nil
+        withAnimation(still ? nil : .easeOut(duration: 0.19)) { verticalProgress = onRings ? 1 : 0 }
         if dragging {
             lastSwipe = Date()
             dragging = false

@@ -15,6 +15,11 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
 
     var pauseChanged: ((Bool, Date) -> Void)?
 
+    func todayActivity() async -> ActivityReadout? {
+        guard HKHealthStore.isHealthDataAvailable() else { return nil }
+        return await ActivityReadout.today(in: healthStore, at: .now)
+    }
+
     func setPaused(_ paused: Bool) {
         guard phase == .running, let session else { return }
         if paused { session.pause() } else { session.resume() }
@@ -47,7 +52,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             return
         }
         let workout = HKObjectType.workoutType()
-        healthStore.requestAuthorization(toShare: [workout], read: [workout, heartRateType, energyType]) { success, error in
+        healthStore.requestAuthorization(toShare: [workout], read: [workout, heartRateType, energyType, HKObjectType.activitySummaryType()]) { success, error in
             Task { @MainActor in
                 if let error {
                     self.status = "HealthKit 授权失败：\(error.localizedDescription)"

@@ -77,6 +77,26 @@ final class RecordingHold: ObservableObject {
 }
 
 enum RecordingSwipe {
+    enum Direction { case horizontal, vertical }
+
+    static func direction(_ delta: CGSize) -> Direction? {
+        guard moved(delta) else { return nil }
+        if horizontal(delta) { return .horizontal }
+        return abs(delta.height) > abs(delta.width) * 1.2 ? .vertical : nil
+    }
+
+    static func progress(from rings: Bool, translation: CGFloat, height: CGFloat) -> CGFloat {
+        min(1, max(0, (rings ? 1 : 0) + translation / (height * 0.56)))
+    }
+
+    static func landsOnRings(from rings: Bool, delta: CGSize, predicted: CGSize, height: CGFloat) -> Bool {
+        let travel = delta.height * (rings ? -1 : 1)
+        guard travel >= 16, abs(delta.height) > abs(delta.width),
+              travel >= height * 0.22 ||
+                (delta.height * predicted.height > 0 && abs(predicted.height) > height * 0.42) else { return rings }
+        return !rings
+    }
+
     static func moved(_ delta: CGSize) -> Bool {
         delta.width * delta.width + delta.height * delta.height >= 12 * 12
     }

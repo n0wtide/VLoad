@@ -39,7 +39,7 @@ jobs:
       - name: Render small and large SwiftUI layout fixtures
         run: |
           xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine}.swift \
-            watch/WatchApp/{ClimbDraft,RecordingInteraction,WatchDesign,TrainingDashboard,RecordingGrid,WorkoutControls,WatchPreparation}.swift \
+            watch/WatchApp/{ClimbDraft,RecordingInteraction,WatchDesign,TrainingDashboard,ActivityPage,RecordingGrid,WorkoutControls,WatchPreparation}.swift \
             watch/Tests/LayoutPreview.swift -o "$RUNNER_TEMP/layout-preview"
           "$RUNNER_TEMP/layout-preview" "$RUNNER_TEMP/watch-layout.png"
 

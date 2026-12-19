@@ -29,6 +29,8 @@ struct TrainingDashboard: View {
     let index: Int
     let canRestore: Bool
     let frozen: RelaySnapshot?
+    var progress: CGFloat = 0
+    var activity: ActivityReadout?
     let resume: () -> Void
     let newRoute: () -> Void
     let selectLine: (RelayLine, Bool) -> Void
@@ -39,6 +41,9 @@ struct TrainingDashboard: View {
     private var paused: Bool { draft.pausedAt != nil }
     private var selected: RelayLine? { lines.indices.contains(index) ? lines[index] : lines.first }
     private var hasStrip: Bool { !ready || draft.counter != nil || !lines.isEmpty }
+    private var outgoing: DashboardTransition {
+        DashboardTransition(progress: progress, incoming: false, still: still, layout: layout)
+    }
 
     var body: some View {
         let l = layout
@@ -61,10 +66,11 @@ struct TrainingDashboard: View {
                     }
                     .frame(width: l.x(91), height: l.y(32))
                     .padding(.leading, l.x(2))
-                    .padding(.bottom, hasStrip ? 0 : l.y(11))
+                    .padding(.bottom, hasStrip ? 0 : l.y(11) * (1 - progress))
                     // Leave the upper trailing corner to the actual watchOS time.
                     TrainingTime(draft: draft, layout: l, active: active && ready, dim: dim)
                         .frame(height: l.y(40))
+                        .offset(y: -l.y(4) * progress)
                         .padding(.bottom, hasStrip ? 0 : l.y(12))
                     HStack(spacing: l.x(4)) {
                         metric(calories, size: 26.5, minDigits: 2)
@@ -72,6 +78,7 @@ struct TrainingDashboard: View {
                         Spacer(minLength: 0)
                     }
                     .frame(height: l.y(30))
+                    .modifier(outgoing)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -85,7 +92,7 @@ struct TrainingDashboard: View {
             HStack(spacing: l.x(3)) {
                 HStack(spacing: l.x(4)) {
                     metric(heartRate, size: 25)
-                    HeartPulse(rate: heartRate, still: still || !active || paused, layout: l)
+                    HeartPulse(rate: heartRate, still: still || !active || paused || progress > 0, layout: l)
                 }
                 .frame(width: l.x(67), alignment: .leading)
                 Spacer(minLength: 0)
@@ -117,6 +124,7 @@ struct TrainingDashboard: View {
                 }
             }
             .frame(height: l.y(34))
+            .modifier(outgoing)
 
             Spacer(minLength: 0)
         }
@@ -124,6 +132,7 @@ struct TrainingDashboard: View {
         .overlay(alignment: .bottom) {
             if hasStrip {
                 actionStrip
+                    .modifier(outgoing)
                     .lineLimit(1).minimumScaleFactor(0.72)
                     .frame(height: l.y(46))
                     .animation(still ? nil : .easeOut(duration: 0.15), value: paused)
@@ -131,8 +140,23 @@ struct TrainingDashboard: View {
                     .transition(.offset(y: l.y(44)).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if progress > 0 {
+                ActivityPage(layout: l, data: activity, progress: progress, still: still)
+                    .frame(height: l.y(111))
+                    .accessibilityHidden(progress < 1)
+            }
+        }
         .animation(still ? nil : .smooth(duration: hasStrip ? 0.32 : 0.26), value: hasStrip)
         .padding(.horizontal, l.x(10))
+        .overlay(alignment: .trailing) {
+            VStack(spacing: l.y(4)) {
+                Circle().fill(.white.opacity(0.32 + 0.68 * progress))
+                Circle().fill(.white.opacity(1 - 0.68 * progress))
+            }
+            .frame(width: l.x(4), height: l.y(12))
+            .padding(.trailing, l.x(3)).allowsHitTesting(false).accessibilityHidden(true)
+        }
         .clipped()
         .frame(maxHeight: .infinity, alignment: .top)
         .opacity(dim ? 0.52 : 1)

@@ -209,6 +209,15 @@ struct RecordingTests {
         }
         precondition(flips(30, 4, 30) && flips(-18, 3, -80))
         precondition(!flips(28, 26, 85) && !flips(12, 1, 92) && !flips(-18, 1, 80))
+        precondition(RecordingSwipe.direction(CGSize(width: 18, height: 17)) == nil)
+        precondition(RecordingSwipe.direction(CGSize(width: 2, height: 23)) == .vertical)
+        func lands(_ rings: Bool, _ dy: Int, _ predicted: Int) -> Bool {
+            RecordingSwipe.landsOnRings(from: rings, delta: CGSize(width: 3, height: dy),
+                                        predicted: CGSize(width: 3, height: predicted), height: 197)
+        }
+        precondition(lands(false, 45, 48) && !lands(true, -45, -46))
+        precondition(!lands(false, -80, -100) && !lands(false, 20, -70) && lands(true, -9, -105))
+        precondition(RecordingSwipe.progress(from: false, translation: -10, height: 197) == 0)
         print("Gesture checks passed: hold before release, no double fire, tap, slide, interrupt, swipe intent")
     }
 }
