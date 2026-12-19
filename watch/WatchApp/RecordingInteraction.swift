@@ -11,6 +11,13 @@ enum TrainingClock {
         return day
     }
 
+    static func restTitle(_ seconds: Int) -> String {
+        guard seconds > 0 else { return "休息" }
+        if seconds < 60 { return "\(seconds)秒" }
+        if seconds.isMultiple(of: 60) { return "\(seconds / 60)分钟" }
+        return "\(seconds / 60)分\(seconds % 60)秒"
+    }
+
     static func interval(_ seconds: Int) -> String {
         seconds >= 3600 ? text(TimeInterval(seconds)) : String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }

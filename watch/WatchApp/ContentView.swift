@@ -235,6 +235,7 @@ struct ContentView: View {
             return
         }
         guard let endedAt = store.markEnded(at: Date(), expectsWorkout: workout.hasHealthSession && workout.supportsEffort) else { return }
+        if draft.endedAt == nil { feedback(.stop) }
         workout.finishWorkout(startedAt: draft.startedAt, endedAt: endedAt, save: store.complete)
     }
 

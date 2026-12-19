@@ -23,6 +23,7 @@ struct ClimbRecordingView: View {
     @State private var entry = EntrySelection()
     @State private var pulse = false
     @State private var confirming = false
+    @State private var returningFromPause = false
     @State private var pickingRest = false
     @AppStorage("lastRestSeconds") private var lastRestSeconds = 0
     @State private var confirmUndo = false
@@ -64,7 +65,7 @@ struct ClimbRecordingView: View {
     private var resting: Bool { dim || phase != .active }
     private var still: Bool { resting || reduceMotion }
     private var acceptsTouch: Bool {
-        !resting && !dragging && !holdConsumed && !pulse && !confirming && !confirmUndo && !pickingRest
+        !resting && !returningFromPause && !dragging && !holdConsumed && !pulse && !confirming && !confirmUndo && !pickingRest
             && Date().timeIntervalSince(lastSwipe) > 0.14
             && Date().timeIntervalSince(wokeAt) > (page == .home ? 0.65 : 0.25)
     }
@@ -106,11 +107,11 @@ struct ClimbRecordingView: View {
                 RestPicker(layout: layout, confirm: startRest, cancel: { pickingRest = false },
                            steps: lastRestSeconds > 0 ? Double(lastRestSeconds) / 15 : 4)
                     .frame(maxHeight: .infinity)
-            } else if confirming {
-                EndTrainingConfirmation(draft: draft, layout: layout, confirm: {
-                    confirming = false
-                    finish()
-                }, cancel: { confirming = false })
+            } else if confirming || workout.phase == .finishing {
+                EndTrainingConfirmation(draft: draft, layout: layout, saving: workout.phase == .finishing,
+                                        confirm: finish, cancel: {
+                    withAnimation(still ? nil : .easeOut(duration: 0.15)) { confirming = false }
+                })
                 .frame(maxHeight: .infinity)
                 .transition(.opacity)
             } else {
@@ -119,7 +120,7 @@ struct ClimbRecordingView: View {
                     indicators
                 }
                 .contentShape(Rectangle())
-                .disabled(resting)
+                .disabled(resting || returningFromPause)
                 .simultaneousGesture(swipe)
                 .onChange(of: touching) { _, active in
                     if !active { finishContact() }
@@ -218,6 +219,14 @@ struct ClimbRecordingView: View {
                     do { try await Task.sleep(for: .seconds(interval)) } catch { return }
                 }
             }
+            .task(id: returningFromPause) {
+                guard returningFromPause else { return }
+                if !still {
+                    do { try await Task.sleep(for: .milliseconds(140)) } catch { return }
+                }
+                returningFromPause = false
+                returnToMetrics()
+            }
             .task(id: pulse) {
                 guard pulse else { return }
                 let delay: Int = reduceMotion ? 75 : 170
@@ -284,13 +293,14 @@ struct ClimbRecordingView: View {
     @ViewBuilder private func surface(_ item: Page) -> some View {
         switch item {
         case .controls:
-            WorkoutControls(draft: draft, layout: layout, phase: workout.phase, pause: togglePause, end: {
+            WorkoutControls(draft: draft, layout: layout, phase: workout.phase, lastRestSeconds: lastRestSeconds,
+                            pause: togglePause, end: {
                 guard acceptsTouch, page == .controls else { return }
-                confirming = true
+                withAnimation(still ? nil : .easeOut(duration: 0.16)) { confirming = true }
             }, rest: restAction, segment: {
                 guard acceptsTouch, page == .controls, ready,
                       store.update({ $0.markSegment(at: .now) }) else { return }
-                feedback()
+                feedback(.success)
                 returnToMetrics()
             })
         case .home:
@@ -627,7 +637,7 @@ struct ClimbRecordingView: View {
     private func restAction(_ held: Bool) {
         guard acceptsTouch, page == .controls, workout.phase == .running else { return }
         if draft.rest != nil && !held {
-            if store.update({ $0.endRest() }) { feedback(); returnToMetrics() }
+            if store.update({ $0.endRest() }) { feedback(.stop); returnToMetrics() }
         } else if ready {
             if held || lastRestSeconds == 0 {
                 if held { feedback() }
@@ -642,7 +652,7 @@ struct ClimbRecordingView: View {
         guard ready, !resting, store.update({ $0.startRest(seconds: seconds, at: .now) }) else { return }
         lastRestSeconds = seconds
         pickingRest = false
-        feedback()
+        feedback(.start)
         returnToMetrics()
     }
 
@@ -651,8 +661,8 @@ struct ClimbRecordingView: View {
         let paused = draft.pausedAt == nil
         if store.update({ $0.setPaused(paused, at: Date()); return true }) {
             workout.setPaused(paused)
-            feedback()
-            if page == .controls { returnToMetrics() }
+            feedback(paused ? .stop : .start)
+            if page == .controls { returningFromPause = true }
         }
     }
 }

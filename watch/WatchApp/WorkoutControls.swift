@@ -4,6 +4,7 @@ struct WorkoutControls: View {
     let draft: ActiveClimbDraft
     let layout: WatchLayout
     let phase: WorkoutPhase
+    var lastRestSeconds = 0
     let pause: () -> Void
     let end: () -> Void
     let rest: (Bool) -> Void
@@ -23,13 +24,20 @@ struct WorkoutControls: View {
                 }.disabled(phase != .running || draft.endedAt != nil)
             }
             HStack(spacing: l.x(7)) {
-                capsule(draft.rest == nil ? "休息" : "结束休息", "timer", "#54F485")
-                    .watchChoice(longLabel: "重选休息时长", tap: { rest(false) }, hold: { rest(true) })
-                    .accessibilityHint("长按重选时长")
-                    .disabled(!available && !(paused && draft.rest != nil))
+                if paused && draft.rest != nil {
+                    Button { rest(false) } label: {
+                        capsule("结束休息", "timer", "#54F485")
+                    }
+                } else {
+                    capsule(draft.rest == nil ? TrainingClock.restTitle(lastRestSeconds) : "结束休息", "timer", "#54F485")
+                        .watchChoice(longLabel: "重选休息时长", tap: { rest(false) }, hold: { rest(true) })
+                        .accessibilityHint("长按重选时长")
+                        .disabled(!available)
+                        .opacity(available ? 1 : 0.36)
+                }
                 Button(action: segment) {
                     capsule("分段", "flag.fill", "#47ADFF")
-                }.disabled(!available)
+                }.disabled(!available).opacity(available ? 1 : 0.36)
             }
         }
         .padding(.horizontal, l.x(8))
@@ -43,7 +51,7 @@ struct WorkoutControls: View {
                 .foregroundStyle(color)
                 .frame(maxWidth: .infinity).frame(height: layout.y(48))
                 .background(color.opacity(0.22), in: Capsule())
-            Text(title).font(layout.font(12, .medium))
+            Text(title).font(layout.font(12, .medium)).lineLimit(1).minimumScaleFactor(0.78)
         }
         .contentShape(Rectangle())
     }
@@ -110,6 +118,7 @@ struct RestPicker: View {
 struct EndTrainingConfirmation: View {
     let draft: ActiveClimbDraft
     let layout: WatchLayout
+    var saving = false
     let confirm: () -> Void
     let cancel: () -> Void
 
@@ -118,7 +127,7 @@ struct EndTrainingConfirmation: View {
         let seconds = Int(draft.elapsed(at: Date()))
         let duration = seconds < 60 ? "\(seconds) 秒" : "\(seconds / 60) 分"
         VStack(spacing: l.y(6)) {
-            Text(draft.pausedAt == nil ? "结束本次训练？" : "训练已暂停").font(l.font(14, .bold))
+            Text(saving ? "训练已结束" : draft.pausedAt == nil ? "结束本次训练？" : "训练已暂停").font(l.font(14, .bold))
             Text("\(draft.gym.compactName) · \(duration) · 已录 \(draft.attemptCount) 条")
                 .font(l.font(10)).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.68)
             if draft.pendingTries > 0 {
@@ -126,18 +135,30 @@ struct EndTrainingConfirmation: View {
                     .font(l.font(11, .medium)).foregroundStyle(Color.ember)
             }
             Button(action: confirm) {
-                Text("结束并保存").font(l.font(14, .bold)).foregroundStyle(Color(vloadHex: "#FF565C"))
-                    .frame(maxWidth: .infinity).frame(height: l.y(40))
-                    .background(Color(vloadHex: "#4B181D"), in: Capsule())
-            }
+                HStack(spacing: l.x(5)) {
+                    if saving {
+                        #if os(watchOS)
+                        ProgressView().controlSize(.small)
+                        #endif
+                        Text("正在保存…")
+                    } else {
+                        Text("结束并保存")
+                    }
+                }
+                .font(l.font(14, .bold)).foregroundStyle(Color(vloadHex: "#FF565C"))
+                .frame(maxWidth: .infinity).frame(height: l.y(40))
+                .background(Color(vloadHex: "#4B181D"), in: Capsule())
+            }.disabled(saving)
         }
         .padding(.horizontal, l.x(10)).padding(.top, l.y(18))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
         .overlay(alignment: .topLeading) {
-            ReviewButton(layout: l, icon: "xmark", label: "取消结束", action: cancel)
-                .padding(.leading, l.x(6)).padding(.top, l.y(4))
+            if !saving {
+                ReviewButton(layout: l, icon: "xmark", label: "取消结束", action: cancel)
+                    .padding(.leading, l.x(6)).padding(.top, l.y(4))
+            }
         }
-        .accessibilityAction(.escape, cancel)
+        .accessibilityAction(.escape) { if !saving { cancel() } }
     }
 }

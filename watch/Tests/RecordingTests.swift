@@ -18,6 +18,8 @@ struct RecordingTests {
         let purple = gym.gradeBands[5]
         let red = gym.gradeBands[4]
         let start = Date(timeIntervalSince1970: 1_790_000_000)
+        precondition(TrainingClock.restTitle(0) == "休息" && TrainingClock.restTitle(120) == "2分钟")
+        precondition(TrainingClock.restTitle(15) == "15秒" && TrainingClock.restTitle(1785) == "29分45秒")
         let midnight = Date(timeIntervalSince1970: 0)
         let day = TrainingClock.activityDay(midnight, zone: TimeZone(secondsFromGMT: -3600)!)
         precondition(day.calendar?.identifier == .gregorian && day.era == 1)
