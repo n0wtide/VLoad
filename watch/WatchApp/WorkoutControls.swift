@@ -6,62 +6,104 @@ struct WorkoutControls: View {
     let phase: WorkoutPhase
     let pause: () -> Void
     let end: () -> Void
-    let lock: () -> Void
+    let rest: (Bool) -> Void
+    let segment: () -> Void
     private var paused: Bool { draft.pausedAt != nil }
+    private var available: Bool { phase == .running && draft.canRecord }
 
     var body: some View {
         let l = layout
-        VStack(spacing: 0) {
-            HStack {
-                Text("已录 \(draft.attemptCount) 条").foregroundStyle(Color.mist)
-                Spacer()
-                Text(status).foregroundStyle(paused || phase != .running ? Color.ember : .go)
+        VStack(spacing: l.y(10)) {
+            HStack(spacing: l.x(7)) {
+                Button(action: end) {
+                    capsule("结束", "xmark", "#FF595B")
+                }.disabled(phase == .starting || phase == .finishing)
+                Button(action: pause) {
+                    capsule(paused ? "继续" : "暂停", paused ? "play.fill" : "pause.fill", "#FFD529")
+                }.disabled(phase != .running || draft.endedAt != nil)
             }
-            .font(l.font(12, .semibold)).frame(height: l.y(22)).padding(.horizontal, l.x(4))
-            .padding(.top, l.y(21))
+            HStack(spacing: l.x(7)) {
+                capsule(draft.rest == nil ? "休息" : "结束休息", "timer", "#54F485")
+                    .watchChoice(longLabel: "重选休息时长", tap: { rest(false) }, hold: { rest(true) })
+                    .accessibilityHint("长按重选时长")
+                    .disabled(!available && !(paused && draft.rest != nil))
+                Button(action: segment) {
+                    capsule("分段", "flag.fill", "#47ADFF")
+                }.disabled(!available)
+            }
+        }
+        .padding(.horizontal, l.x(8))
+        .padding(.top, l.y(12))
+    }
+
+    private func capsule(_ title: String, _ symbol: String, _ hex: String) -> some View {
+        let color = Color(vloadHex: hex)
+        return VStack(spacing: layout.y(3)) {
+            Image(systemName: symbol).font(layout.font(20, .bold))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity).frame(height: layout.y(48))
+                .background(color.opacity(0.22), in: Capsule())
+            Text(title).font(layout.font(12, .medium))
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct RestPicker: View {
+    let layout: WatchLayout
+    let confirm: (Int) -> Void
+    let cancel: () -> Void
+    @State var steps: Double
+    @State var custom = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let l = layout
+        VStack(spacing: l.y(5)) {
             HStack(spacing: l.x(6)) {
-                control("结束", symbol: "xmark", tint: "#FF595B", fill: "#4B181D", action: end)
-                    .disabled(phase == .starting || phase == .finishing)
-                control(paused ? "继续" : "暂停", symbol: paused ? "play.fill" : "pause.fill",
-                        tint: paused ? "#45E68A" : "#FFD529", fill: paused ? "#0C3925" : "#45330B", action: pause)
-                    .disabled(phase != .running || draft.endedAt != nil)
+                Button(action: cancel) {
+                    Image(systemName: "xmark").frame(width: l.x(30), height: l.y(30))
+                        .background(Color.graphite, in: Circle())
+                }
+                Text("休息时长").font(l.font(13, .semibold))
+                Spacer()
             }
-            .padding(.top, l.y(4))
-            Button(action: lock) {
-                Label("防水锁", systemImage: "drop.fill")
-                    .font(l.font(12, .semibold)).foregroundStyle(Color.frost)
-                    .frame(maxWidth: .infinity).frame(height: l.y(37))
-                    .background(Color.frost.opacity(0.14), in: Capsule())
+            .font(l.font(13, .bold))
+            if custom {
+                Text(TrainingClock.interval(Int(steps.rounded()) * 15))
+                    .monospacedDigit().font(l.font(34, .bold, rounded: true)).foregroundStyle(Color.go)
+                    .frame(height: l.y(65))
+                    #if os(watchOS)
+                    .focusable().focused($focused)
+                    .digitalCrownRotation($steps, from: 1, through: 120, by: 1, sensitivity: .low,
+                                          isContinuous: false, isHapticFeedbackEnabled: true)
+                    .onAppear { focused = true }
+                    #endif
+                Button { confirm(Int(steps.rounded()) * 15) } label: {
+                    Text("开始休息").foregroundStyle(.black).frame(maxWidth: .infinity).frame(height: l.y(39))
+                        .background(Color.go, in: Capsule())
+                }
+            } else {
+                ForEach([[1, 2], [3, 5]], id: \.self) { row in
+                    HStack(spacing: l.x(5)) {
+                        ForEach(row, id: \.self) { minutes in
+                            Button { confirm(minutes * 60) } label: {
+                                Text("\(minutes) 分钟").frame(maxWidth: .infinity).frame(height: l.y(37))
+                                    .background(Color.go.opacity(0.19), in: Capsule()).foregroundStyle(Color.go)
+                            }
+                        }
+                    }
+                }
+                Button { custom = true } label: {
+                    Text("自定").frame(maxWidth: .infinity).frame(height: l.y(35))
+                        .background(Color.graphite, in: Capsule())
+                }
             }
-            .disabled(phase != .running)
-            .padding(.top, l.y(11))
-            Spacer(minLength: 0)
         }
+        .font(l.font(14, .semibold))
         .padding(.horizontal, l.x(10))
-    }
-
-    private var status: String {
-        switch phase {
-        case .idle: return "待保存"
-        case .starting: return "启动中"
-        case .finishing: return "保存中"
-        case .running: return paused ? "已暂停" : "进行中"
-        }
-    }
-
-    private func control(_ title: String, symbol: String, tint: String, fill: String,
-                         action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: layout.y(4)) {
-                Image(systemName: symbol).font(layout.font(18, .semibold))
-                    .foregroundStyle(Color(vloadHex: tint))
-                    .frame(maxWidth: .infinity).frame(height: layout.y(46))
-                    .background(Color(vloadHex: fill), in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color(vloadHex: tint).opacity(0.19)) }
-                Text(title).font(layout.font(12, .semibold))
-            }
-            .contentShape(Rectangle())
-        }
+        .padding(.top, l.y(10))
+        .accessibilityAction(.escape, cancel)
     }
 }
 
@@ -89,15 +131,14 @@ struct EndTrainingConfirmation: View {
                     .background(Color(vloadHex: "#D93339"), in: Capsule())
             }
             Button(action: cancel) {
-                Text(draft.pausedAt == nil ? "继续训练" : "返回，保持暂停").font(l.font(12, .medium))
+                Text("取消").font(l.font(12, .medium))
                     .frame(maxWidth: .infinity).frame(height: l.y(36))
                     .background(Color(vloadHex: "#333942"), in: Capsule())
             }
         }
         .padding(l.x(9))
-        .background(Color(vloadHex: "#191D23"), in: RoundedRectangle(cornerRadius: l.x(24)))
-        .overlay { RoundedRectangle(cornerRadius: l.x(24)).strokeBorder(Color.mist.opacity(0.2)) }
-        .padding(.horizontal, l.x(7)).padding(.top, l.y(23))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
         .accessibilityAction(.escape, cancel)
     }
 }

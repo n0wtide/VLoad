@@ -3,6 +3,10 @@ import Foundation
 
 /// Display only. ActiveClimbDraft remains the single source of elapsed time.
 enum TrainingClock {
+    static func interval(_ seconds: Int) -> String {
+        seconds >= 3600 ? text(TimeInterval(seconds)) : String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
     private static let pairs = (0..<100).map { $0 < 10 ? "0\($0)" : String($0) }
 
     static func text(_ elapsed: TimeInterval, dim: Bool = false) -> String {

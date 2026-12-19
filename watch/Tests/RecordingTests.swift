@@ -19,6 +19,21 @@ struct RecordingTests {
         let red = gym.gradeBands[4]
         let start = Date(timeIntervalSince1970: 1_790_000_000)
         var stopwatch = ActiveClimbDraft(id: "clock", gym: gym, startedAt: start)
+        var training = stopwatch
+        precondition(!training.startRest(seconds: 0, at: start) && training.rest == nil)
+        precondition(training.startRest(seconds: 60, at: start))
+        let priorRest = training.rest?.id
+        precondition(training.startRest(seconds: 120, at: start) && training.rest?.id != priorRest)
+        precondition(training.markSegment(at: start.addingTimeInterval(33.25)))
+        training.setPaused(true, at: start.addingTimeInterval(35))
+        precondition(!training.markSegment(at: start.addingTimeInterval(36)))
+        training = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONEncoder().encode(training))
+        precondition(training.rest?.remaining(at: start.addingTimeInterval(65)) == 85)
+        training.setPaused(false, at: start.addingTimeInterval(65))
+        precondition(training.markSegment(at: start.addingTimeInterval(69.375)))
+        precondition(training.segments?.last?.number == 2 && training.segments?.last?.duration == 6.125)
+        precondition(training.rest?.remaining(at: start.addingTimeInterval(69)) == 81)
+        precondition(training.endRest() && !training.endRest())
         stopwatch.setPaused(true, at: start.addingTimeInterval(3599.875))
         let resume = start.addingTimeInterval(3614.875)
         precondition(TrainingClock.text(stopwatch.elapsed(at: resume)) == "59:59.87")

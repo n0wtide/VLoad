@@ -67,6 +67,23 @@ extension AttemptBucket {
     }
 }
 
+struct RestInterval: Codable, Equatable {
+    let id: UUID
+    var deadline: Date
+    var frozen: TimeInterval?
+
+    func remaining(at date: Date) -> TimeInterval {
+        max(0, frozen ?? deadline.timeIntervalSince(date))
+    }
+}
+
+struct SegmentBoundary: Codable, Equatable {
+    let date: Date
+    let elapsed: TimeInterval
+    let duration: TimeInterval
+    let number: Int
+}
+
 struct ActiveClimbDraft: Codable {
     let id: String
     let gym: GymRecord
@@ -78,6 +95,8 @@ struct ActiveClimbDraft: Codable {
 
     // Optional additions keep the previous app's active-draft.json decodable.
     var pausedAt: Date?
+    private(set) var rest: RestInterval?
+    private(set) var segments: [SegmentBoundary]?
     private(set) var pausedDuration: TimeInterval?
     var counter: ProjectCounter?
     var savedCounters: [String: ProjectCounter]?
@@ -123,11 +142,41 @@ struct ActiveClimbDraft: Codable {
         max(0, (pausedAt ?? endedAt ?? now).timeIntervalSince(startedAt) - (pausedDuration ?? 0))
     }
 
+    mutating func startRest(seconds: Int, at date: Date) -> Bool {
+        guard canRecord, (15...1800).contains(seconds), seconds.isMultiple(of: 15) else { return false }
+        rest = RestInterval(id: UUID(), deadline: date.addingTimeInterval(Double(seconds)))
+        return true
+    }
+
+    @discardableResult
+    mutating func endRest() -> Bool {
+        guard rest != nil else { return false }
+        rest = nil
+        return true
+    }
+
+    mutating func markSegment(at date: Date) -> Bool {
+        let total = elapsed(at: date)
+        let seconds = total - (segments?.last?.elapsed ?? 0)
+        guard canRecord, seconds > 0 else { return false }
+        let boundary = SegmentBoundary(date: date, elapsed: total, duration: seconds, number: (segments?.count ?? 0) + 1)
+        if segments == nil { segments = [] }
+        segments?.append(boundary)
+        return true
+    }
+
     mutating func setPaused(_ paused: Bool, at date: Date) {
         guard endedAt == nil else { return }
         if paused {
+            if pausedAt == nil, let remaining = rest?.remaining(at: date) {
+                rest?.frozen = remaining
+            }
             pausedAt = pausedAt ?? max(startedAt, date)
         } else if let pausedAt {
+            if let remaining = rest?.frozen {
+                rest?.deadline = date.addingTimeInterval(remaining)
+                rest?.frozen = nil
+            }
             pausedDuration = (pausedDuration ?? 0) + max(0, date.timeIntervalSince(pausedAt))
             self.pausedAt = nil
         }

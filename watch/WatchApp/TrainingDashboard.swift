@@ -75,7 +75,13 @@ struct TrainingDashboard: View {
                     HStack(spacing: l.x(4)) {
                         metric(calories, size: 26.5, minDigits: 2)
                         Text("动态\n千卡").font(l.font(10.5, .semibold)).foregroundStyle(Color.mist)
+                            .fixedSize()
                         Spacer(minLength: 0)
+                        if !dim && progress == 0 {
+                            TrainingNotice(layout: l, rest: draft.rest, segment: draft.segments?.last,
+                                           active: active, still: still)
+                                .allowsHitTesting(false)
+                        }
                     }
                     .frame(height: l.y(30))
                     .modifier(outgoing)
@@ -318,6 +324,59 @@ struct TrainingDashboard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("已过 \(count) 条，" + groups.map { "\($0.label) \(totals[$0.code, default: 0])条" }.joined(separator: "，"))
+    }
+}
+
+private struct TrainingNotice: View {
+    let layout: WatchLayout
+    let rest: RestInterval?
+    let segment: SegmentBoundary?
+    let active: Bool
+    let still: Bool
+    @State private var expired = false
+    #if os(macOS)
+    @Environment(\.previewDate) private var now
+    #else
+    private var now: Date { .now }
+    #endif
+
+    var body: some View {
+        Group {
+            if let segment, !expired, now.timeIntervalSince(segment.date) < 2.5 {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("第 \(segment.number) 段").font(layout.font(10, .semibold))
+                    Text(TrainingClock.interval(Int(segment.duration))).font(layout.font(13, .bold, rounded: true))
+                }
+                .foregroundStyle(Color.frost)
+                .transition(.opacity)
+            } else if let rest {
+                #if os(macOS)
+                countdown(rest, at: now)
+                #else
+                if active && rest.frozen == nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in countdown(rest, at: tick.date) }
+                } else { countdown(rest, at: now) }
+                #endif
+            }
+        }
+        .frame(width: layout.x(51), alignment: .trailing)
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        .task(id: segment?.date) {
+            expired = false
+            guard let segment else { return }
+            let remaining = 2.5 - now.timeIntervalSince(segment.date)
+            guard remaining > 0 else { return }
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            withAnimation(still ? nil : .easeOut(duration: 0.2)) { expired = true }
+        }
+    }
+
+    private func countdown(_ rest: RestInterval, at date: Date) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text("休息").font(layout.font(10, .semibold))
+            Text(TrainingClock.interval(Int(ceil(rest.remaining(at: date))))).font(layout.font(14, .bold, rounded: true))
+        }
+        .foregroundStyle(Color.go)
     }
 }
 

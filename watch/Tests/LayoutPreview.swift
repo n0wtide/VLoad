@@ -39,7 +39,7 @@ struct LayoutPreview {
         let sheet = VStack(spacing: 12) {
             HStack(spacing: 12) {
                 face(small, 0) {
-                    WorkoutControls(draft: draft, layout: small, phase: .running, pause: {}, end: {}, lock: {})
+                    WorkoutControls(draft: draft, layout: small, phase: .running, pause: {}, end: {}, rest: { _ in }, segment: {})
                 }
                 dashboard(draft, small)
                 grid(small, bands[5], EntrySelection())
@@ -83,6 +83,8 @@ struct LayoutPreview {
                 grid(large, bands[2], complete, detail)
             }
             variations(small, before: before, after: draft, now: now)
+            inSession(small, draft, now)
+            inSession(large, draft, now)
         }
         .padding(16)
         .background(Color(vloadHex: "#171A1F"))
@@ -169,13 +171,43 @@ struct LayoutPreview {
         }
     }
 
+    static func inSession(_ l: WatchLayout, _ draft: ActiveClimbDraft, _ now: Date) -> some View {
+        var rest = draft
+        precondition(rest.startRest(seconds: 120, at: now))
+        var overlap = rest
+        precondition(overlap.markSegment(at: now.addingTimeInterval(-6)))
+        precondition(overlap.markSegment(at: now))
+        var paused = rest
+        paused.setPaused(true, at: now)
+        let rings = ActivityReadout(move: .init(value: 712, goal: 500), exercise: .init(value: 27, goal: 30),
+                                    stand: .init(value: 9, goal: 12))
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                dashboard(draft, l, progress: 1, activity: rings)
+                dashboard(draft, l, progress: 1)
+                dashboard(rest, l, kcal: 1024)
+                dashboard(overlap, l, kcal: 1024)
+            }
+            HStack(spacing: 12) {
+                face(l, 0) {
+                    WorkoutControls(draft: paused, layout: l, phase: .running, pause: {}, end: {}, rest: { _ in }, segment: {})
+                }
+                face(l, nil) { RestPicker(layout: l, confirm: { _ in }, cancel: {}, steps: 4) }
+                face(l, nil) { RestPicker(layout: l, confirm: { _ in }, cancel: {}, steps: 120, custom: true) }
+                dashboard(paused, l)
+            }
+        }
+    }
+
     static func dashboard(_ draft: ActiveClimbDraft, _ l: WatchLayout, index: Int = 0, dim: Bool = false,
+                          progress: CGFloat = 0, activity: ActivityReadout? = nil,
                           rate: Double? = 112, kcal: Double? = 3, totals: [String: Int]? = nil) -> some View {
         face(l, 1) {
             TrainingDashboard(
                 draft: draft, layout: l, heartRate: rate, calories: kcal, dim: dim, still: true,
                 active: false, phase: .running, totals: totals ?? draft.sends,
                 lines: draft.relay(from: []), index: index, canRestore: false, frozen: nil,
+                progress: progress, activity: activity,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
         }

@@ -15,6 +15,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
     @Published private(set) var relay: [RelayLine] = []
     @Published var recordingError: String?
     private var relayURL: URL { disk.root.appendingPathComponent("relay.json") }
+    private var restAlert: Task<Void, Never>?
 
     private let logger = Logger(subsystem: "com.ming9od.climbprobe.watchkitapp", category: "sync")
     private let disk = SyncDisk(folder: "VLoadWatch")
@@ -54,6 +55,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
             report(error)
         }
 
+        scheduleRestAlert()
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -80,9 +82,32 @@ final class WatchSessionStore: NSObject, ObservableObject {
         guard var next = draft else { return nil }
         if let endedAt = next.endedAt { return endedAt }
         let endedAt = max(date, next.startedAt)
+        next.endRest()
         next.flushSavedCounters(at: endedAt)
         next.endedAt = endedAt
         return saveDraft(next) ? endedAt : nil
+    }
+
+    // Own the deadline independently of SwiftUI page transitions and AOD.
+    // Persist consumption before playing so a wake or relaunch cannot repeat it.
+    private func scheduleRestAlert() {
+        restAlert?.cancel()
+        guard let active = draft, active.canRecord, let rest = active.rest else { return }
+        restAlert = Task { [weak self] in
+            while rest.deadline.timeIntervalSinceNow > 0 {
+                do { try await Task.sleep(for: .seconds(max(0, rest.deadline.timeIntervalSinceNow))) }
+                catch { return }
+            }
+            guard !Task.isCancelled, let self, self.draft?.rest == rest, self.draft?.canRecord == true else { return }
+            if self.update({ $0.endRest() }), Date().timeIntervalSince(rest.deadline) < 5 {
+                feedback(.notification)
+            }
+        }
+    }
+
+    func reconcileRest() {
+        guard let interval = draft?.rest, interval.frozen == nil, interval.deadline <= .now else { return }
+        scheduleRestAlert()
     }
 
     func complete(_ summary: WorkoutSummary) {
@@ -221,7 +246,9 @@ final class WatchSessionStore: NSObject, ObservableObject {
     private func saveDraft(_ next: ActiveClimbDraft) -> Bool {
         do {
             try disk.write(next, at: draftURL)
+            let reschedule = next.rest != draft?.rest
             draft = next
+            if reschedule { scheduleRestAlert() }
             return true
         } catch {
             recordingError = "草稿未能保存：\(error.localizedDescription)"

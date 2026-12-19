@@ -21,9 +21,9 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Phase 0 探针：读取心率以验证手表端 HealthKit 授权与续签状态。</string>
+	<string>读取健身圆环、训练、心率、活动与静息能量和耗能评分，用于实时指标、训练摘要及核对评分关联。</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Phase 0 探针：写入 30 秒攀岩体能训练以验证 HKWorkoutSession 霸屏与落盘。</string>
+	<string>将攀岩训练与确认的耗能评分写入健康，并将评分关联到本次训练。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>使用当前位置识别附近岩馆，或为新岩馆记录坐标。</string>
 	<key>WKApplication</key>
@@ -31,6 +31,10 @@
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>workout-processing</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
 	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>com.ming9od.climbprobe</string>
