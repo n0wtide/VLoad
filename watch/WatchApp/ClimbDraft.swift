@@ -176,6 +176,15 @@ struct ActiveClimbDraft: Codable {
         (savedCounters?[id]?.count ?? 0) > 0
     }
 
+    enum RelaySelection: Equatable {
+        case manual(staged: Int)
+        case count
+    }
+
+    func selection(for line: RelayLine, held: Bool) -> RelaySelection {
+        held ? .count : .manual(staged: savedCounters?[line.id]?.count ?? 0)
+    }
+
     var pendingTries: Int {
         var total = savedCounters?.values.reduce(0) { $0 + $1.count } ?? 0
         if let counter, !hasSavedCounter(for: counter.line.id) { total += counter.count }

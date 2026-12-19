@@ -518,24 +518,25 @@ struct ClimbRecordingView: View {
         go(.home, forward: forward)
     }
 
-    private func begin(_ route: SyncProblemInput?) {
+    private func begin(_ route: SyncProblemInput?, staged: Int = 0) {
         guard ready, draft.counter == nil, !bands.isEmpty else { return }
         canRestore = false
-        entry = EntrySelection(angle: route?.wallAngle, route: route, staged: route.flatMap { draft.savedCounters?[$0.id]?.count } ?? 0)
+        entry = EntrySelection(angle: route?.wallAngle, route: route, staged: staged)
         go(.core)
     }
 
     private func selectLine(_ line: RelayLine, hold: Bool) {
         guard ready, draft.counter == nil else { return }
-        if hold {
+        switch draft.selection(for: line, held: hold) {
+        case .count:
             holdConsumed = touching
             if store.update({ $0.startCounter(for: line) }) {
                 actionIndex = 0
                 canRestore = false
                 feedback()
             }
-        } else {
-            begin(line.problem)
+        case .manual(let staged):
+            begin(line.problem, staged: staged)
         }
     }
 

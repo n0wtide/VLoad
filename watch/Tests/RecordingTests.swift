@@ -90,11 +90,14 @@ struct RecordingTests {
         let later = start.addingTimeInterval(1100)
         let history = RelayLine(problem: original, lastAttempt: now, priorAttempts: 6)
         var manual = ActiveClimbDraft(id: "staged", gym: gym, startedAt: start)
+        precondition(manual.selection(for: history, held: false) == .manual(staged: 0))
         precondition(manual.record(band: red, angle: .vertical, bucket: .four, result: .unfinished, continuing: original))
         precondition(manual.relay(from: [history])[0].priorAttempts == 10 && manual.lastActive?.attemptCount == 4)
         precondition(manual.undo())
         precondition(manual.startCounter(for: history) && manual.incrementCounter() && manual.incrementCounter())
         precondition(manual.exitCounter())
+        precondition(manual.selection(for: history, held: false) == .manual(staged: 2))
+        precondition(manual.selection(for: history, held: true) == .count)
         precondition(manual.record(band: purple, angle: .roof, bucket: .four, result: .unfinished, continuing: original))
         let edited = manual.lastActive!.id
         precondition(manual.pendingTries == 0 && manual.lastActive?.attemptBucket == .six)
@@ -219,10 +222,8 @@ struct RecordingTests {
         var fired = 0
         let small = CGSize(width: 4, height: 3)
         let drag = CGSize(width: 30, height: 4)
-        for saved in [0, 2] {
-            hold.track(.zero, delay: .milliseconds(450)) { fired += 1 }
-            precondition(hold.release(small) && fired == 0, "short tap with \(saved) pending tries")
-        }
+        hold.track(.zero, delay: .milliseconds(450)) { fired += 1 }
+        precondition(hold.release(small) && fired == 0)
         func track(_ delta: CGSize) {
             hold.track(delta, delay: .milliseconds(30)) { fired += 1 }
         }

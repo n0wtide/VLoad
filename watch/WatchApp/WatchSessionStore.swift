@@ -52,6 +52,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
             draft = try disk.read(ActiveClimbDraft.self, at: draftURL)
         } catch CocoaError.fileReadNoSuchFile {
         } catch {
+            recordingError = "未能读取上次训练，解锁后请重试"
             report(error)
         }
 
@@ -68,6 +69,12 @@ final class WatchSessionStore: NSObject, ObservableObject {
 
     func startDraft(gym: GymRecord, at date: Date) -> Bool {
         guard draft == nil else { return false }
+        // Protected data can be temporarily unavailable at launch. Never
+        // overwrite an unreadable workout with a new session.
+        if FileManager.default.fileExists(atPath: draftURL.path) {
+            recordingError = "上次训练仍在手表，请解锁后重新打开应用"
+            return false
+        }
         let newDraft = ActiveClimbDraft(id: UUID().uuidString.lowercased(), gym: gym, startedAt: date)
         return saveDraft(newDraft)
     }
@@ -122,7 +129,12 @@ final class WatchSessionStore: NSObject, ObservableObject {
             var summary = summary
             summary.durationSec = Int(next.elapsed(at: summary.endedAt).rounded())
             next.summary = summary
-            guard saveDraft(next) else { return }
+            guard saveDraft(next) else {
+                // The durable ended draft remains retryable. Keep the HK result
+                // in memory so confirming a score can retry the entire write.
+                draft = next
+                return
+            }
         }
         resumeCheckout()
     }

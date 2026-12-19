@@ -103,6 +103,9 @@ struct ContentView: View {
     }
 
     private func healthHint(for draft: ActiveClimbDraft) -> String? {
+        if let warning = draft.summary?.warning, draft.summary?.workoutID == nil {
+            return "训练已存手表。健康提示：\(warning)"
+        }
         if draft.summary?.workoutID == nil {
             return draft.expectsWorkout == true ? "训练已存手表，健康训练待核对" : "训练仅保存在本地，仍可同步"
         }
