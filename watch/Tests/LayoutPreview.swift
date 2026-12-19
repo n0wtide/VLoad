@@ -175,7 +175,7 @@ struct LayoutPreview {
             TrainingDashboard(
                 draft: draft, layout: l, heartRate: rate, calories: kcal, dim: dim, still: true,
                 active: false, phase: .running, totals: totals ?? draft.sends,
-                lines: draft.relay(from: []), index: index, canRestore: false, returning: false,
+                lines: draft.relay(from: []), index: index, canRestore: false, frozen: nil,
                 resume: {}, newRoute: {}, selectLine: { _, _ in }, projectAction: {}, undo: {}, restore: {}
             )
         }

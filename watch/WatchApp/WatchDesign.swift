@@ -173,7 +173,7 @@ private struct WatchChoiceView<Label: View>: View {
         #else
         if press.phase == .waiting || press.phase == .fired {
             TimelineView(.animation(minimumInterval: 1 / 60, paused: press.phase == .fired)) { _ in
-                UndoOutline(progress: press.progress, scale: scale)
+                UndoOutline(progress: press.progress(closingAt: .milliseconds(500)), scale: scale)
             }
             .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.08))))
         }

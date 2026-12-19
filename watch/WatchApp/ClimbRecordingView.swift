@@ -34,7 +34,7 @@ struct ClimbRecordingView: View {
     @State private var lines: [RelayLine] = []
     // The home surface is removed between pages. Preserve its old footprint until the
     // return transition finishes, without delaying data, crown selection or new entries.
-    @State private var relayBeforeReturn: [RelayLine]?
+    @State private var relayBeforeReturn: RelaySnapshot?
     @State private var sends: [String: Int] = [:]
     @State private var lastSwipe = Date.distantPast
     @State private var wokeAt = Date.distantPast
@@ -141,13 +141,14 @@ struct ClimbRecordingView: View {
         let relay: [RelayLine]
         let attempts: [SyncAttemptInput]
         let problems: [SyncProblemInput]
+        let counters: [String: ProjectCounter]?
     }
 
     private var training: some View {
-        let inputs = LineInputs(relay: store.relay, attempts: draft.attempts, problems: draft.problems)
+        let inputs = LineInputs(relay: store.relay, attempts: draft.attempts, problems: draft.problems, counters: draft.savedCounters)
         return crownSurface
             .onChange(of: inputs, initial: true) { old, new in
-                refreshLines(keepSelection: old.relay != new.relay)
+                refreshLines(previous: old, keepSelection: old.relay != new.relay)
             }
             .onChange(of: ready) { _, active in
                 if !active && (page == .core || page == .details) { home() }
@@ -207,13 +208,14 @@ struct ClimbRecordingView: View {
         return "\(problem.gradeLabel) · \(problem.wallAngle.chineseLabel) · \(result)"
     }
 
-    private func refreshLines(keepSelection: Bool) {
+    private func refreshLines(previous: LineInputs, keepSelection: Bool) {
         let oldID = lines.indices.contains(relayIndex) ? lines[relayIndex].id : nil
         let next = draft.relay(from: store.relay)
         if page != .home && !still && ready {
-            let before = relayBeforeReturn ?? lines
-            relayBeforeReturn = before.isEmpty == next.isEmpty ? nil : before
-        } else if relayBeforeReturn?.isEmpty == next.isEmpty {
+            let before = relayBeforeReturn ?? RelaySnapshot(lines: lines, index: relayIndex,
+                                                           attempts: previous.attempts, counters: previous.counters)
+            relayBeforeReturn = before.lines.isEmpty == next.isEmpty ? nil : before
+        } else if relayBeforeReturn?.lines.isEmpty == next.isEmpty {
             relayBeforeReturn = nil
         }
         let index = keepSelection ? next.firstIndex { $0.id == oldID } : nil
@@ -256,8 +258,9 @@ struct ClimbRecordingView: View {
                 calories: workout.capturedActiveKcal, dim: dim, still: still,
                 active: page == .home && (phase == .active || dim), phase: workout.phase,
                 totals: sends,
-                lines: relayBeforeReturn ?? lines, index: draft.counter == nil ? relayIndex : actionIndex,
-                canRestore: canRestore, returning: relayBeforeReturn != nil,
+                lines: relayBeforeReturn?.lines ?? lines,
+                index: relayBeforeReturn?.index ?? (draft.counter == nil ? relayIndex : actionIndex),
+                canRestore: canRestore, frozen: relayBeforeReturn,
                 resume: { if page == .home && draft.pausedAt != nil { togglePause() } },
                 newRoute: {
                     guard canTapHome else { return }
@@ -272,8 +275,12 @@ struct ClimbRecordingView: View {
                     projectAction()
                 },
                 undo: {
-                    if canTapHome && draft.lastActive != nil {
+                    if canTapHome, let last = draft.lastActive {
                         holdConsumed = touching
+                        if draft.hasSavedCounter(for: last.problemId) {
+                            store.recordingError = "这条线还有暂存把数，请先结算再撤销。"
+                            return
+                        }
                         feedback()
                         confirmUndo = true
                     }
@@ -469,14 +476,14 @@ struct ClimbRecordingView: View {
     private func begin(_ route: SyncProblemInput?) {
         guard ready, draft.counter == nil, !bands.isEmpty else { return }
         canRestore = false
-        entry = EntrySelection(angle: route?.wallAngle, route: route)
+        entry = EntrySelection(angle: route?.wallAngle, route: route, staged: route.flatMap { draft.savedCounters?[$0.id]?.count } ?? 0)
         go(.core)
     }
 
     private func selectLine(_ line: RelayLine, hold: Bool) {
         guard ready, draft.counter == nil else { return }
-        if hold || draft.hasSavedCounter(for: line.id) {
-            if hold { holdConsumed = touching }
+        if hold {
+            holdConsumed = touching
             if store.update({ $0.startCounter(for: line) }) {
                 actionIndex = 0
                 canRestore = false

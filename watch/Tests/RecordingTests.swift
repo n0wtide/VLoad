@@ -162,6 +162,11 @@ struct RecordingTests {
     @MainActor
     private static func checkGestures() async throws {
         let hold = RecordingHold()
+        precondition(RecordingHold.fraction(elapsed: .milliseconds(500), duration: .milliseconds(500)) == 1)
+        hold.track(.zero, delay: .milliseconds(600)) { preconditionFailure("cancelled outline") }
+        try await Task.sleep(for: .milliseconds(525))
+        precondition(hold.progress(closingAt: .milliseconds(500)) == 1 && hold.phase == .waiting)
+        hold.reset()
         var fired = 0
         let small = CGSize(width: 4, height: 3)
         let drag = CGSize(width: 30, height: 4)
@@ -175,19 +180,19 @@ struct RecordingTests {
 
         track(.zero)
         precondition(hold.release(small)) // immediate tap
-        precondition(hold.progress == 0)
+        precondition(hold.progress() == 0)
         track(.zero)
         track(small)
         try await Task.sleep(for: .milliseconds(100))
         precondition(hold.phase == .fired && fired == 1) // still touching
-        precondition(hold.progress == 1)
+        precondition(hold.progress() == 1)
         track(small)
         try await Task.sleep(for: .milliseconds(70))
         precondition(!hold.release(.zero) && fired == 1)
 
         track(.zero)
         track(drag)
-        precondition(hold.progress == 0)
+        precondition(hold.progress() == 0)
         track(.zero)
         try await Task.sleep(for: .milliseconds(70))
         precondition(!hold.release(.zero) && fired == 1)
@@ -195,7 +200,7 @@ struct RecordingTests {
         hold.reset() // interruption
         try await Task.sleep(for: .milliseconds(70))
         precondition(fired == 1 && hold.phase == .idle)
-        precondition(hold.progress == 0)
+        precondition(hold.progress() == 0)
         precondition(!RecordingSwipe.moved(CGSize(width: 11.9, height: 0)))
         precondition(RecordingSwipe.moved(CGSize(width: 12, height: 0)))
 

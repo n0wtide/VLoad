@@ -83,6 +83,9 @@ struct ActiveClimbDraft: Codable {
     var savedCounters: [String: ProjectCounter]?
     private(set) var previousRoutes: [String: SyncProblemInput]?
     private(set) var previousCounters: [String: ProjectCounter]?
+    // A manual correction replaces only the newly entered part. Live counter
+    // settlement already includes its saved tries, even after reopening it.
+    private var manualOffsets: [String: Int]?
     private(set) var undoSnapshot: SyncProblemInput?
 
     private var undoneID: String?
@@ -222,7 +225,10 @@ struct ActiveClimbDraft: Codable {
         let time = VLoadDateCodec.isoString(from: now)
         let attemptID = UUID().uuidString.lowercased()
         let resolvedResult = result ?? (bucket == .project ? .unfinished : .sent)
-        let resolvedCount = attemptCount ?? bucket.defaultCount
+        let offset = route.flatMap { savedCounters?[$0.id]?.count } ?? 0
+        let extra = counter == nil ? offset : 0
+        let resolvedCount = (attemptCount ?? bucket.defaultCount).map { $0 + extra }
+        guard counter == nil || counter?.line.id == route?.id, extra == 0 || resolvedCount != nil else { return false }
         var problem: SyncProblemInput
         if let route {
             let current = problems.first { $0.id == route.id } ?? route
@@ -246,9 +252,13 @@ struct ActiveClimbDraft: Codable {
         if let saved = savedCounters?.removeValue(forKey: problem.id) {
             if previousCounters == nil { previousCounters = [:] }
             previousCounters?[attemptID] = saved
+            if extra > 0 {
+                if manualOffsets == nil { manualOffsets = [:] }
+                manualOffsets?[attemptID] = extra
+            }
         }
         attempts.append(SyncAttemptInput(
-            id: attemptID, problemId: problem.id, attemptBucket: bucket,
+            id: attemptID, problemId: problem.id, attemptBucket: resolvedCount.map(AttemptBucket.completed) ?? bucket,
             result: resolvedResult, isContinuation: route != nil, recordedAt: time,
             attemptCount: resolvedCount
         ))
@@ -264,7 +274,9 @@ struct ActiveClimbDraft: Codable {
         guard canRecord, lastActive?.id == id, let i = attempts.firstIndex(where: { $0.id == id }),
               let p = problems.firstIndex(where: { $0.id == attempts[i].problemId }) else { return false }
         let resolvedResult = result ?? (bucket == .project ? .unfinished : .sent)
-        let resolvedCount = attemptCount ?? bucket.defaultCount
+        let extra = manualOffsets?[id] ?? 0
+        let resolvedCount = (attemptCount ?? bucket.defaultCount).map { $0 + extra }
+        guard extra == 0 || resolvedCount != nil else { return false }
         if !attempts[i].isContinuation {
             guard gym.gradeBands.contains(band) else { return false }
             problems[p].wallAngle = angle
@@ -275,7 +287,7 @@ struct ActiveClimbDraft: Codable {
                 problems[p].effectiveV = nil
             }
         }
-        attempts[i].attemptBucket = bucket
+        attempts[i].attemptBucket = resolvedCount.map(AttemptBucket.completed) ?? bucket
         attempts[i].result = resolvedResult
         attempts[i].attemptCount = resolvedCount
         problems[p].status = resolvedResult == .unfinished ? .projecting : .sent
@@ -301,6 +313,8 @@ struct ActiveClimbDraft: Codable {
               let p = problems.firstIndex(where: { $0.id == attempts[i].problemId }) else { return false }
         let attemptID = attempts[i].id
         let problemID = problems[p].id
+        // A later, still pending counter must not be orphaned by archiving its route.
+        guard !hasSavedCounter(for: problemID) else { return false }
         undoneID = attemptID
         undoSnapshot = problems[p]
         attempts[i].undoneAt = VLoadDateCodec.isoString()
@@ -308,7 +322,6 @@ struct ActiveClimbDraft: Codable {
             problems[p] = previous
         } else {
             problems[p].status = .archived
-            savedCounters?.removeValue(forKey: problemID)
         }
         if let saved = previousCounters?[attemptID] {
             if savedCounters == nil { savedCounters = [:] }
@@ -318,7 +331,8 @@ struct ActiveClimbDraft: Codable {
     }
 
     mutating func restore() -> Bool {
-        guard canRecord, let snapshot = undoSnapshot,
+        guard canRecord, counter == nil, let snapshot = undoSnapshot,
+              savedCounters?[snapshot.id] == previousCounters?[undoneID ?? ""],
               let p = problems.firstIndex(where: { $0.id == snapshot.id }),
               let i = attempts.lastIndex(where: { $0.id == undoneID && $0.undoneAt != nil }) else {
             return false

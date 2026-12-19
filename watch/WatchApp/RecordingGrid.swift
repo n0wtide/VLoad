@@ -10,9 +10,13 @@ struct EntrySelection: Equatable {
     var unfinishedMode = false
     var unfinishedExtended = false
     var exactCount: Int?
+    var staged = 0
 
     var continuing: Bool { route != nil }
     var summary: String {
+        if continuing && bucket == nil {
+            return staged > 0 ? "暂存\(staged) · 新增" : "\(angle?.chineseLabel ?? "") · 新增"
+        }
         let right: String
         if let bucket {
             if result == .unfinished {
@@ -32,6 +36,7 @@ struct EntrySelection: Equatable {
         } else {
             right = "_"
         }
+        if staged > 0 { return "暂存\(staged) + \(right)" }
         return "\(angle?.chineseLabel ?? "_") · \(right)"
     }
 }

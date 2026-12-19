@@ -1,5 +1,20 @@
 import SwiftUI
 
+struct RelaySnapshot {
+    let lines: [RelayLine]
+    let index: Int
+    let current: Bool
+    let saved: Int
+
+    init(lines: [RelayLine], index: Int, attempts: [SyncAttemptInput], counters: [String: ProjectCounter]?) {
+        self.lines = lines
+        self.index = lines.indices.contains(index) ? index : 0
+        let id = lines.indices.contains(index) ? lines[index].id : lines.first?.id
+        current = attempts.contains { $0.problemId == id && $0.undoneAt == nil }
+        saved = id.flatMap { counters?[$0]?.count } ?? 0
+    }
+}
+
 struct TrainingDashboard: View {
     let draft: ActiveClimbDraft
     let layout: WatchLayout
@@ -13,7 +28,7 @@ struct TrainingDashboard: View {
     let lines: [RelayLine]
     let index: Int
     let canRestore: Bool
-    let returning: Bool
+    let frozen: RelaySnapshot?
     let resume: () -> Void
     let newRoute: () -> Void
     let selectLine: (RelayLine, Bool) -> Void
@@ -97,7 +112,7 @@ struct TrainingDashboard: View {
                     }.disabled(!ready)
                 } else {
                     sends
-                        .watchChoice(longLabel: "撤销上一条", duration: 650, outlineScale: l.scale, hold: undo)
+                        .watchChoice(longLabel: "撤销上一条", duration: 600, outlineScale: l.scale, hold: undo)
                         .disabled(!ready || draft.lastActive == nil)
                 }
             }
@@ -164,8 +179,9 @@ struct TrainingDashboard: View {
                 if lines.count > 1 { position(lines.count) }
             }
             .animation(still ? nil : .easeOut(duration: 0.12), value: line.id)
-            .disabled(returning)
-            .accessibilityHidden(returning)
+            .disabled(frozen != nil)
+            .allowsHitTesting(frozen == nil)
+            .accessibilityHidden(frozen != nil)
         }
     }
 
@@ -182,8 +198,8 @@ struct TrainingDashboard: View {
 
     private func relay(_ line: RelayLine) -> some View {
         let l = layout
-        let saved = draft.savedCounters?[line.id]?.count ?? 0
-        let current = draft.isCurrent(line.id)
+        let saved = frozen?.saved ?? draft.savedCounters?[line.id]?.count ?? 0
+        let current = frozen?.current ?? draft.isCurrent(line.id)
         let route = line.problem
         let when = current ? "本场" : line.lastAttempt.formatted(.dateTime.month(.twoDigits).day(.twoDigits))
         let count = line.priorAttempts > 0 ? " · \(line.priorAttempts) 把" : ""
@@ -200,14 +216,14 @@ struct TrainingDashboard: View {
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: l.y(1)) {
                 HStack(spacing: l.x(3)) {
-                    Text(saved > 0 ? "继续" : "续磕")
+                    Text("续磕")
                     marker(line)
                 }
                 .foregroundStyle(saved > 0 ? Color.ember : .frost)
                 if lines.count > 1 {
                     Text("\(index + 1)/\(lines.count)").monospacedDigit().foregroundStyle(Color.mist)
                         .contentTransition(.numericText())
-                } else if saved == 0 {
+                } else {
                     Text("长按计数").font(l.font(9)).foregroundStyle(Color.mist)
                 }
             }
@@ -220,7 +236,7 @@ struct TrainingDashboard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(route.gradeLabel) \(route.wallAngle.chineseLabel) 第\(index + 1)条 \(detail)")
         .watchChoice(longLabel: "进入嗑线模式", tap: { selectLine(line, false) }, hold: { selectLine(line, true) })
-        .accessibilityHint(saved > 0 ? "轻点继续计数" : "轻点续磕，长按计数")
+        .accessibilityHint("轻点录入新增把数，长按进入计数")
         .id(line.id)
     }
 
@@ -240,7 +256,7 @@ struct TrainingDashboard: View {
 
     private func marker(_ line: RelayLine) -> some View {
         Circle()
-            .fill(draft.isCurrent(line.id) ? Color.chalk : .clear)
+            .fill((frozen?.current ?? draft.isCurrent(line.id)) ? Color.chalk : .clear)
             .overlay { Circle().strokeBorder(Color.chalk, lineWidth: 1.2) }
             .frame(width: layout.x(5.5), height: layout.x(5.5))
     }
