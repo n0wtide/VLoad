@@ -11,6 +11,12 @@ struct WorkoutSummary: Codable {
     let avgHr: Double?
     let maxHr: Double?
     let activeKcal: Double?
+    var minHr: Double?
+    var totalKcal: Double?
+    var temperatureC: Double?
+    var humidity: Double?
+    var workoutID: UUID?
+    var warning: String?
 
     init(startedAt: Date, endedAt: Date, avgHr: Double? = nil, maxHr: Double? = nil, activeKcal: Double? = nil) {
         self.startedAt = startedAt
@@ -19,6 +25,26 @@ struct WorkoutSummary: Codable {
         self.avgHr = avgHr
         self.maxHr = maxHr
         self.activeKcal = activeKcal
+    }
+}
+
+enum Effort: Equatable, Codable {
+    case skipped
+    case rated(Int)
+
+    var score: Int? {
+        if case .rated(let value) = self { return value }
+        return nil
+    }
+
+    var label: String {
+        switch self {
+        case .skipped: return "已跳过"
+        case .rated(1...3): return "轻松"
+        case .rated(4...6): return "适中"
+        case .rated(7...8): return "困难"
+        case .rated: return "竭尽全力"
+        }
     }
 }
 
@@ -90,6 +116,9 @@ struct ActiveClimbDraft: Codable {
     let startedAt: Date
     var endedAt: Date?
     var summary: WorkoutSummary?
+    var expectsWorkout: Bool?
+    private(set) var effort: Effort?
+    private(set) var finalized: Bool?
     var problems: [SyncProblemInput] = []
     var attempts: [SyncAttemptInput] = []
 
@@ -118,6 +147,30 @@ struct ActiveClimbDraft: Codable {
     var attemptCount: Int { attempts.filter { $0.undoneAt == nil }.count }
     var lastActive: SyncAttemptInput? { attempts.last { $0.undoneAt == nil } }
     var canRecord: Bool { endedAt == nil && pausedAt == nil }
+
+    mutating func confirm(_ choice: Effort) -> Bool {
+        guard endedAt != nil, summary != nil, finalized != true else { return false }
+        if let value = choice.score, !(1...10).contains(value) { return false }
+        effort = choice
+        return true
+    }
+
+    mutating func freeze() -> Bool {
+        guard endedAt != nil, summary != nil, effort != nil else { return false }
+        finalized = true
+        return true
+    }
+
+    var finalPayload: SyncSessionPayload? {
+        guard finalized == true, let summary, let effort else { return nil }
+        let session = SyncSessionInput(
+            id: id, gymId: gym.id, startedAt: VLoadDateCodec.isoString(from: summary.startedAt),
+            endedAt: VLoadDateCodec.isoString(from: summary.endedAt),
+            durationSec: summary.durationSec, avgHr: summary.avgHr, maxHr: summary.maxHr,
+            activeKcal: summary.activeKcal, srpe: effort.score, source: "watch"
+        )
+        return SyncSessionPayload(session: session, problems: problems, attempts: attempts)
+    }
 
     func hasSavedCounter(for id: String) -> Bool {
         (savedCounters?[id]?.count ?? 0) > 0

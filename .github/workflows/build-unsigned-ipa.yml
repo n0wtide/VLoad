@@ -31,8 +31,8 @@ jobs:
 
       - name: Exercise Watch recording and relay rules
         run: |
-          xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,RelayLine,WatchSyncProtocol}.swift \
-            watch/WatchApp/{ClimbDraft,RecordingInteraction}.swift watch/Tests/RecordingTests.swift \
+          xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,SyncDisk,RelayLine,WatchSyncProtocol}.swift \
+            watch/WatchApp/{ClimbDraft,RecordingInteraction,WorkoutCheckout}.swift watch/Tests/RecordingTests.swift \
             -o "$RUNNER_TEMP/recording-tests"
           "$RUNNER_TEMP/recording-tests"
 

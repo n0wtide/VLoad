@@ -34,6 +34,7 @@ struct RecordingTests {
         precondition(training.segments?.last?.number == 2 && training.segments?.last?.duration == 6.125)
         precondition(training.rest?.remaining(at: start.addingTimeInterval(69)) == 81)
         precondition(training.endRest() && !training.endRest())
+        try checkCheckout(training, at: start.addingTimeInterval(80))
         stopwatch.setPaused(true, at: start.addingTimeInterval(3599.875))
         let resume = start.addingTimeInterval(3614.875)
         precondition(TrainingClock.text(stopwatch.elapsed(at: resume)) == "59:59.87")
@@ -172,6 +173,39 @@ struct RecordingTests {
         let decodedLegacyLine = try JSONDecoder().decode(RelayLine.self, from: JSONSerialization.data(withJSONObject: legacyLineDict))
         precondition(decodedLegacyLine.priorAttempts == 0)
         print("Recording checks passed: timing, tags, undo, relays, corrections, unfinished counts, counters, old drafts, LZFSE")
+    }
+
+    private static func checkCheckout(_ training: ActiveClimbDraft, at end: Date) throws {
+        let disk = SyncDisk(folder: "WatchTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: disk.root) }
+        let checkout = WorkoutCheckout(disk: disk)
+        let destination = disk.root.appendingPathComponent("pending.json")
+        var draft = training
+        precondition(!draft.confirm(.rated(5)) && !draft.freeze())
+        draft.endedAt = end
+        var summary = WorkoutSummary(startedAt: draft.startedAt, endedAt: end)
+        summary.workoutID = UUID()
+        summary.durationSec = Int(draft.elapsed(at: end))
+        draft.summary = summary
+        precondition(!draft.freeze() && draft.finalPayload == nil && !draft.confirm(.rated(11)))
+        precondition(draft.confirm(.rated(5)) && draft.confirm(.skipped))
+        var skipped = draft
+        precondition(skipped.freeze() && skipped.finalPayload?.session.srpe == nil)
+        let skipURL = disk.root.appendingPathComponent("skip.json")
+        let skip = try checkout.enqueue(skipped, gym: nil, at: skipURL)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(skip.payload.session)) as! [String: Any]
+        precondition(json["srpe"] == nil && !FileManager.default.fileExists(atPath: checkout.jobURL(draft.id).path))
+        precondition(draft.confirm(.rated(8)) && draft.finalPayload == nil)
+        draft = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONEncoder().encode(draft))
+        precondition(draft.effort == .rated(8) && draft.freeze() && !draft.confirm(.rated(7)))
+        let queued = try checkout.enqueue(draft, gym: nil, at: destination)
+        let replay = try checkout.enqueue(skipped, gym: nil, at: destination)
+        precondition(queued.id == draft.id && replay.payload.session.srpe == 8 && replay.payload.session.durationSec == 50)
+        try disk.remove(at: destination)
+        let job = try disk.read(EffortJob.self, at: checkout.jobURL(draft.id))
+        let segments = try disk.read([SegmentBoundary].self, at: checkout.segmentsURL(draft.id))
+        precondition(job.score == 8 && job.workoutID == summary.workoutID && segments == draft.segments)
+        print("Checkout checks passed: skip, confirm, relaunch, freeze, replay, independent HealthKit job and splits")
     }
 
     @MainActor
