@@ -182,7 +182,7 @@ final class WatchSessionStore: NSObject, ObservableObject {
 
     func retryEfforts(using manager: ClimbWorkoutManager) {
         guard !processingEffort, draft == nil else { return }
-        let jobs = disk.load(EffortJob.self, from: checkout.jobs, onError: report)
+        let jobs = disk.load(EffortJob.self, from: checkout.jobs, onError: report).sorted { $0.id < $1.id }
         guard !jobs.isEmpty else { return }
         effortStatus = "正在核对 \(jobs.count) 条耗能…"
         processingEffort = true

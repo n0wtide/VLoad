@@ -24,8 +24,8 @@ extension ClimbWorkoutManager {
             stage = "核对现有耗能"
             let current = try await samples(type, related)
             func isOurs(_ sample: HKSample) -> Bool {
-                sample.sourceRevision.source == HKSource.default() &&
-                    sample.metadata?[HKMetadataKeySyncIdentifier] as? String == job.syncID && matches(sample)
+                let syncID = sample.metadata?[HKMetadataKeySyncIdentifier] as? String
+                return sample.sourceRevision.source == HKSource.default() && syncID == job.syncID && matches(sample)
             }
             if current.contains(where: isOurs) { return }
             guard current.isEmpty else { throw SyncInputError("健康已有其他评分，保留原值") }
@@ -51,7 +51,7 @@ extension ClimbWorkoutManager {
             else { throw SyncInputError("健康未接受关联") }
             stage = "回查耗能"
             let verified = try await samples(type, related)
-            guard verified.contains(where: isOurs) else { throw SyncInputError("评分已提交，待健康回查") }
+            guard verified.contains(where: { isOurs($0) || ($0.uuid == score.uuid && matches($0)) }) else { throw SyncInputError("评分已提交，待健康回查") }
         } catch let error as SyncInputError {
             throw error
         } catch {

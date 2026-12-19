@@ -6,7 +6,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var phase: WorkoutPhase = .idle
     @Published private(set) var workoutStartDate: Date?
     @Published private(set) var liveHeartRate: Double?
-    @Published private(set) var status = "可先请求 HealthKit 授权"
+    @Published private(set) var status = ""
 
     var canWriteWorkout: Bool {
         HKHealthStore.isHealthDataAvailable() &&
@@ -36,7 +36,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         let start = summary.startedAt
         let seconds = Int(summary.endedAt.timeIntervalSince(start))
         guard seconds > 0, summary.workoutID != nil else { return nil }
-        let range = HKQuery.predicateForSamples(withStart: start, end: summary.endedAt)
+        let range = HKQuery.predicateForSamples(withStart: start, end: summary.endedAt, options: [])
         let interval = DateComponents(second: seconds)
         return try await withCheckedThrowingContinuation { continuation in
             let query = HKStatisticsCollectionQuery(quantityType: HKQuantityType(.basalEnergyBurned),
@@ -97,8 +97,17 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let types = access
         healthStore.getRequestStatusForAuthorization(toShare: types.write, read: types.read) { result, _ in
-            Task { @MainActor in self.needsHealthUpdate = result == .shouldRequest }
+            Task { @MainActor in
+                self.needsHealthUpdate = result == .shouldRequest
+            }
         }
+    }
+
+    var accessDescription: String {
+        if needsHealthUpdate { return "有新的健康权限待确认" }
+        if !canWriteWorkout { return "请在健康中允许训练写入" }
+        if !supportsEffort { return "训练可写，健康耗能需 watchOS 11" }
+        return canWriteEffort ? "训练与耗能可写" : "请在健康中允许耗能写入"
     }
 
     func requestAuthorization(onComplete: @escaping () -> Void) {
@@ -114,9 +123,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
                     self.status = "HealthKit 授权失败：\(error.localizedDescription)"
                 } else if success {
                     self.checkAccess()
-                    if !self.canWriteWorkout { self.status = "请在设置中允许训练写入" }
-                    else if self.supportsEffort && !self.canWriteEffort { self.status = "训练可写，耗能写入未开启" }
-                    else { self.status = self.supportsEffort ? "训练与耗能可写" : "训练可写" }
+                    self.status = ""
                     onComplete()
                 } else {
                     self.status = "HealthKit 授权流程未完成"
@@ -199,7 +206,7 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
 
         guard let startedAt = workoutStartDate else {
             if let recovered, recovered.state != .ended { recovered.end() }
-            status = "可先请求 HealthKit 授权"
+            status = ""
             reset()
             return
         }

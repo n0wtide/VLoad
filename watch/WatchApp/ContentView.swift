@@ -148,7 +148,8 @@ struct ContentView: View {
                 WatchPreparation(
                     l: l, match: match, locating: locating, accuracy: accuracy, locationHint: locationHint,
                     needsPermission: location.authorization == .notDetermined, canRelocate: location.isAuthorized,
-                    authorized: authorized, needsHealthUpdate: workout.needsHealthUpdate, waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
+                    authorized: authorized, needsHealthUpdate: workout.needsHealthUpdate,
+                    waitingForStartLocation: waitingForStartLocation, busy: workout.phase != .idle,
                     sessionCount: store.pendingSessions.count, pendingCount: store.pendingCount,
                     start: startClimbing, allowLocation: location.requestPermission, authorize: authorize,
                     pick: {
@@ -171,11 +172,11 @@ struct ContentView: View {
                     if location.authorization == .notDetermined {
                         Button("允许定位") { location.requestPermission() }.foregroundStyle(Color.frost)
                     }
-                    if authorized {
-                        Button(workout.needsHealthUpdate ? "更新健康授权" : "检查健康授权", action: authorize)
-                            .foregroundStyle(workout.needsHealthUpdate ? Color.ember : Color.frost)
+                    if authorized && !workout.needsHealthUpdate {
+                        Button("检查健康授权", action: authorize).foregroundStyle(Color.frost)
                     }
-                    Text(workout.status)
+                    Text(workout.accessDescription)
+                    if !workout.status.isEmpty { Text(workout.status) }
                     if let status = store.effortStatus {
                         Text(status)
                         if store.hasPendingEffort {
