@@ -7,6 +7,7 @@ struct ContentView: View {
     @ObservedObject var store: WatchSessionStore
     @ObservedObject var location: WatchLocationMatcher
     @Environment(\.scenePhase) private var scenePhase
+    @State private var energyHint: String?
     @State private var sheet: GymSheet?
     @State private var waitingForStartLocation = false
 
@@ -32,6 +33,24 @@ struct ContentView: View {
                                    frozen: draft.finalized == true, healthHint: healthHint(for: draft),
                                    confirm: store.confirmEffort, close: store.closeSummary)
                         .id(draft.id)
+                        .task(id: draft.id) {
+                            energyHint = nil
+                            guard summary.workoutID != nil, summary.totalKcal == nil, summary.activeKcal != nil else { return }
+                            do {
+                                for attempt in 0...1 {
+                                    if attempt > 0 { try await Task.sleep(for: .seconds(3)) }
+                                    let basal = try await workout.restingEnergy(for: summary)
+                                    guard !Task.isCancelled else { return }
+                                    if let basal, basal > 0 {
+                                        store.includeRestingEnergy(basal, for: draft.id)
+                                        return
+                                    }
+                                }
+                                energyHint = "未取得静息能量，请检查健康读取权限"
+                            } catch {
+                                if !Task.isCancelled { energyHint = "静息能量读取失败（\((error as NSError).code)）" }
+                            }
+                        }
                 } else if let draft = store.draft {
                     ClimbRecordingView(draft: draft, workout: workout, store: store, layout: layout) {
                         finish(draft)
@@ -111,9 +130,9 @@ struct ContentView: View {
         if draft.summary?.workoutID == nil {
             return draft.expectsWorkout == true ? "训练已存手表，健康训练待核对" : "训练仅保存在本地，仍可同步"
         }
-        guard draft.effort?.score != nil else { return nil }
+        guard draft.effort?.score != nil else { return energyHint }
         if !workout.supportsEffort { return "健康耗能需 watchOS 11 或更高版本" }
-        return workout.canWriteEffort ? nil : "耗能已存手表，关联训练需健康授权"
+        return workout.canWriteEffort ? energyHint : "耗能已存手表，关联训练需健康授权"
     }
 
     private func authorize() {

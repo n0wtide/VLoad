@@ -3,6 +3,14 @@ import Foundation
 
 /// Display only. ActiveClimbDraft remains the single source of elapsed time.
 enum TrainingClock {
+    static func activityDay(_ date: Date, zone: TimeZone = .current) -> DateComponents {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        var day = calendar.dateComponents([.era, .year, .month, .day], from: date)
+        day.calendar = calendar
+        return day
+    }
+
     static func interval(_ seconds: Int) -> String {
         seconds >= 3600 ? text(TimeInterval(seconds)) : String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }

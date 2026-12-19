@@ -31,6 +31,7 @@ struct TrainingDashboard: View {
     let frozen: RelaySnapshot?
     var progress: CGFloat = 0
     var activity: ActivityReadout?
+    var activityHint = "暂无数据"
     let resume: () -> Void
     let newRoute: () -> Void
     let selectLine: (RelayLine, Bool) -> Void
@@ -148,7 +149,7 @@ struct TrainingDashboard: View {
         }
         .overlay(alignment: .bottomLeading) {
             if progress > 0 {
-                ActivityPage(layout: l, data: activity, progress: progress, still: still)
+                ActivityPage(layout: l, data: activity, progress: progress, still: still, activityHint: activityHint)
                     .frame(height: l.y(111))
                     .accessibilityHidden(progress < 1)
             }

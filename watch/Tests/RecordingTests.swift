@@ -18,6 +18,17 @@ struct RecordingTests {
         let purple = gym.gradeBands[5]
         let red = gym.gradeBands[4]
         let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let midnight = Date(timeIntervalSince1970: 0)
+        let day = TrainingClock.activityDay(midnight, zone: TimeZone(secondsFromGMT: -3600)!)
+        precondition(day.calendar?.identifier == .gregorian && day.era == 1)
+        precondition(day.year == 1969 && day.month == 12 && day.day == 31)
+        var summary = WorkoutSummary(startedAt: start, endedAt: start.addingTimeInterval(30), activeKcal: 75)
+        summary.includeRestingEnergy(nil)
+        summary.includeRestingEnergy(0)
+        precondition(summary.totalKcal == nil)
+        summary.includeRestingEnergy(3.5)
+        summary.includeRestingEnergy(1)
+        precondition(summary.totalKcal == 78.5)
         var stopwatch = ActiveClimbDraft(id: "clock", gym: gym, startedAt: start)
         var training = stopwatch
         precondition(!training.startRest(seconds: 0, at: start) && training.rest == nil)

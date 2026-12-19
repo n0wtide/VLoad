@@ -139,6 +139,12 @@ final class WatchSessionStore: NSObject, ObservableObject {
         resumeCheckout()
     }
 
+    func includeRestingEnergy(_ energy: Double, for id: String) {
+        guard var next = draft, next.id == id, next.finalized != true, next.summary?.totalKcal == nil else { return }
+        next.summary?.includeRestingEnergy(energy)
+        if next.summary?.totalKcal != nil { _ = saveDraft(next) }
+    }
+
     func confirmEffort(_ value: Effort) -> Bool {
         guard var next = draft, next.confirm(value) else { return false }
         return saveDraft(next)

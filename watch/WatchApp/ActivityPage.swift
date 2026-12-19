@@ -51,12 +51,13 @@ struct ActivityReadout {
         stand = metric(data.appleStandHours, data.standHoursGoal, .count())
     }
 
-    static func today(in store: HKHealthStore, at date: Date) async -> ActivityReadout? {
-        let components = Calendar.current.dateComponents([.calendar, .year, .month, .day], from: date)
+    static func today(in store: HKHealthStore, at date: Date) async throws -> ActivityReadout? {
+        let components = TrainingClock.activityDay(date)
         let predicate = HKQuery.predicateForActivitySummary(with: components)
-        return await withCheckedContinuation { continuation in
-            let query = HKActivitySummaryQuery(predicate: predicate) { _, summaries, _ in
-                continuation.resume(returning: summaries?.first.map(ActivityReadout.init))
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKActivitySummaryQuery(predicate: predicate) { _, summaries, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: summaries?.first.map(ActivityReadout.init)) }
             }
             store.execute(query)
         }
@@ -70,6 +71,7 @@ struct ActivityPage: View {
     let progress: CGFloat
     let still: Bool
 
+    var activityHint = "暂无数据"
     private let colors = [Color(vloadHex: "#FF325B"), Color(vloadHex: "#A8FF04"), Color(vloadHex: "#09E4FA")]
 
     var body: some View {
@@ -88,7 +90,8 @@ struct ActivityPage: View {
                         .offset(y: still ? 0 : layout.y(15) * (progress - 1))
                         .accessibilityHidden(true)
                 } else {
-                    Text("暂无数据").font(layout.font(11)).foregroundStyle(Color.mist)
+                    Text(activityHint).font(layout.font(10.5)).foregroundStyle(Color.mist)
+                        .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
                         .frame(width: layout.x(65))
                 }
             }

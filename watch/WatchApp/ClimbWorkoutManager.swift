@@ -25,9 +25,31 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
         return healthStore.authorizationStatus(for: HKQuantityType(.workoutEffortScore)) == .sharingAuthorized
     }
 
-    func todayActivity() async -> ActivityReadout? {
-        guard HKHealthStore.isHealthDataAvailable() else { return nil }
-        return await ActivityReadout.today(in: healthStore, at: .now)
+    func todayActivity() async throws -> ActivityReadout? {
+        guard HKHealthStore.isHealthDataAvailable() else { throw SyncInputError("健康不可用") }
+        return try await ActivityReadout.today(in: healthStore, at: .now)
+    }
+
+    // Ask HealthKit for one bucket anchored to this workout. A simple sample sum
+    // could include the entire resting-energy sample spanning either boundary.
+    func restingEnergy(for summary: WorkoutSummary) async throws -> Double? {
+        let start = summary.startedAt
+        let seconds = Int(summary.endedAt.timeIntervalSince(start))
+        guard seconds > 0, summary.workoutID != nil else { return nil }
+        let range = HKQuery.predicateForSamples(withStart: start, end: summary.endedAt)
+        let interval = DateComponents(second: seconds)
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKStatisticsCollectionQuery(quantityType: HKQuantityType(.basalEnergyBurned),
+                                                    quantitySamplePredicate: range, options: .cumulativeSum,
+                                                    anchorDate: start, intervalComponents: interval)
+            query.initialResultsHandler = { _, results, error in
+                if let error { continuation.resume(throwing: error); return }
+                let middle = start.addingTimeInterval(Double(seconds) / 2)
+                let stats = results?.statistics(for: middle)
+                continuation.resume(returning: stats?.sumQuantity()?.doubleValue(for: .kilocalorie()))
+            }
+            healthStore.execute(query)
+        }
     }
 
     func setPaused(_ paused: Bool) {
@@ -284,9 +306,9 @@ final class ClimbWorkoutManager: NSObject, ObservableObject {
             activeKcal: kcal ?? capturedActiveKcal
         )
         summary.minHr = heart?.minimumQuantity()?.doubleValue(for: bpm) ?? minimumHeartRate
-        if let kcal, let basal = workout?.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity() {
-            summary.totalKcal = kcal + basal.doubleValue(for: .kilocalorie())
-        }
+        let basalType = HKQuantityType(.basalEnergyBurned)
+        let resting = workout?.statistics(for: basalType) ?? (allowBuilderRead ? builder?.statistics(for: basalType) : nil)
+        summary.includeRestingEnergy(resting?.sumQuantity()?.doubleValue(for: .kilocalorie()))
         let metadata = workout?.metadata
         if let temperature = metadata?[HKMetadataKeyWeatherTemperature] as? HKQuantity, temperature.is(compatibleWith: .degreeCelsius()) {
             summary.temperatureC = temperature.doubleValue(for: .degreeCelsius())

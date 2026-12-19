@@ -18,6 +18,11 @@ struct WorkoutSummary: Codable {
     var workoutID: UUID?
     var warning: String?
 
+    mutating func includeRestingEnergy(_ basal: Double?) {
+        guard totalKcal == nil, let activeKcal, let basal, basal.isFinite, basal > 0 else { return }
+        totalKcal = activeKcal + basal
+    }
+
     init(startedAt: Date, endedAt: Date, avgHr: Double? = nil, maxHr: Double? = nil, activeKcal: Double? = nil) {
         self.startedAt = startedAt
         self.endedAt = max(startedAt, endedAt)

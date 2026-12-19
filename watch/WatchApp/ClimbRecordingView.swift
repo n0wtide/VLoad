@@ -34,6 +34,7 @@ struct ClimbRecordingView: View {
     @State private var verticalProgress: CGFloat = 0
     @State private var activity: ActivityReadout?
     @State private var activityDay: Date?
+    @State private var activityHint = "读取中…"
     @State private var holdConsumed = false
     @State private var dragOffset: CGFloat = 0
     @State private var neighbor: Page?
@@ -197,7 +198,17 @@ struct ClimbRecordingView: View {
                 while !Task.isCancelled {
                     let today = Calendar.current.startOfDay(for: .now)
                     if today != activityDay { activity = nil }
-                    let result = await workout.todayActivity()
+                    if activity == nil { activityHint = "读取中…" }
+                    let result: ActivityReadout?
+                    do {
+                        result = try await workout.todayActivity()
+                        guard !Task.isCancelled else { return }
+                        activityHint = workout.needsHealthUpdate ? "请在准备页\n更新授权" : "暂无数据\n检查活动授权"
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        activityHint = "读取失败\n代码 \((error as NSError).code)"
+                        result = nil
+                    }
                     guard !Task.isCancelled else { return }
                     guard Calendar.current.isDateInToday(today) else { continue }
                     activity = result
@@ -292,6 +303,7 @@ struct ClimbRecordingView: View {
                 index: relayBeforeReturn?.index ?? (draft.counter == nil ? relayIndex : actionIndex),
                 canRestore: canRestore, frozen: relayBeforeReturn,
                 progress: verticalProgress, activity: activityDay.map { Calendar.current.isDateInToday($0) } == true ? activity : nil,
+                activityHint: activityHint,
                 resume: { if page == .home && draft.pausedAt != nil { togglePause() } },
                 newRoute: {
                     guard canTapHome else { return }
