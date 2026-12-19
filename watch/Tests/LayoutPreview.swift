@@ -198,10 +198,11 @@ struct LayoutPreview {
                 face(l, nil) { EffortRating(layout: l, confirm: { _ in }, cancel: nil, choice: .rated(1), listing: true) }
                 face(l, nil) { recap(full, .rated(10)) }
             }
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 recap(full, .rated(10)).content.frame(width: l.size.width).background(.black)
                 recap(empty, .skipped).content.frame(width: l.size.width).background(.black)
             }
+            .buttonStyle(PressFeedback()).foregroundStyle(Color.chalk)
         }
     }
 

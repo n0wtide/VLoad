@@ -118,7 +118,7 @@ struct EndTrainingConfirmation: View {
         let seconds = Int(draft.elapsed(at: Date()))
         let duration = seconds < 60 ? "\(seconds) 秒" : "\(seconds / 60) 分"
         VStack(spacing: l.y(6)) {
-            Text("结束本次训练？").font(l.font(14, .bold))
+            Text(draft.pausedAt == nil ? "结束本次训练？" : "训练已暂停").font(l.font(14, .bold))
             Text("\(draft.gym.compactName) · \(duration) · 已录 \(draft.attemptCount) 条")
                 .font(l.font(10)).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.68)
             if draft.pendingTries > 0 {
@@ -126,19 +126,18 @@ struct EndTrainingConfirmation: View {
                     .font(l.font(11, .medium)).foregroundStyle(Color.ember)
             }
             Button(action: confirm) {
-                Text("结束并保存").font(l.font(13, .bold))
-                    .frame(maxWidth: .infinity).frame(height: l.y(36))
-                    .background(Color(vloadHex: "#D93339"), in: Capsule())
-            }
-            Button(action: cancel) {
-                Text("取消").font(l.font(12, .medium))
-                    .frame(maxWidth: .infinity).frame(height: l.y(36))
-                    .background(Color(vloadHex: "#333942"), in: Capsule())
+                Text("结束并保存").font(l.font(14, .bold)).foregroundStyle(Color(vloadHex: "#FF565C"))
+                    .frame(maxWidth: .infinity).frame(height: l.y(40))
+                    .background(Color(vloadHex: "#4B181D"), in: Capsule())
             }
         }
-        .padding(l.x(9))
+        .padding(.horizontal, l.x(10)).padding(.top, l.y(18))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
+        .overlay(alignment: .topLeading) {
+            ReviewButton(layout: l, icon: "xmark", label: "取消结束", action: cancel)
+                .padding(.leading, l.x(6)).padding(.top, l.y(4))
+        }
         .accessibilityAction(.escape, cancel)
     }
 }

@@ -77,7 +77,7 @@ struct TrainingDashboard: View {
                         Text("动态\n千卡").font(l.font(10.5, .semibold)).foregroundStyle(Color.mist)
                             .fixedSize()
                         Spacer(minLength: 0)
-                        if !dim && progress == 0 {
+                        if !dim && (draft.rest != nil || draft.segments?.last != nil) {
                             TrainingNotice(layout: l, rest: draft.rest, segment: draft.segments?.last,
                                            active: active, still: still)
                                 .allowsHitTesting(false)
@@ -155,13 +155,14 @@ struct TrainingDashboard: View {
         }
         .animation(still ? nil : .smooth(duration: hasStrip ? 0.32 : 0.26), value: hasStrip)
         .padding(.horizontal, l.x(10))
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .topTrailing) {
             VStack(spacing: l.y(4)) {
-                Circle().fill(.white.opacity(0.32 + 0.68 * Double(progress)))
                 Circle().fill(.white.opacity(1 - 0.68 * Double(progress)))
+                Circle().fill(.white.opacity(0.32 + 0.68 * Double(progress)))
             }
             .frame(width: l.x(4), height: l.y(12))
-            .padding(.trailing, l.x(3)).allowsHitTesting(false).accessibilityHidden(true)
+            .padding(.top, l.y(35)).padding(.trailing, l.x(3))
+            .allowsHitTesting(false).accessibilityHidden(true)
         }
         .clipped()
         .frame(maxHeight: .infinity, alignment: .top)
@@ -333,7 +334,7 @@ private struct TrainingNotice: View {
     let segment: SegmentBoundary?
     let active: Bool
     let still: Bool
-    @State private var expired = false
+    @State private var expired: Date?
     #if os(macOS)
     @Environment(\.previewDate) private var now
     #else
@@ -342,7 +343,7 @@ private struct TrainingNotice: View {
 
     var body: some View {
         Group {
-            if let segment, !expired, now.timeIntervalSince(segment.date) < 2.5 {
+            if let segment, expired != segment.date, now.timeIntervalSince(segment.date) < 2.5 {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("第 \(segment.number) 段").font(layout.font(10, .semibold))
                     Text(TrainingClock.interval(Int(segment.duration))).font(layout.font(13, .bold, rounded: true))
@@ -362,12 +363,11 @@ private struct TrainingNotice: View {
         .frame(width: layout.x(51), alignment: .trailing)
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         .task(id: segment?.date) {
-            expired = false
             guard let segment else { return }
             let remaining = 2.5 - now.timeIntervalSince(segment.date)
             guard remaining > 0 else { return }
             do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-            withAnimation(still ? nil : .easeOut(duration: 0.2)) { expired = true }
+            withAnimation(still ? nil : .easeOut(duration: 0.2)) { expired = segment.date }
         }
     }
 

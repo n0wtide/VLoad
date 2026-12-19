@@ -1,5 +1,22 @@
 import SwiftUI
 
+// AppKit-backed scrolling is invisible to ImageRenderer. Render the same
+// SwiftUI content clipped to the first viewport for the macOS fixtures.
+struct ReviewScroll<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(macOS)
+        GeometryReader { proxy in
+            content().frame(width: proxy.size.width).fixedSize(horizontal: false, vertical: true)
+        }
+        .clipped()
+        #else
+        ScrollView { content() }
+        #endif
+    }
+}
+
 extension Effort {
     var tint: Color {
         guard let score else { return .mist }
@@ -169,7 +186,7 @@ struct EffortRating: View {
                 ReviewButton(layout: l, icon: "xmark", label: "返回评级") { showList(false) }
                 Spacer()
             }.padding(.leading, l.x(6)).padding(.top, l.y(3))
-            ScrollView {
+            ReviewScroll {
                 VStack(alignment: .leading, spacing: l.y(11)) {
                     Text("按整场训练的感受打分，包括尝试和休息。")
                         .font(l.font(11)).foregroundStyle(Color.mist)

@@ -52,7 +52,7 @@ struct WorkoutRecap: View {
                     .padding(.bottom, l.y(3)).padding(.trailing, l.x(7))
             }
             .padding(.horizontal, l.x(6)).padding(.top, l.y(4))
-            ScrollView {
+            ReviewScroll {
                 content
                     .padding(.bottom, l.y(17))
             }
@@ -120,8 +120,11 @@ struct WorkoutRecap: View {
             .accessibilityHint(frozen ? "" : "轻点修改")
             VStack(alignment: .leading, spacing: l.y(2)) {
                 Text(summary.startedAt, format: .dateTime.year().month().day())
+                if !Calendar.current.isDate(summary.startedAt, inSameDayAs: summary.endedAt) {
+                    Text("至 \(summary.endedAt, format: .dateTime.year().month().day())")
+                }
                 Text("\(summary.startedAt, format: .dateTime.hour().minute()) – \(summary.endedAt, format: .dateTime.hour().minute())")
-                    .monospacedDigit().foregroundStyle(Color.mist)
+                    .monospacedDigit().foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.7)
             }
             if let temperature = summary.temperatureC {
                 Divider()
