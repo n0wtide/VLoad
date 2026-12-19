@@ -72,6 +72,27 @@ struct RecordingTests {
         precondition(AttemptBucket.completed(in: 8) == .gt7 && AttemptBucket.completed(in: 24) == .gt7)
         precondition(AttemptBucket.completed(in: 1).title(continuing: true) == "1把")
         let later = start.addingTimeInterval(1100)
+        let history = RelayLine(problem: original, lastAttempt: now, priorAttempts: 6)
+        var manual = ActiveClimbDraft(id: "staged", gym: gym, startedAt: start)
+        precondition(manual.record(band: red, angle: .vertical, bucket: .four, result: .unfinished, continuing: original))
+        precondition(manual.relay(from: [history])[0].priorAttempts == 10 && manual.lastActive?.attemptCount == 4)
+        precondition(manual.undo())
+        precondition(manual.startCounter(for: history) && manual.incrementCounter() && manual.incrementCounter())
+        precondition(manual.exitCounter())
+        precondition(manual.record(band: purple, angle: .roof, bucket: .four, result: .unfinished, continuing: original))
+        let edited = manual.lastActive!.id
+        precondition(manual.pendingTries == 0 && manual.lastActive?.attemptBucket == .six)
+        precondition(manual.relay(from: [history])[0].priorAttempts == 12 && manual.problems == [original])
+        manual = try JSONDecoder().decode(ActiveClimbDraft.self, from: JSONEncoder().encode(manual))
+        precondition(manual.correct(edited, band: purple, angle: .roof, bucket: .three, result: .unfinished))
+        precondition(manual.relay(from: [history])[0].priorAttempts == 11)
+        precondition(manual.correct(edited, band: purple, angle: .roof, bucket: .six))
+        precondition(manual.lastActive?.attemptCount == 8 && manual.lastActive?.attemptBucket == .gt7)
+        precondition(manual.attemptCount == 1 && manual.problems[0].styles == original.styles)
+        precondition(manual.undo() && manual.pendingTries == 2 && manual.relay(from: [history]) == [history])
+        precondition(manual.restore() && manual.pendingTries == 0 && manual.relay(from: [history]).isEmpty)
+        manual.flushSavedCounters(at: later)
+        precondition(manual.attemptCount == 1 && manual.lastActive?.attemptCount == 8)
         precondition(second.record(band: purple, angle: .roof, bucket: .flash, result: .sent, attemptCount: 2, continuing: original, at: later))
         let continuation = second.lastActive!
         precondition(second.counter == nil && second.savedCounters?[original.id] == nil)
@@ -89,11 +110,11 @@ struct RecordingTests {
         precondition(!second.record(band: red, angle: .vertical, bucket: .flash, continuing: original))
         precondition(second.undo())
         precondition(second.record(band: red, angle: .vertical, bucket: .four, result: .unfinished, attemptCount: 4, continuing: original, at: later))
-        precondition(second.problems.count == 1 && second.relay(from: queue).count == 1 && second.relay(from: queue)[0].priorAttempts == 7)
+        precondition(second.problems.count == 1 && second.relay(from: queue).count == 1 && second.relay(from: queue)[0].priorAttempts == 9)
         precondition(second.record(band: red, angle: .vertical, bucket: .two, continuing: original, at: later.addingTimeInterval(60)))
         precondition(second.problems.count == 1 && second.attemptCount == 2)
         precondition(second.undo() && second.undo() && second.restore())
-        precondition(second.lastActive?.attemptBucket == .four && second.lastActive?.result == .unfinished && second.lastActive?.attemptCount == 4)
+        precondition(second.lastActive?.attemptBucket == .six && second.lastActive?.result == .unfinished && second.lastActive?.attemptCount == 6)
         precondition(second.correct(second.lastActive!.id, band: red, angle: .vertical, bucket: .flash))
 
         // Flushing unsaved project counter tries on workout end writes an unfinished continuation attempt.
@@ -144,6 +165,10 @@ struct RecordingTests {
         var fired = 0
         let small = CGSize(width: 4, height: 3)
         let drag = CGSize(width: 30, height: 4)
+        for saved in [0, 2] {
+            hold.track(.zero, delay: .milliseconds(450)) { fired += 1 }
+            precondition(hold.release(small) && fired == 0, "short tap with \(saved) pending tries")
+        }
         func track(_ delta: CGSize) {
             hold.track(delta, delay: .milliseconds(30)) { fired += 1 }
         }
