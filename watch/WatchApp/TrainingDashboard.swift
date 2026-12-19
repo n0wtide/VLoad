@@ -157,8 +157,8 @@ struct TrainingDashboard: View {
         .padding(.horizontal, l.x(10))
         .overlay(alignment: .trailing) {
             VStack(spacing: l.y(4)) {
-                Circle().fill(.white.opacity(0.32 + 0.68 * progress))
-                Circle().fill(.white.opacity(1 - 0.68 * progress))
+                Circle().fill(.white.opacity(0.32 + 0.68 * Double(progress)))
+                Circle().fill(.white.opacity(1 - 0.68 * Double(progress)))
             }
             .frame(width: l.x(4), height: l.y(12))
             .padding(.trailing, l.x(3)).allowsHitTesting(false).accessibilityHidden(true)
