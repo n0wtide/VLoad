@@ -39,7 +39,8 @@ jobs:
       - name: Exercise the phone backend
         timeout-minutes: 6
         run: |
-          xcrun swiftc -swift-version 5 watch/Shared/{SyncModels,SyncDisk,RelayLine,WatchSyncProtocol,DefaultGyms}.swift \
+          xcrun swiftc -swift-version 5 -whole-module-optimization \
+            watch/Shared/{SyncModels,SyncDisk,RelayLine,WatchSyncProtocol,DefaultGyms}.swift \
             watch/iOSApp/Domain/*.swift watch/iOSApp/Storage/*.swift \
             watch/iOSApp/{PhoneStyle,ReviewPanels}.swift \
             watch/iOSApp/Services/{SessionValidator,SessionEditor,SessionAnalytics,TimelineEngine,HighlightEngine,PhoneRelayEngine,LibraryTransferService,BackupWorker,WatchRelayBridge,HeartRateProvider}.swift \
@@ -68,11 +69,16 @@ jobs:
           path: ${{ runner.temp }}/watch-layout.png
           retention-days: 7
 
+      # Report device SDK errors in the same run as rule-test failures.
+      # Packaging and artifact upload still require every preceding step to pass.
       - name: Generate Xcode project
+        if: "!cancelled()"
+        id: project
         run: |
           xcodegen generate --spec watch/project.yml --project watch
 
       - name: Build unsigned Release iOS + WatchOS companion app
+        if: "!cancelled() && steps.project.outcome == 'success'"
         run: |
           xcodebuild build \
             -project watch/ClimbProbe.xcodeproj \
