@@ -7,7 +7,7 @@ AGENTS.md[SG7S]: F:规定切片定界、Git 与 CI 分工、真机验收以及�
 README.md[SG4T]: F:介绍手表采集、手机本地复盘、可选电脑备份和自签安装入口 | R:code:docs/STATUS.md,code:docs/specs/phone-integration.md | A:npm --prefix server start,ClimbProbe-unsigned-ipa | S:签装需要带 HealthKit 补丁的 WatchBridge
 
 ===D:/Pi/watch-app/.github/workflows/===
-build-unsigned-ipa.yml[OV7S]: F:执行手表录入和手机整模块 Swift 测试，渲染两端布局样例，生成 Xcode 工程及配套 IPA | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/PhoneBackendTests.swift,code:watch/Tests/LayoutPreview.swift | A:workflow_dispatch,Phone-layout-preview,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:测试失败时仍可取得设备编译诊断，但所有前置步骤通过才打包。内外两包分别临时签名并验证健康权限
+build-unsigned-ipa.yml[OV7S]: F:在 macOS 运行手表与手机 Swift 规则、渲染布局样例并编译两端 Release 应用 | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/PhoneBackendTests.swift,code:watch/Tests/LayoutPreview.swift | A:workflow_dispatch,Phone-layout-preview,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:手机测试与设备编译在前序测试失败时仍独立报告，只有全部检查成功才打包，验证临时签名和健康权限
 server-ci.yml[OQ7T]: F:在 Linux 运行后端类型检查、单测及独立 AOCI 门禁 | R:code:server/package.json,code:watch/Shared/DefaultGyms.swift | A:server-check,aoci-check | S:Swift 种子改动也会触发单测；校验 SHA256 后运行固定版 AOCI v0.1.1
 
 ===D:/Pi/watch-app/docs/===
@@ -78,7 +78,7 @@ WorkoutControls.swift[AU7S]: F:提供手表左页结束、暂停继续、休息�
 ActivityPage.swift[IU6S]: F:按当天活动摘要展示活动、锻炼和站立指标，驱动纵向过渡与原生圆环 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/TrainingDashboard.swift | A:ActivityReadout.today,ActivityPage,DashboardTransition | S:使用日历日期而非训练区间，缺值保留占位。原生圆环仅在 watchOS 创建
 EffortRating.swift[EU6M]: F:提供耗能选择、跳过、量表说明、确认及摘要回改控件 | R:code:watch/WatchApp/TrainingReview.swift,code:watch/WatchApp/ClimbDraft.swift | A:EffortRating,ReviewButton,ReviewScroll | S:说明列表展开时表冠交给滚动区，关闭按钮保持可触达，确认前只改临时选择
 HealthEffort.swift[IH8T]: F:为已保存的攀岩训练关联耗能样本并回查结果 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:ClimbWorkoutManager.deliver | S:仅 watchOS 11 及以上，按训练 UUID 或外部标识匹配唯一的本应用训练。复用已存同分样本，不覆盖其他评分，关联后回查身份与分值
-RecordingInteraction.swift[CU7S]: F:处理表盘训练时钟、日历日期、单次长按计时以及横纵滑动与折返判定 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:watch/WatchApp/WatchDesign.swift | A:TrainingClock,RecordingHold,RecordingSwipe | S:移动满十二点取消长按，同次接触不能重启。百分秒截断而非进位，净时长仍由草稿决定
+RecordingInteraction.swift[CU7S]: F:提供训练时钟和日期格式、接触计时、滑动方向与圆环切换判定 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:watch/WatchApp/WatchDesign.swift | A:TrainingClock,RecordingHold,RecordingSwipe | S:进度与触摸起点默认取连续时钟，测试可传入确定时刻。移动满十二点取消长按，同次接触不能再次触发，撤销描边和触发延时独立
 TrainingReview.swift[AU7S]: F:控制训练结束后的耗能选择、回改与摘要指标显示 | R:code:watch/WatchApp/EffortRating.swift,code:watch/WatchApp/WatchSessionStore.swift | A:TrainingReview,WorkoutRecap | S:回改期间禁用底层摘要触摸，确认写入成功才退出编辑；冻结后保留关闭重试
 WorkoutCheckout.swift[PR8T]: F:把冻结后的训练拆为本地分段、待关联耗能和手机场次文件 | R:code:watch/Shared/SyncDisk.swift,code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/WatchSessionStore.swift | A:WorkoutCheckout.enqueue,EffortJob | S:逐文件原子保存，手机发件箱最后写入。已存在的首份场次优先，未完成时以冻结草稿重试
 
@@ -114,7 +114,7 @@ RelayLine.swift[DB8T]: F:按线路身份、有效尝试时间与累计把数合�
 
 ===D:/Pi/watch-app/watch/Tests/===
 LayoutPreview.swift[TU5M]: F:在 Mac 为两套表盘尺寸渲染录入、圆环、撤回、计时和评分收尾样例图 | R:code:watch/WatchApp/TrainingDashboard.swift,code:watch/WatchApp/TrainingReview.swift,code:watch/WatchApp/EffortRating.swift | A:LayoutPreview.main,face,variations,review,inSession | S:固定预览时间与进度，只验证静态布局
-RecordingTests.swift[TB7M]: F:验证 Watch 录入、暂停休息、分段、续磕计数、评分收尾、手势和旧档恢复 | R:code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/RecordingInteraction.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:RecordingTests.main,checkCheckout,checkGestures | S:包含冻结前禁止入队、重放去重及折返滑动断言，触觉需实机补验
+RecordingTests.swift[TB7M]: F:验证录入续磕、暂停分段、评分文件入队、草稿恢复及手势互斥 | R:code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/RecordingInteraction.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:RecordingTests.main,checkCheckout,checkGestures | S:在指定的第五百二十五毫秒分别采样描边与触发进度，避免调度迟到造成误判。另以真实定时器覆盖长按、移动取消和中断
 PhoneBackendTests.swift[TQ6T]: F:按序执行手机域测试并按可选路径生成复盘组件预览 | R:code:watch/Tests/Phone/PhonePreview.swift,code:.github/workflows/build-unsigned-ipa.yml | A:PhoneBackendTests.main,check,rejects | S:测试失败触发前置条件或抛错，只有传入输出路径才渲染
 
 ===D:/Pi/watch-app/watch/Tests/Phone/===
