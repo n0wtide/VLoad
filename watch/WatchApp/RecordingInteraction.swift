@@ -48,23 +48,23 @@ final class RecordingHold: ObservableObject {
     private var started = ContinuousClock.now
     private var duration = Duration.zero
 
-    func progress(closingAt: Duration? = nil) -> CGFloat {
+    func progress(closingAt: Duration? = nil, at now: ContinuousClock.Instant = .now) -> CGFloat {
         if phase == .fired { return 1 }
         guard phase == .waiting, duration > .zero else { return 0 }
-        return Self.fraction(elapsed: started.duration(to: .now), duration: closingAt ?? duration)
+        return Self.fraction(elapsed: started.duration(to: now), duration: closingAt ?? duration)
     }
 
     static func fraction(elapsed: Duration, duration: Duration) -> CGFloat {
         min(1, elapsed / duration)
     }
 
-    func track(_ movement: CGSize, delay: Duration, perform: @escaping () -> Void) {
+    func track(_ movement: CGSize, delay: Duration, at now: ContinuousClock.Instant = .now, perform: @escaping () -> Void) {
         if RecordingSwipe.moved(movement) {
             cancel()
             return
         }
         guard phase == .idle else { return }
-        started = .now
+        started = now
         duration = delay
         let deadline = started.advanced(by: delay)
         phase = .waiting

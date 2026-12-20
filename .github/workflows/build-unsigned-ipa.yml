@@ -37,6 +37,7 @@ jobs:
           "$RUNNER_TEMP/recording-tests"
 
       - name: Exercise the phone backend
+        if: "!cancelled()"
         timeout-minutes: 6
         run: |
           xcrun swiftc -swift-version 5 -whole-module-optimization \

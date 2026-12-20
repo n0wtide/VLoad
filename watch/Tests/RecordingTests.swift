@@ -237,9 +237,12 @@ struct RecordingTests {
     private static func checkGestures() async throws {
         let hold = RecordingHold()
         precondition(RecordingHold.fraction(elapsed: .milliseconds(500), duration: .milliseconds(500)) == 1)
-        hold.track(.zero, delay: .milliseconds(600)) { preconditionFailure("cancelled outline") }
-        try await Task.sleep(for: .milliseconds(525))
-        precondition(hold.progress(closingAt: .milliseconds(500)) == 1 && hold.phase == .waiting)
+        // Sample the 500–600 ms window without depending on CI scheduler latency.
+        let start = ContinuousClock.now
+        hold.track(.zero, delay: .milliseconds(600), at: start) { preconditionFailure("cancelled outline") }
+        let sample = start.advanced(by: .milliseconds(525))
+        precondition(hold.progress(closingAt: .milliseconds(500), at: sample) == 1 && hold.phase == .waiting)
+        precondition(hold.progress(at: sample) < 1)
         hold.reset()
         var fired = 0
         let small = CGSize(width: 4, height: 3)
