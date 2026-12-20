@@ -7,7 +7,7 @@ AGENTS.md[SG7S]: F:规定切片定界、Git 与 CI 分工、真机验收以及�
 README.md[SG4T]: F:介绍手表采集、手机本地复盘、可选电脑备份和自签安装入口 | R:code:docs/STATUS.md,code:docs/specs/phone-integration.md | A:npm --prefix server start,ClimbProbe-unsigned-ipa | S:签装需要带 HealthKit 补丁的 WatchBridge
 
 ===D:/Pi/watch-app/.github/workflows/===
-build-unsigned-ipa.yml[OV7S]: F:在 macOS 运行手表与手机 Swift 测试、导出两端排版样例并构建联包 | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/PhoneBackendTests.swift,code:watch/Tests/LayoutPreview.swift | A:workflow_dispatch,Phone-layout-preview,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:手机测试独立链接 SQLite，预览以深圳时区渲染。内外应用分别临时签名并检查健康权限
+build-unsigned-ipa.yml[OV7S]: F:执行手表录入和手机整模块 Swift 测试，渲染两端布局样例，生成 Xcode 工程及配套 IPA | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/PhoneBackendTests.swift,code:watch/Tests/LayoutPreview.swift | A:workflow_dispatch,Phone-layout-preview,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:测试失败时仍可取得设备编译诊断，但所有前置步骤通过才打包。内外两包分别临时签名并验证健康权限
 server-ci.yml[OQ7T]: F:在 Linux 运行后端类型检查、单测及独立 AOCI 门禁 | R:code:server/package.json,code:watch/Shared/DefaultGyms.swift | A:server-check,aoci-check | S:Swift 种子改动也会触发单测；校验 SHA256 后运行固定版 AOCI v0.1.1
 
 ===D:/Pi/watch-app/docs/===
@@ -141,9 +141,9 @@ StoreContracts.swift[DB7T]: F:声明训练库异常、变更事件及查询编�
 
 ===D:/Pi/watch-app/watch/iOSApp/Services/===
 BackupWorker.swift[AW7T]: F:按目标和配置代次领取待备份项、协商服务能力并按票据处理上传结果 | R:code:watch/iOSApp/Storage/PhoneStore+Backup.swift,code:watch/iOSApp/ServerSyncClient.swift | A:BackupWorker.configure,BackupWorker.run | S:未配置时不发请求。单次只运行一个循环，切换配置丢弃迟到结果，取消释放租约而不计入失败
-HealthKitHeartRateProvider.swift[IH5T]: F:按场次时间查询真实 HealthKit 心率样本并过滤、排序和去重 | R:code:watch/iOSApp/Services/HeartRateProvider.swift,code:watch/iOSApp/ViewModels/SessionDetailViewModel.swift | A:HealthKitHeartRateProvider.samples | S:空样本只表示暂无可读样本，不能推断读权限被拒绝
+HealthKitHeartRateProvider.swift[IH5T]: F:按训练时间段向 HealthKit 查询每分钟心率并按时间排序去重 | R:code:watch/iOSApp/Services/HeartRateProvider.swift,code:watch/iOSApp/AppEnvironment.swift | A:HealthKitHeartRateProvider.samples | S:过滤无效和越界数据，同刻保留较低有效值，不从空结果判断权限
 HeartRateProvider.swift[IH5T]: F:定义可替换的心率样本接口、空实现和详情读取状态 | R:code:watch/iOSApp/Services/HealthKitHeartRateProvider.swift,code:watch/iOSApp/ViewModels/SessionDetailViewModel.swift | A:HeartRateProviding,HeartRateSeriesState,EmptyHeartRateProvider | S:无样本、设备不支持与查询失败各自建模
-HighlightEngine.swift[KA5T]: F:由单场线路统计选择至多三条稳定排序的高光句 | R:code:watch/iOSApp/Services/SessionAnalytics.swift,code:watch/iOSApp/Domain/SessionAnalysis.swift | A:HighlightEngine.highlights | S:跨场通关优先，按稳定线路 ID 解平局，避免同一线路重复入选最高色带
+HighlightEngine.swift[KA5T]: F:从单场统计选择续磕、最高色带、Flash 或未完攀坚持高光并提供场次回退文案 | R:code:watch/iOSApp/Services/SessionAnalytics.swift,code:watch/iOSApp/Services/TimelineEngine.swift | A:HighlightEngine.highlights | S:先按线路 ID 排序，把数并列取首条，最多展示三项。不精确把数标明下限
 LibraryTransferService.swift[PR9L]: F:校验整库 JSON、计算合并冲突、记录导出证据并执行合并或隔离建库替换 | R:code:watch/iOSApp/Domain/LibraryTransferModels.swift,code:watch/iOSApp/Storage/PayloadCodec.swift,code:watch/iOSApp/Storage/SQLiteDatabase.swift,code:watch/iOSApp/Services/PhoneRelayEngine.swift | A:exportLibrary,verifyExport,inspectImport,restore,restoreLibrary,recordVerifiedExport | S:导入绑定预览修订且保留分叉原件。完整替换先核候选库和现役库恢复副本，检查点后关闭连接再同卷改名，重开校验失败先关句柄再回滚。回滚不可证明时保留目录
 PhoneRelayEngine.swift[KB7T]: F:从本机历史事件与迁移缺口重算待续线路和累计把数 | R:code:watch/iOSApp/Storage/PhoneStore+Relay.swift,code:watch/iOSApp/Storage/LegacyMigration.swift,code:watch/Shared/RelayLine.swift | A:PhoneRelayEngine.compute,knownTries | S:按尝试时间、开场时间、场次 ID 和原序号依次排序。忽略撤回，完攀与归档不进接力条
 SessionAnalytics.swift[KA8S]: F:计算线路去重后的训练概览、色带战绩、地形和标签画像及待续集合 | R:code:watch/iOSApp/Services/TimelineEngine.swift,code:watch/iOSApp/Services/HighlightEngine.swift,code:watch/iOSApp/Domain/SessionAnalysis.swift | A:SessionAnalytics.analyze,ordered,continuation,styleLabel,techniqueLabel | S:时间并列保留原顺序，最后有效记录决定结果。续磕和已有历史排除 Flash，跨场证据优先于同场多次尝试。把数非精确则不报均值。分析版本驱动旧摘要重建
