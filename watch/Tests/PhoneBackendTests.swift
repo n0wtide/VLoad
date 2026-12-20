@@ -3,7 +3,7 @@ import Foundation
 
 @main
 struct PhoneBackendTests {
-    static func main() async throws {
+    @MainActor static func main() async throws {
         try await PhoneStoreTests.run()
         try await LegacyMigrationTests.run()
         try await SessionEditorTests.run()
@@ -14,6 +14,9 @@ struct PhoneBackendTests {
         try await LibraryTransferTests.run()
         try await WatchBridgeTests.run()
         print("Phone backend checks passed")
+        if CommandLine.arguments.count == 2 {
+            try PhonePreview.render(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+        }
     }
 }
 
