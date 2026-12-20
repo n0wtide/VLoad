@@ -60,7 +60,23 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
     private var publication: Task<Void, Never>?
     private var publicationRequested = false
 
-    init(store: PhoneStore) { self.store = store }
+    private let installation: UUID
+    private var transferred: WatchSnapshotIdentity?
+    private var retryAfterTransferError: Task<Void, Never>?
+    private let outgoingURL = SyncDisk(folder: "VLoadiOS").root.appendingPathComponent("WatchTransfers", isDirectory: true)
+
+    init(store: PhoneStore) {
+        self.store = store
+        let key = "VLoadPhoneWatchSnapshotInstallation"
+        if let existing = UserDefaults.standard.string(forKey: key).flatMap(UUID.init(uuidString:)) {
+            installation = existing
+        } else {
+            let identity = UUID()
+            UserDefaults.standard.set(identity.uuidString, forKey: key)
+            installation = identity
+        }
+        super.init()
+    }
 
     func start() {
         guard WCSession.isSupported() else { status = "此设备不支持手表连接"; return }
@@ -95,12 +111,43 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
         let link = WCSession.default
         guard link.activationState == .activated, link.isPaired, link.isWatchAppInstalled else { return }
         let wire = WatchSyncProtocol.self
-        let context = try wire.buildPhoneContext(projects: snapshot.projects, gyms: snapshot.gyms,
-                                                 ackedSessionIds: snapshot.acknowledgedSessionIDs,
-                                                 ackedGymIds: snapshot.acknowledgedGymIDs)
-        try link.updateApplicationContext(context)
-        if context[wire.contextProblemsKey] == nil || context[wire.contextGymsLzfseKey] == nil {
-            status = "确认已发送，完整目录超过手表上下文容量"
+        let identity = WatchSnapshotIdentity(installation: installation, revision: snapshot.revision)
+        let publication = try wire.snapshotPublication(identity: identity, projects: snapshot.projects, gyms: snapshot.gyms,
+                                                       ackedSessionIDs: snapshot.acknowledgedSessionIDs,
+                                                       ackedGymIDs: snapshot.acknowledgedGymIDs)
+        try link.updateApplicationContext(publication.context)
+        var matchingTransfer = false
+        for transfer in link.outstandingFileTransfers {
+            guard let metadata = transfer.file.metadata, let queued = WatchSnapshotIdentity(context: metadata) else { continue }
+            if queued == identity { matchingTransfer = true }
+            else { transfer.cancel() }
+        }
+        guard let file = publication.file, !matchingTransfer, transferred != identity else { return }
+
+        let url = outgoingURL.appendingPathComponent("\(UUID().uuidString).snapshot")
+        try FileManager.default.createDirectory(at: outgoingURL, withIntermediateDirectories: true)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        try encoder.encode(file).write(to: url, options: .atomic)
+        link.transferFile(url, metadata: [wire.snapshotIDKey: identity.id, wire.snapshotRevisionKey: identity.revision])
+        status = "确认已发送，正在传输完整目录"
+    }
+
+    private func transferFinished(identity: WatchSnapshotIdentity, url: URL, error: Error?) {
+        if url.deletingLastPathComponent().standardizedFileURL == outgoingURL.standardizedFileURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        if error == nil {
+            transferred = identity
+        } else {
+            status = "完整目录传输待重试"
+            guard retryAfterTransferError == nil else { return }
+            retryAfterTransferError = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard let self else { return }
+                self.retryAfterTransferError = nil
+                self.retryPendingPublication()
+            }
         }
     }
 
@@ -143,6 +190,12 @@ extension WatchRelayBridge: WCSessionDelegate {
             refreshConnectionState()
             retryPendingPublication()
         }
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        guard let metadata = fileTransfer.file.metadata, let identity = WatchSnapshotIdentity(context: metadata) else { return }
+        let url = fileTransfer.file.fileURL
+        Task { @MainActor in transferFinished(identity: identity, url: url, error: error) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {

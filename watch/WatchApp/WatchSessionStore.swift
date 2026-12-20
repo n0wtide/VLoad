@@ -14,6 +14,14 @@ final class WatchSessionStore: NSObject, ObservableObject {
 
     @Published private(set) var relay: [RelayLine] = []
     @Published var recordingError: String?
+    private struct CompanionCache: Codable {
+        let inbox: WatchSnapshotInbox
+        let gyms: [GymRecord]
+        let relay: [RelayLine]
+    }
+
+    private var snapshotInbox = WatchSnapshotInbox()
+    private var companionURL: URL { disk.root.appendingPathComponent("phone-snapshot.json") }
     private var relayURL: URL { disk.root.appendingPathComponent("relay.json") }
 
     private let logger = Logger(subsystem: "com.ming9od.climbprobe.watchkitapp", category: "sync")
@@ -31,16 +39,15 @@ final class WatchSessionStore: NSObject, ObservableObject {
     override init() {
         super.init()
         do {
-            gyms = try disk.read([GymRecord].self, at: cacheURL)
+            let saved = try disk.read(CompanionCache.self, at: companionURL)
+            snapshotInbox = saved.inbox
+            gyms = saved.gyms
+            relay = saved.relay
         } catch CocoaError.fileReadNoSuchFile {
+            loadLegacyCatalogues()
         } catch {
             report(error)
-        }
-        do {
-            relay = try disk.read([RelayLine].self, at: relayURL)
-        } catch CocoaError.fileReadNoSuchFile {
-        } catch {
-            report(error)
+            loadLegacyCatalogues()
         }
         pendingGyms = disk.load(GymRecord.self, from: gymsURL, onError: report)
         pendingSessions = disk.load(QueuedWatchSession.self, from: sessionsURL, onError: report)
@@ -57,6 +64,21 @@ final class WatchSessionStore: NSObject, ObservableObject {
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
+        }
+    }
+
+    private func loadLegacyCatalogues() {
+        do {
+            gyms = try disk.read([GymRecord].self, at: cacheURL)
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+            report(error)
+        }
+        do {
+            relay = try disk.read([RelayLine].self, at: relayURL)
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+            report(error)
         }
     }
 
@@ -171,6 +193,10 @@ final class WatchSessionStore: NSObject, ObservableObject {
 
     private func receiveContext(_ context: [String: Any]) {
         let wire = WatchSyncProtocol.self
+        if context[wire.snapshotIDKey] != nil {
+            do { try receiveVersionedContext(context) } catch { report(error) }
+            return
+        }
         let ackedGyms = Set(context[wire.contextAckedGymIdsKey] as? [String] ?? [])
         let ackedSessions = Set(context[wire.contextAckedSessionIdsKey] as? [String] ?? [])
         do {
@@ -218,6 +244,80 @@ final class WatchSessionStore: NSObject, ObservableObject {
         }
     }
 
+    private func receiveVersionedContext(_ context: [String: Any]) throws {
+        let wire = WatchSyncProtocol.self
+        guard let identity = WatchSnapshotIdentity(context: context),
+              let updated = (context[wire.contextUpdatedAtKey] as? String).flatMap(VLoadDateCodec.date),
+              let requiresFile = context[wire.snapshotTransferRequiredKey] as? Bool else {
+            throw SyncInputError("手机快照缺少有效身份")
+        }
+        let inline: WatchSnapshotFile?
+        if requiresFile {
+            inline = nil
+        } else {
+            guard let gyms = context[wire.contextGymsLzfseKey] as? Data,
+                  let projects = context[wire.contextProblemsKey] as? Data else {
+                throw SyncInputError("手机快照目录不完整")
+            }
+            inline = WatchSnapshotFile(identity: identity, gymsLzfse: gyms, projectsLzfse: projects)
+        }
+
+        var nextInbox = snapshotInbox
+        let result = nextInbox.announce(identity, at: updated, inline: inline)
+        guard result.accepted else { return }
+        let ackedGyms = Set(context[wire.contextAckedGymIdsKey] as? [String] ?? [])
+        let ackedSessions = Set(context[wire.contextAckedSessionIdsKey] as? [String] ?? [])
+        let remainingGyms = pendingGyms.filter { !ackedGyms.contains($0.id) }
+        let remainingSessions = pendingSessions.filter { !ackedSessions.contains($0.id) }
+        try cacheSnapshot(result.ready, inbox: nextInbox, pendingGyms: remainingGyms, pendingSessions: remainingSessions)
+
+        let previousGymCount = pendingGyms.count
+        let previousSessionCount = pendingSessions.count
+        for gym in pendingGyms.filter({ ackedGyms.contains($0.id) }) {
+            try disk.remove(at: file(gym.id, in: gymsURL))
+            pendingGyms.removeAll { $0.id == gym.id }
+        }
+        for session in pendingSessions.filter({ ackedSessions.contains($0.id) }) {
+            if draft?.id == session.id {
+                try disk.remove(at: draftURL)
+                manualGymID = nil
+                draft = nil
+            }
+            try disk.remove(at: file(session.id, in: sessionsURL))
+            pendingSessions.removeAll { $0.id == session.id }
+        }
+
+        if requiresFile && nextInbox.applied != identity {
+            status = "等待手机传输完整岩馆与接力目录"
+        } else if previousSessionCount != pendingSessions.count {
+            status = "iPhone 已接收 \(previousSessionCount - pendingSessions.count) 场训练"
+        } else if result.ready != nil {
+            status = "已更新手机岩馆与接力目录"
+        }
+        if previousGymCount != pendingGyms.count || previousSessionCount != pendingSessions.count { retryPendingUploads() }
+    }
+
+    private func receiveSnapshotFile(_ url: URL, identity: WatchSnapshotIdentity) throws {
+        let snapshot = try PropertyListDecoder().decode(WatchSnapshotFile.self, from: Data(contentsOf: url))
+        guard snapshot.identity == identity else { throw SyncInputError("手机快照文件身份不匹配") }
+        var nextInbox = snapshotInbox
+        let match = nextInbox.receive(snapshot)
+        try cacheSnapshot(match, inbox: nextInbox, pendingGyms: pendingGyms, pendingSessions: pendingSessions)
+        if match != nil { status = "已更新手机岩馆与接力目录" }
+    }
+
+    private func cacheSnapshot(_ file: WatchSnapshotFile?, inbox: WatchSnapshotInbox, pendingGyms: [GymRecord],
+                               pendingSessions: [QueuedWatchSession]) throws {
+        let catalog = try file?.catalog()
+        let nextGyms = catalog.map { GymRecord.merging($0.gyms, with: pendingGyms) } ?? gyms
+        let nextRelay = catalog.map { RelayLine.merging($0.projects, sessions: pendingSessions.map(\.payload)) } ?? relay
+        // Both catalogues and their version become durable together before outbox cleanup.
+        try disk.write(CompanionCache(inbox: inbox, gyms: nextGyms, relay: nextRelay), at: companionURL)
+        snapshotInbox = inbox
+        gyms = nextGyms
+        relay = nextRelay
+    }
+
     private func saveDraft(_ next: ActiveClimbDraft) -> Bool {
         do {
             try disk.write(next, at: draftURL)
@@ -258,6 +358,24 @@ extension WatchSessionStore: WCSessionDelegate {
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in
             if session.isReachable { retryPendingUploads() }
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard let metadata = file.metadata, let identity = WatchSnapshotIdentity(context: metadata) else { return }
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("vload-received-\(UUID().uuidString)")
+        do {
+            // WatchConnectivity removes its temporary URL as soon as this callback returns.
+            try FileManager.default.copyItem(at: file.fileURL, to: destination)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            Task { @MainActor in report(error) }
+            return
+        }
+        Task { @MainActor in
+            defer { try? FileManager.default.removeItem(at: destination) }
+            do { try receiveSnapshotFile(destination, identity: identity) }
+            catch { report(error) }
         }
     }
 

@@ -41,5 +41,56 @@ enum WatchBridgeTests {
         _ = try await incoming.ingest(in: store)
         let next = try await store.watchSnapshot().acknowledgedSessionIDs
         check(next.first == id && next.count == 64, "SY-08 retry re-prioritizes dropped ID")
+        try oversizeSnapshot()
+    }
+
+    private static func oversizeSnapshot() throws {
+        let wire = WatchSyncProtocol.self
+        let installation = UUID()
+        let identity = WatchSnapshotIdentity(installation: installation, revision: 8)
+        let before = WatchSnapshotIdentity(installation: installation, revision: 7)
+        let after = WatchSnapshotIdentity(installation: installation, revision: 9)
+        let projects = (1...600).map { index in
+            let label = (0..<8).map { PayloadCodec.digest(Data("\(index)-\($0)".utf8)) }.joined()
+            let problem = SyncProblemInput(id: PhoneFixtures.id(index), gymId: PhoneFixtures.gym.id, gradeCode: "red",
+                                           gradeLabel: label, wallAngle: .vertical)
+            return RelayLine(problem: problem, lastAttempt: PhoneFixtures.now, priorAttempts: 1)
+        }
+        let ack = PhoneFixtures.id(9999)
+        let publication = try wire.snapshotPublication(identity: identity, projects: projects, gyms: [PhoneFixtures.gym],
+                                                       ackedSessionIDs: [ack], ackedGymIDs: [])
+        let normal = try wire.snapshotPublication(identity: after, projects: [], gyms: [PhoneFixtures.gym],
+                                                  ackedSessionIDs: [], ackedGymIDs: [])
+        let encoded = try PropertyListSerialization.data(fromPropertyList: publication.context, format: .binary, options: 0)
+        let decoded = try PropertyListSerialization.propertyList(from: encoded, options: [], format: nil) as? [String: Any]
+        check(decoded.flatMap(WatchSnapshotIdentity.init(context:)) == identity, "SY-09 snapshot survives property list bridging")
+        check(publication.context[wire.contextProblemsKey] == nil && publication.context[wire.contextGymsLzfseKey] == nil &&
+              publication.context[wire.contextAckedSessionIdsKey] as? [String] == [ack] &&
+              publication.context[wire.snapshotTransferRequiredKey] as? Bool == true, "SY-09 ACK-only overflow context")
+        check(normal.file == nil && normal.context[wire.contextProblemsKey] != nil && normal.context[wire.contextGymsLzfseKey] != nil,
+              "SY-09 normal inline path")
+        guard let file = publication.file else { preconditionFailure("SY-09 expected file fallback") }
+        let decodedFile = try PropertyListDecoder().decode(WatchSnapshotFile.self, from: PropertyListEncoder().encode(file))
+        let catalog = try decodedFile.catalog()
+        check(catalog.projects == projects && catalog.gyms == [PhoneFixtures.gym], "SY-09 complete compression round trip")
+
+        var contextFirst = WatchSnapshotInbox()
+        check(contextFirst.announce(identity, at: PhoneFixtures.now, inline: nil).ready == nil, "SY-09 retains prior catalogue while waiting")
+        check(contextFirst.receive(decodedFile) == decodedFile, "SY-09 context before file")
+        check(contextFirst.receive(decodedFile) == nil, "SY-09 duplicate file")
+        check(!contextFirst.announce(before, at: PhoneFixtures.now, inline: nil).accepted, "SY-09 stale context")
+
+        var fileFirst = WatchSnapshotInbox()
+        check(fileFirst.receive(decodedFile) == nil && fileFirst.applied == nil, "SY-09 do not apply unannounced file")
+        fileFirst = try JSONDecoder().decode(WatchSnapshotInbox.self, from: JSONEncoder().encode(fileFirst))
+        check(fileFirst.announce(identity, at: PhoneFixtures.now, inline: nil).ready == decodedFile,
+              "SY-09 staged file survives restart and matches announcement")
+        _ = fileFirst.announce(after, at: PhoneFixtures.now, inline: nil)
+        check(fileFirst.receive(decodedFile) == nil, "SY-09 superseded file")
+
+        let overlay = PhoneFixtures.payload(701, route: 601)
+        let effective = RelayLine.merging(catalog.projects, sessions: [overlay])
+        check(effective.count == projects.count + 1 && effective.contains(where: { $0.id == overlay.problems[0].id }),
+              "SY-09 still-pending local session overlays complete snapshot")
     }
 }

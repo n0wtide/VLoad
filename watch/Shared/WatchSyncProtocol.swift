@@ -16,6 +16,9 @@ public enum WatchSyncProtocol {
     public static let contextAckedSessionIdsKey = "ackedSessionIds"
     public static let contextAckedGymIdsKey = "ackedGymIds"
     public static let contextUpdatedAtKey = "updatedAt"
+    static let snapshotIDKey = "snapshotID"
+    static let snapshotRevisionKey = "snapshotRevision"
+    static let snapshotTransferRequiredKey = "snapshotTransferRequired"
     static let maximumACKs = 64
     private static let contextByteBudget = 60 * 1024
 
@@ -74,5 +77,123 @@ public enum WatchSyncProtocol {
             context.removeValue(forKey: key)
         }
         return context
+    }
+}
+
+struct WatchSnapshotIdentity: Codable, Equatable {
+    let installation: UUID
+    let revision: Int64
+
+    var id: String { "\(installation.uuidString):\(revision)" }
+
+    init(installation: UUID, revision: Int64) {
+        self.installation = installation
+        self.revision = revision
+    }
+
+    init?(context: [String: Any]) {
+        let wire = WatchSyncProtocol.self
+        guard let id = context[wire.snapshotIDKey] as? String,
+              let revision = context[wire.snapshotRevisionKey] as? Int64, revision >= 0,
+              let separator = id.firstIndex(of: ":"),
+              let installation = UUID(uuidString: String(id[..<separator])) else { return nil }
+        self.init(installation: installation, revision: revision)
+        guard self.id == id else { return nil }
+    }
+}
+
+struct WatchSnapshotFile: Codable, Equatable {
+    let identity: WatchSnapshotIdentity
+    let gymsLzfse: Data
+    let projectsLzfse: Data
+
+    func catalog() throws -> (gyms: [GymRecord], projects: [RelayLine]) {
+        try (WatchSyncProtocol.decompressGyms(gymsLzfse), WatchSyncProtocol.decompressProjects(projectsLzfse))
+    }
+}
+
+struct WatchSnapshotPublication {
+    let context: [String: Any]
+    let file: WatchSnapshotFile?
+}
+
+extension WatchSyncProtocol {
+    static func snapshotPublication(identity: WatchSnapshotIdentity, projects: [RelayLine], gyms: [GymRecord],
+                                    ackedSessionIDs: [String], ackedGymIDs: [String]) throws -> WatchSnapshotPublication {
+        let file = try WatchSnapshotFile(
+            identity: identity, gymsLzfse: compressGyms(gyms),
+            projectsLzfse: (JSONEncoder().encode(projects) as NSData).compressed(using: .lzfse) as Data
+        )
+        var context: [String: Any] = [
+            snapshotIDKey: identity.id, snapshotRevisionKey: identity.revision, snapshotTransferRequiredKey: false,
+            contextGymsLzfseKey: file.gymsLzfse, contextProblemsKey: file.projectsLzfse,
+            contextAckedSessionIdsKey: Array(ackedSessionIDs.prefix(maximumACKs)),
+            contextAckedGymIdsKey: Array(ackedGymIDs.prefix(maximumACKs)),
+            contextUpdatedAtKey: VLoadDateCodec.isoString()
+        ]
+        let encoded = try PropertyListSerialization.data(fromPropertyList: context, format: .binary, options: 0)
+        guard encoded.count > contextByteBudget else { return WatchSnapshotPublication(context: context, file: nil) }
+        context.removeValue(forKey: contextGymsLzfseKey)
+        context.removeValue(forKey: contextProblemsKey)
+        context[snapshotTransferRequiredKey] = true
+        return WatchSnapshotPublication(context: context, file: file)
+    }
+}
+
+/// Match the full file to the announced identity before changing either catalogue.
+struct WatchSnapshotInbox: Codable {
+    private(set) var announcement: WatchSnapshotIdentity?
+    private(set) var applied: WatchSnapshotIdentity?
+    private var announcedAt: Date?
+    private var retiredInstallations: [UUID] = []
+    private var waiting: [WatchSnapshotFile] = []
+
+    mutating func announce(_ next: WatchSnapshotIdentity, at date: Date,
+                           inline: WatchSnapshotFile?) -> (accepted: Bool, ready: WatchSnapshotFile?) {
+        if let previous = announcement {
+            if next.installation == previous.installation {
+                guard next.revision >= previous.revision else { return (false, nil) }
+            } else {
+                guard !retiredInstallations.contains(next.installation), date >= (announcedAt ?? .distantPast) else {
+                    return (false, nil)
+                }
+                retiredInstallations.append(previous.installation)
+            }
+        }
+        announcement = next
+        announcedAt = max(announcedAt ?? .distantPast, date)
+        let retired = Set(retiredInstallations)
+        waiting.removeAll { Self.isSuperseded($0.identity, by: next) || retired.contains($0.identity.installation) }
+        if let inline, inline.identity == next {
+            waiting.removeAll { $0.identity == next }
+            applied = next
+            return (true, inline)
+        }
+        // A repeated oversized announcement can carry new ACKs for the same durable snapshot.
+        if applied == next { return (true, nil) }
+        guard let index = waiting.firstIndex(where: { $0.identity == next }) else { return (true, nil) }
+        let file = waiting.remove(at: index)
+        applied = next
+        return (true, file)
+    }
+
+    mutating func receive(_ file: WatchSnapshotFile) -> WatchSnapshotFile? {
+        let identity = file.identity
+        guard !retiredInstallations.contains(identity.installation), identity != applied else { return nil }
+        if let announcement {
+            if Self.isSuperseded(identity, by: announcement) { return nil }
+            if announcement == identity {
+                applied = identity
+                return file
+            }
+        }
+        waiting.removeAll { $0.identity == identity }
+        waiting.append(file)
+        if waiting.count > 4 { waiting.removeFirst(waiting.count - 4) }
+        return nil
+    }
+
+    private static func isSuperseded(_ identity: WatchSnapshotIdentity, by next: WatchSnapshotIdentity) -> Bool {
+        identity.installation == next.installation && identity.revision < next.revision
     }
 }
