@@ -133,7 +133,7 @@ struct SessionAnalytics: SessionAnalyzing {
         return SessionProfile(angles: angles, styles: styles, techniques: techniques)
     }
 
-    private static func styleLabel(_ style: ClimbStyle) -> String {
+    static func styleLabel(_ style: ClimbStyle) -> String {
         switch style {
         case .coordination: return "协调"
         case .balance: return "平衡"
@@ -143,7 +143,11 @@ struct SessionAnalytics: SessionAnalyzing {
         }
     }
 
-    private static func techniqueLabel(_ technique: ClimbTechnique) -> String {
-        technique == .shoulderBack ? "肩背" : technique.rawValue
+    static func techniqueLabel(_ technique: ClimbTechnique) -> String {
+        switch technique {
+        case .shoulderBack: return "肩背"
+        case .tension: return "张力"
+        default: return technique.rawValue.capitalized
+        }
     }
 }

@@ -49,6 +49,7 @@ struct LibraryExport: Codable {
 enum ImportMode { case merge, replace }
 
 struct ImportPreview {
+    let relayCount: Int
     let counts: LibraryCounts
     let currentCounts: LibraryCounts
     let storeRevision: Int64

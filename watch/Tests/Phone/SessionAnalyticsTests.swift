@@ -13,6 +13,12 @@ enum SessionAnalyticsTests {
         let id = f.current.session.id
         let (document, baseline) = try await store.analyzeSession(id)
         let overview = baseline.overview
+        let stats = try await store.libraryStats()
+        check(stats.sessions == 2 && stats.records == 12 && stats.gyms == 18 && stats.missingRatings == 2,
+              "Library totals exclude the withdrawn entry and include all sessions")
+        check(try await store.historicalTries(problemID: PhoneFixtures.id(105)).knownCount == 5,
+              "Correction sheet counts the original four tries and this session's one")
+        check(try await store.lastSessionID(problemID: PhoneFixtures.id(105)) == id, "Latest active session for relay")
         check(f.current.attempts.count == 12 && overview.activeRecordCount == 11 && overview.distinctProblemCount == 9 &&
               overview.sentCount == 7 && overview.totalTries.knownCount == 25 && overview.unfinishedCount == 2, "AN-01 §7.9 totals")
         check(overview.flashCount == 3 && overview.continuationSentCount == 2 && overview.crossSessionSentCount == 1 &&
@@ -77,10 +83,10 @@ enum SessionAnalyticsTests {
               multiContAnalysis.timeline.last?.badges.contains(.previousSessionSend) == true,
               "P1-1 cross-session send after earlier attempt in same session")
 
-        // P2-1: Style/technique display labels match Watch UI vocabulary (keeping tension in English).
+        // Match the phone's correction controls and profile labels.
         check(baseline.profile.styles.first { $0.id == "coordination" }?.label == "协调" &&
               baseline.profile.techniques.first { $0.id == "shoulder_back" }?.label == "肩背" &&
-              baseline.profile.techniques.first { $0.id == "tension" }?.label == "tension",
+              baseline.profile.techniques.first { $0.id == "tension" }?.label == "张力",
               "P2-1 profile display labels")
 
         // Cached session_summaries must stay aligned with analyzeSession across out-of-order ingestion and prior-session edits.

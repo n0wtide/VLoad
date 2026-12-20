@@ -2,12 +2,14 @@
 import Combine
 import Foundation
 
-/// Observable compatibility surface for the existing companion screens.
+/// Forward changes from the shared view models to the three phone tabs.
 @MainActor
 final class iOSSyncCoordinator: ObservableObject {
     let environment: AppEnvironment
     @Published private(set) var error: String?
     @Published private(set) var migrationIssues: [String] = []
+    @Published private(set) var stats: LibraryStats?
+    @Published private(set) var allGyms: [GymRecord] = []
     private var observations: Set<AnyCancellable> = []
     private var listener: Task<Void, Never>?
 
@@ -45,8 +47,6 @@ final class iOSSyncCoordinator: ObservableObject {
         environment.watch.start()
         environment.backup.start()
         await refresh(.library)
-        do { migrationIssues = try await environment.store.migrationIssues() }
-        catch { self.error = error.localizedDescription }
     }
 
     deinit { listener?.cancel() }
@@ -64,18 +64,33 @@ final class iOSSyncCoordinator: ObservableObject {
             switch change {
             case .gym, .library:
                 try await environment.gyms.refresh()
+                allGyms = try await environment.store.gyms(includeArchived: true)
+                migrationIssues = try await environment.store.migrationIssues()
+                if let selected = environment.library.query.gymID, !allGyms.contains(where: { $0.id == selected }) {
+                    environment.library.query.gymID = nil
+                }
+                if let selected = environment.relay.gymID, !allGyms.contains(where: { $0.id == selected }) {
+                    environment.relay.gymID = nil
+                }
                 try await environment.relay.refresh()
             case .relay, .session(_, true):
                 try await environment.relay.refresh()
-            case .session(_, false), .backup:
+            case .session(_, false):
                 break
+            case .backup:
+                await environment.library.refresh()
+                error = environment.library.error
+                return
             }
+            try await refreshStats()
             await environment.library.refresh()
             error = environment.library.error
         } catch {
             self.error = error.localizedDescription
         }
     }
+
+    func refreshStats() async throws { stats = try await environment.store.libraryStats() }
 
     func addNewGym(name: String, template: GymColorTemplate, latitude: Double?, longitude: Double?) async throws -> GymRecord {
         try await environment.gyms.add(name: name, template: template, latitude: latitude, longitude: longitude)

@@ -6,6 +6,19 @@ extension PhoneStore {
 
     func archives() throws -> [ProblemArchive] { try database.archives() }
 
+    func relayDirectory() throws -> (lines: [RelayLine], archives: [ProblemArchive], partial: Set<String>) {
+        let sessions = try database.documents()
+        let seeds = try database.seeds()
+        let rows = PhoneRelayEngine().compute(sessions: sessions, seeds: seeds, archivedProblemIDs: [])
+        var partial = Set(seeds.map { $0.line.id.lowercased() })
+        for session in sessions {
+            for attempt in session.payload.attempts where attempt.undoneAt == nil && !TryTotal([attempt]).isExact {
+                partial.insert(attempt.problemId.lowercased())
+            }
+        }
+        return try (rows, database.archives(), partial)
+    }
+
     func archiveProblem(id: String, expectedLastAttempt: Date) throws {
         let changed = try database.transaction {
             if try database.query("SELECT 1 FROM problem_archives WHERE problem_id = ?", [.text(id)]).first != nil {

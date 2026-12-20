@@ -6,7 +6,7 @@ struct SessionCursor: Codable, Equatable {
     let id: String
 }
 
-struct SessionQuery {
+struct SessionQuery: Equatable {
     var gymID: String?
     var missingSRPEOnly = false
     var missingNotesOnly = false
@@ -22,9 +22,20 @@ struct SessionPage {
 struct SessionListItem: Identifiable {
     let id: String
     let gymID: String
-    let gymName: String
+    let gymSnapshot: GymRecord
     let startedAt: Date
     let overview: SessionOverview
     let hasNotes: Bool
     let backup: BackupState
+}
+
+struct LibraryStats {
+    let sessions: Int
+    let records: Int
+    let missingRatings: Int
+    let gyms: Int
+    let conflicts: Int
+    let verifiedAt: Date?
+    let addedSinceExport: Int?
+    let receivedAt: Date?
 }

@@ -18,20 +18,59 @@ extension PhoneStore {
         let condition = predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND ")
         let limit = min(200, max(1, query.limit))
         let rows = try database.query("""
-            SELECT s.id, s.gym_id, s.started_ms, s.has_notes, a.gym_name, a.summary_json,
+            SELECT s.id, s.gym_id, s.started_ms, s.has_notes, s.gym_snapshot_json, a.summary_json,
                    b.state, b.last_error, b.last_success_ms
             FROM sessions s JOIN session_summaries a ON s.id = a.session_id
             LEFT JOIN backup_jobs b ON b.entity_id = s.id AND b.kind = 'session' AND b.target_id = ?
             \(condition) ORDER BY s.started_ms DESC, s.id DESC LIMIT ?
             """, [.optional(backupTarget)] + bindings + [.integer(Int64(limit + 1))])
         let items = try rows.prefix(limit).map { row in
-            try SessionListItem(id: row.text("id"), gymID: row.text("gym_id"), gymName: row.text("gym_name"),
+            try SessionListItem(id: row.text("id"), gymID: row.text("gym_id"),
+                                gymSnapshot: row.decode(GymRecord.self, "gym_snapshot_json"),
                                 startedAt: Date(storeMS: row.int("started_ms")),
                                 overview: row.decode(SessionOverview.self, "summary_json"),
                                 hasNotes: row.int("has_notes") != 0, backup: backupState(row))
         }
         let next = rows.count > limit ? items.last.map { SessionCursor(startedAtMS: $0.startedAt.storeMS, id: $0.id) } : nil
         return SessionPage(items: items, nextCursor: next)
+    }
+
+    func libraryStats() throws -> LibraryStats {
+        guard let row = try database.query("""
+            SELECT COUNT(*) AS sessions, COUNT(*) - COUNT(srpe) AS missing,
+                (SELECT COUNT(*) FROM attempt_refs WHERE is_undone = 0) AS records,
+                (SELECT COUNT(*) FROM gyms WHERE id NOT IN ('upper-template','banana-template')) AS gyms,
+                (SELECT COUNT(*) FROM conflicts) AS conflicts
+            FROM sessions
+            """).first else { throw PhoneStoreError.recovery("无法读取本机训练库统计") }
+        let count = try Int(row.int("sessions"))
+        let exported = try database.meta("verified_export_sessions").flatMap(Int.init)
+        return try LibraryStats(sessions: count, records: Int(row.int("records")), missingRatings: Int(row.int("missing")),
+                                gyms: Int(row.int("gyms")), conflicts: Int(row.int("conflicts")),
+                                verifiedAt: database.meta("verified_export_at").flatMap(VLoadDateCodec.date),
+                                addedSinceExport: exported.map { max(0, count - $0) },
+                                receivedAt: database.meta("watch_received_at").flatMap(VLoadDateCodec.date))
+    }
+
+    func lastSessionID(problemID: String) throws -> String? {
+        try database.query("""
+            SELECT session_id FROM problem_refs WHERE problem_id = ? AND last_active_ms IS NOT NULL
+            ORDER BY last_active_ms DESC, session_id DESC LIMIT 1
+            """, [.text(problemID)]).first?["session_id"].string
+    }
+
+    func historicalTries(problemID: String) throws -> TryTotal {
+        let attempts = try sessions(referencing: problemID).flatMap { $0.payload.attempts }.filter {
+            $0.problemId.caseInsensitiveCompare(problemID) == .orderedSame && $0.undoneAt == nil
+        }
+        var total = TryTotal(attempts)
+        if let seed = try database.seeds().first(where: { $0.line.id.caseInsensitiveCompare(problemID) == .orderedSame }) {
+            let sum = total.knownCount.addingReportingOverflow(seed.missingTries)
+            total.knownCount = sum.overflow ? Int.max : sum.partialValue
+            if sum.overflow { total.lowerBoundRecords += 1 }
+            if seed.missingTries == 0 && attempts.isEmpty { total.unknownRecords += 1 }
+        }
+        return total
     }
 
     func session(id: String) throws -> SessionDocument {
@@ -94,10 +133,12 @@ extension PhoneStore {
                 result = .saved
             }
             try database.receipt(kind: "session", id: id)
+            try database.setMeta("watch_received_at", VLoadDateCodec.isoString(from: clock()))
             if result != .duplicate { try database.bumpRevision() }
             return result
         }
         suppressedReceipts["session"]?.remove(id.lowercased())
+        if incoming.customGym != nil { publish(.gym) }
         publish(.session(id: id, affectsRelay: true))
         return result
     }

@@ -32,6 +32,7 @@ enum PhoneStoreTests {
         check(found == [second.session.id, first.session.id, third.session.id], "DB-03 stable cursor including ties")
         let filtered = try await store.list(SessionQuery(gymID: PhoneFixtures.gym.id, missingSRPEOnly: true, missingNotesOnly: true))
         check(filtered.items.map(\.id) == [first.session.id, third.session.id], "DB-04 gym and missing fields")
+        check(filtered.items.first?.gymSnapshot == PhoneFixtures.gym, "Cards retain historical branch and grade palette")
 
         try db.executeScript("""
             CREATE TRIGGER fail_watch_receipt BEFORE INSERT ON watch_receipts

@@ -275,7 +275,10 @@ extension PhoneStore {
     func previewImport(_ body: LibraryBody) throws -> ImportPreview {
         let current = try database.libraryBody()
         let merge = try LibraryMerge(local: current, incoming: body)
-        return try ImportPreview(counts: LibraryCounts(body), currentCounts: LibraryCounts(current), storeRevision: revision(),
+        let pending = PhoneRelayEngine().compute(sessions: body.sessions, seeds: body.relaySeeds,
+                                                 archivedProblemIDs: Set(body.archives.map(\.problemID)))
+        return try ImportPreview(relayCount: pending.count, counts: LibraryCounts(body),
+                                 currentCounts: LibraryCounts(current), storeRevision: revision(),
                                  addedSessions: merge.added, identicalSessions: merge.identical, updatedSessions: merge.updated,
                                  conflictIDs: merge.conflictIDs)
     }

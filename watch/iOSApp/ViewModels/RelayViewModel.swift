@@ -6,6 +6,8 @@ import Foundation
 final class RelayViewModel: ObservableObject {
     @Published private(set) var lines: [RelayLine] = []
     @Published private(set) var archived: [ProblemArchive] = []
+    @Published private(set) var archiveDetails: [String: RelayLine] = [:]
+    @Published private(set) var partial: Set<String> = []
     @Published var gymID: String?
 
     private let store: PhoneStore
@@ -15,8 +17,18 @@ final class RelayViewModel: ObservableObject {
     var filteredLines: [RelayLine] { lines.filter { gymID == nil || $0.problem.gymId == gymID } }
 
     func refresh() async throws {
-        lines = try await store.relay()
-        archived = try await store.archives()
+        let snapshot = try await store.relayDirectory()
+        let ids = Set(snapshot.archives.map { $0.id.lowercased() })
+        lines = snapshot.lines.filter { !ids.contains($0.id.lowercased()) }
+        archived = snapshot.archives.sorted { $0.archivedAt > $1.archivedAt }
+        archiveDetails = Dictionary(uniqueKeysWithValues: snapshot.lines.filter { ids.contains($0.id.lowercased()) }
+            .map { ($0.id.lowercased(), $0) })
+        partial = snapshot.partial
+    }
+
+    func tries(_ line: RelayLine) -> String {
+        guard line.priorAttempts > 0 else { return "把数未知" }
+        return (partial.contains(line.id.lowercased()) ? "≥" : "") + "\(line.priorAttempts) 把"
     }
 
     func archive(_ line: RelayLine) async throws {
