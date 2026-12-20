@@ -44,7 +44,7 @@ enum TrainingClock {
 final class RecordingHold: ObservableObject {
     enum Phase { case idle, waiting, fired, cancelled }
     @Published private(set) var phase = Phase.idle
-    private var timer: Task<Void, Never>?
+    private(set) var timer: Task<Void, Never>?
     private var started = ContinuousClock.now
     private var duration = Duration.zero
 

@@ -20,7 +20,7 @@ struct PhoneBackendTests {
     }
 }
 
-func check(_ condition: Bool, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+func check(_ condition: Bool, _ label: String, file: StaticString = #file, line: UInt = #line) {
     precondition(condition, label, file: file, line: line)
 }
 

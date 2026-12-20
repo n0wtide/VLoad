@@ -4,7 +4,7 @@ import Foundation
 @main
 struct RecordingTests {
     static func main() async throws {
-        try await checkGestures()
+        await checkGestures()
         precondition(TrainingClock.text(0) == "00:00.00")
         precondition(TrainingClock.text(9.999) == "00:09.99")
         precondition(TrainingClock.text(2743.281) == "45:43.28")
@@ -234,7 +234,7 @@ struct RecordingTests {
     }
 
     @MainActor
-    private static func checkGestures() async throws {
+    private static func checkGestures() async {
         let hold = RecordingHold()
         precondition(RecordingHold.fraction(elapsed: .milliseconds(500), duration: .milliseconds(500)) == 1)
         // Sample the 500–600 ms window without depending on CI scheduler latency.
@@ -258,23 +258,27 @@ struct RecordingTests {
         precondition(hold.progress() == 0)
         track(.zero)
         track(small)
-        try await Task.sleep(for: .milliseconds(100))
+        guard let armed = hold.timer else { preconditionFailure("hold did not arm") }
+        await armed.value
         precondition(hold.phase == .fired && fired == 1) // still touching
         precondition(hold.progress() == 1)
         track(small)
-        try await Task.sleep(for: .milliseconds(70))
+        precondition(hold.timer == nil)
         precondition(!hold.release(.zero) && fired == 1)
 
         track(.zero)
+        guard let dragged = hold.timer else { preconditionFailure("drag did not arm") }
         track(drag)
         precondition(hold.progress() == 0)
         track(.zero)
-        try await Task.sleep(for: .milliseconds(70))
+        await dragged.value
+        precondition(dragged.isCancelled && hold.timer == nil)
         precondition(!hold.release(.zero) && fired == 1)
         track(.zero)
+        guard let interrupted = hold.timer else { preconditionFailure("interruption did not arm") }
         hold.reset() // interruption
-        try await Task.sleep(for: .milliseconds(70))
-        precondition(fired == 1 && hold.phase == .idle)
+        await interrupted.value
+        precondition(interrupted.isCancelled && fired == 1 && hold.phase == .idle)
         precondition(hold.progress() == 0)
         precondition(!RecordingSwipe.moved(CGSize(width: 11.9, height: 0)))
         precondition(RecordingSwipe.moved(CGSize(width: 12, height: 0)))
