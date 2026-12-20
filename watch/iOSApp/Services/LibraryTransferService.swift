@@ -281,7 +281,7 @@ extension PhoneStore {
     }
 
     func restoreLibrary(_ body: LibraryBody, mode: ImportMode, expectedRevision: Int64,
-                        verifyCandidate: () throws -> Void = {}) throws -> ImportReport {
+                        verifyCandidate: () throws -> Void = {}, verifyReopened: () throws -> Void = {}) throws -> ImportReport {
         guard try revision() == expectedRevision else { throw PhoneStoreError.staleRevision }
         try LibraryTransferService.validate(body)
         let current = try database.libraryBody()
@@ -301,13 +301,15 @@ extension PhoneStore {
             }
             return ImportReport(counts: LibraryCounts(merge.body), conflictIDs: merge.conflictIDs, recoveryCopy: nil)
         case .replace:
-            let recovery = try replaceLibrary(body, current: current, verifyCandidate: verifyCandidate)
+            let recovery = try replaceLibrary(body, current: current, verifyCandidate: verifyCandidate,
+                                              verifyReopened: verifyReopened)
             publish(.library)
             return ImportReport(counts: LibraryCounts(body), conflictIDs: [], recoveryCopy: recovery)
         }
     }
 
-    private func replaceLibrary(_ body: LibraryBody, current: LibraryBody, verifyCandidate: () throws -> Void) throws -> URL? {
+    private func replaceLibrary(_ body: LibraryBody, current: LibraryBody,
+                                verifyCandidate: () throws -> Void, verifyReopened: () throws -> Void) throws -> URL? {
         let files = FileManager.default
         let directory = databaseURL.deletingLastPathComponent()
         let id = UUID().uuidString
@@ -360,6 +362,7 @@ extension PhoneStore {
             swapped = true
             let opened = try SQLiteDatabase(url: databaseURL, create: false)
             try opened.verifyIntegrity()
+            try verifyReopened()
             database = opened
         } catch {
             do {

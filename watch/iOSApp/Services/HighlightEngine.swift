@@ -10,7 +10,7 @@ enum HighlightEngine {
                                            gradeCode: route?.problem.gradeCode, value: value, priority: priority, summary: summary))
         }
         if let old = ordered.first(where: { $0.sent && $0.continuation == .previousSession }) {
-            add(.continuationSend, old, old.final.effectiveAttemptCount, 5, "\(old.problem.gradeLabel) 跨场续磕通关")
+            add(.continuationSend, old, old.lastAttempt.effectiveAttemptCount, 5, "\(old.problem.gradeLabel) 跨场续磕通关")
         }
         if let highest = overview.highestSentBand,
            let route = ordered.first(where: { $0.sent && $0.band == highest && $0.problem.id != result.first?.problemID }) {

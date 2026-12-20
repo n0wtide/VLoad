@@ -5,12 +5,12 @@ struct AnalyzedProblem {
     let problem: SyncProblemInput
     let band: GradeBand?
     let attempts: [SyncAttemptInput]
-    let final: SyncAttemptInput
+    let lastAttempt: SyncAttemptInput
     let continuation: ContinuationKind
 
-    var sent: Bool { final.result == .sent }
+    var sent: Bool { lastAttempt.result == .sent }
     var flash: Bool {
-        sent && attempts.count == 1 && !final.isContinuation && final.effectiveAttemptCount == 1
+        sent && attempts.count == 1 && !lastAttempt.isContinuation && lastAttempt.effectiveAttemptCount == 1
     }
 }
 
@@ -42,10 +42,10 @@ struct SessionAnalytics: SessionAnalyzing {
         let active = ordered.filter { $0.undoneAt == nil }
         let groups = Dictionary(grouping: active, by: \.problemId)
         let problems = payload.problems.compactMap { problem -> AnalyzedProblem? in
-            guard let attempts = groups[problem.id], let final = attempts.last else { return nil }
+            guard let attempts = groups[problem.id], let lastAttempt = attempts.last else { return nil }
             return AnalyzedProblem(problem: problem, band: bands.first { $0.code == problem.gradeCode },
-                                   attempts: attempts, final: final,
-                                   continuation: Self.continuation(final, hasEarlierInSession: attempts.count > 1,
+                                   attempts: attempts, lastAttempt: lastAttempt,
+                                   continuation: Self.continuation(lastAttempt, hasEarlierInSession: attempts.count > 1,
                                                                    earlierAttempt: earlierAttempts[problem.id]))
         }
         let sent = problems.filter(\.sent)
@@ -59,7 +59,7 @@ struct SessionAnalytics: SessionAnalyzing {
             warmupSec: session.warmupDurationSec, mainTrainingSec: main,
             activeRecordCount: active.count, distinctProblemCount: problems.count,
             sentCount: sent.count, flashCount: sent.filter(\.flash).count,
-            continuationSentCount: sent.filter { $0.final.isContinuation }.count,
+            continuationSentCount: sent.filter { $0.lastAttempt.isContinuation }.count,
             crossSessionSentCount: sent.filter { $0.continuation == .previousSession }.count,
             unfinishedCount: problems.count - sent.count, totalTries: tries, highestSentBand: highest,
             avgHr: session.avgHr, maxHr: session.maxHr, activeKcal: session.activeKcal, hrZones: session.hrZones, srpe: session.srpe
@@ -104,7 +104,7 @@ struct SessionAnalytics: SessionAnalyzing {
         let sentTries = TryTotal(sent.flatMap(\.attempts))
         return GradeBandStats(
             band: band, flashCount: flash, otherSentCount: sent.count - flash,
-            continuationSentCount: sent.filter { $0.final.isContinuation }.count,
+            continuationSentCount: sent.filter { $0.lastAttempt.isContinuation }.count,
             unfinishedCount: problems.count - sent.count, tries: tries,
             averageTriesPerProblem: tries.isExact && !problems.isEmpty ? Double(tries.knownCount) / Double(problems.count) : nil,
             averageTriesPerSend: sentTries.isExact && !sent.isEmpty ? Double(sentTries.knownCount) / Double(sent.count) : nil
