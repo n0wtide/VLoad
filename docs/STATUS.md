@@ -12,7 +12,8 @@
 - iPhone 将训练、历史岩馆色标、尝试纠错与归档写入本机 SQLite。训练可靠入库后向 Watch 发回执，接力条由本机历史计算。
 - 首次打开时迁移原 JSON 队列，旧文件保留在 `VLoadiOS`。迁移报告位于 `VLoadiOS/MigrationReports`，导入异常可在训练列表查看。
 - 整库 JSON 可从文件 App 导出和恢复。Windows 副本备份默认关闭，原服务地址保留。旧版 Windows 有并发版本覆盖窗口，支持范围以服务端能力为准。
-- Xcode CI 增加纯 Swift 手机后端测试，包含 SQLite 事务、旧数据迁移、迟到回执、整库替换恢复和大快照乱序到达。macOS 测试、IPA 构建及配对真机结果待记录。验收依据见 [Phone-First 蓝图](specs/phase1-ios-phone-first.md)。
+- [Xcode 16.4 构建 79b7f01](https://github.com/n0wtide/VLoad/actions/runs/50596717241) 已通过手表录入、手机规则测试、两端布局渲染与 Release 编译。已复核手机 320 和 393 点组件预览、手表布局、包内双端标识、HealthKit 权限及训练后台模式。[服务端与索引 CI](https://github.com/n0wtide/VLoad/actions/runs/50596721071) 通过类型检查、10 项 Vitest 和 AOCI。
+- 自签用 `ClimbProbe-unsigned.ipa` 的 SHA-256 为 `ad923aa62209ae4fce5e921e099395411ffdcd8753a31ce7da115341281cc597`。本地回读与打包日志一致。验收依据见 [Phone-First 蓝图](specs/phase1-ios-phone-first.md) 与[本次审核](specs/phone-integration.md)。配对真机尚待复测。
 
 ## Watch 训练与收尾
 
