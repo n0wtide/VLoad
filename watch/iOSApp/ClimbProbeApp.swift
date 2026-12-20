@@ -25,6 +25,7 @@ struct ClimbProbeApp: App {
                     ProgressView("正在打开本机训练库")
                 }
             }
+            .preferredColorScheme(.dark)
             .task { if sync == nil && recoveryError == nil { await open() } }
         }
     }
@@ -32,8 +33,8 @@ struct ClimbProbeApp: App {
     private func open() async {
         do {
             let environment = try await AppEnvironment.open()
-            sync = iOSSyncCoordinator(environment: environment)
             location.updateGyms(try await environment.store.gyms())
+            sync = iOSSyncCoordinator(environment: environment)
             recoveryError = nil
         } catch {
             recoveryError = error.localizedDescription

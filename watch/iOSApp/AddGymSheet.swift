@@ -82,13 +82,21 @@ struct GymDirectoryView: View {
     @ObservedObject var location: iOSLocationHelper
     @State private var status: String?
     @State private var calibratingID: String?
+    @State private var adding = false
+    @State private var pendingArchive: GymRecord?
 
     var body: some View {
         List {
             if let status { Text(status).font(.footnote) }
+            if location.authorization == .notDetermined {
+                Button("允许定位") { location.requestPermission() }
+            }
+            if let match = location.currentMatch {
+                Label(match.gym.displayTitle, systemImage: "location.fill").foregroundStyle(Ink.accent)
+            }
             ForEach(sync.gyms.filter(\.isWorkoutGym)) { gym in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(gym.name).font(.headline)
+                    Text(gym.displayTitle).font(.headline)
                     Text(gym.coordinateText).font(.footnote.monospacedDigit())
                     GymBandPreview(bands: gym.sortedGradeBands)
                     Button("用当前定位校准坐标") {
@@ -98,9 +106,46 @@ struct GymDirectoryView: View {
                     .disabled(!location.isAuthorized || calibratingID != nil)
                 }
                 .padding(.vertical, 4)
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("停用") { pendingArchive = gym }.tint(.orange)
+                }
+            }
+            let active = Set(sync.gyms.map(\.id))
+            let disabled = sync.allGyms.filter { $0.isWorkoutGym && !active.contains($0.id) }
+            if !disabled.isEmpty {
+                Section("已停用") {
+                    ForEach(disabled) { gym in
+                        HStack {
+                            Text(gym.displayTitle)
+                            Spacer()
+                            Button("启用") { setArchived(gym, false) }
+                        }
+                    }
+                }
             }
         }
-        .navigationTitle("全部岩馆")
+        .navigationTitle("岩馆管理").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    if location.isAuthorized { location.locateOnce(gyms: sync.gyms) }
+                    adding = true
+                } label: { Label("添加岩馆", systemImage: "plus") }
+            }
+        }
+        .sheet(isPresented: $adding) {
+            AddGymSheet(location: location) { name, template, coordinate in
+                _ = try await sync.addNewGym(name: name, template: template,
+                                             latitude: coordinate?.latitude, longitude: coordinate?.longitude)
+            }
+        }
+        .confirmationDialog("停用后保留历史，手表将不再显示该馆。",
+                            isPresented: Binding(get: { pendingArchive != nil }, set: { if !$0 { pendingArchive = nil } }),
+                            titleVisibility: .visible, presenting: pendingArchive) { gym in
+            Button("停用岩馆", role: .destructive) { setArchived(gym, true) }
+        }
         .onChange(of: location.state) { state in
             guard let gymID = calibratingID, state != .locating else { return }
             calibratingID = nil
@@ -120,6 +165,13 @@ struct GymDirectoryView: View {
                     status = error.localizedDescription
                 }
             }
+        }
+    }
+
+    private func setArchived(_ gym: GymRecord, _ archived: Bool) {
+        Task {
+            do { try await sync.environment.gyms.setArchived(gym.id, archived: archived) }
+            catch { status = error.localizedDescription }
         }
     }
 }
