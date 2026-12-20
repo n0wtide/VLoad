@@ -154,9 +154,11 @@ ClimbAttemptRecord ────┤
 
 ### 5.1 整体三段式离线优先同步链路
 
+v0.1.0 的训练主库在 iPhone SQLite，可靠入库后回执给手表，跨场待续也从手机计算。Windows 仅作可选副本，默认关闭。下图保留长期规划，热身、媒体与负荷分析不在当前交付范围。现役契约见[手机端规格](specs/phase1-ios-phone-first.md)。
+
 ```text
 [Apple Watch 采集端] ──WatchConnectivity──► [iPhone 宿主端] ──局域网 / HTTP──► [Windows 本机后端 + SQLite]
-  - HKWorkoutSession 霸屏采心率              - 本地持久化暂存队列（防断网丢数）   - TypeScript + Hono + SQLite
+  - HKWorkoutSession 霸屏采心率              - 本机训练库与备份队列              - TypeScript + Hono + SQLite
   - 热身页（5条进度条+流动粒子）               - 读取同包 HealthKit 补充指标        - 幂等去重 + Schema 迁移 + Vitest
   - 表冠切背景色 + 双页4点即时保存             - 爬后 sRPE 收尾 / 挂载照片视频      - Web 复盘看板 + 负荷分析引擎
 ```
@@ -196,7 +198,7 @@ ClimbAttemptRecord ────┤
 
 ## 七、分阶段推进路线图与项目管理体系
 
-### Phase 0：最小技术风险探针（核心闭环已于 2026-12-02 通过，AC-4 待 2026-12-09 顺手验）
+### Phase 0：最小技术风险探针（核心闭环已于 2026-12-02 通过，AC-4 结果待核实）
 - **只做一件事**：按 [phase0-probe.md](./specs/phase0-probe.md) 验证 `GitHub Actions macOS 编译未签名 IPA → WatchBridge 免费账号装入 Apple Watch SE → 读最近心率 + 30s HKWorkoutSession 霸屏写入健康 → 7 天覆盖重签`。
 - **结论**：2026-12-02 已在真机通过 AC-1 ~ AC-3，手表主路线确立；AC-4 于 2026-12-09 顺手核验，当前直接启动 Phase 1。
 
@@ -213,4 +215,4 @@ ClimbAttemptRecord ────┤
 
 ### 定稿项目管理体系（GitHub CI + `/neat` + `AOCI` + 4 条极简习惯）
 1. **工具分工**：**GitHub CI** 守编译/测试/索引门禁；**`/neat`** 对齐顶层文档、运行态与清场；**`AOCI`**（Phase 1 起）管代码与数据库结构索引。
-2. **4 条个人与 AI 铁律**：① 先切薄片写简短规格再动手，新想法一律丢 `docs/BACKLOG.md`；② 主干常绿 + 短分支 + Conventional Commits 原子提交 + 里程碑打 Tag；③ CI 卡门 + 手表端真机手测；④ 收尾跑 `/neat`，每完结一个 Phase 写 3 句轻量复盘（去掉单独 ADR 目录，重要选型在规格或 Commit 说明两句即可）。
+2. **4 条个人与 AI 铁律**：① 先切薄片写简短规格再动手，新想法一律丢 `docs/BACKLOG.md`；② 主干常绿 + 短分支 + Conventional Commits 原子提交 + 里程碑打 Tag；③ CI 卡门 + 手表端真机手测；④ 按 [协作宪章](../AGENTS.md) 使用 `/neat` 并写 Phase 复盘（去掉单独 ADR 目录，重要选型在规格或 Commit 说明两句即可）。

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T09:36:27Z",
-  "updated_at": "2026-12-20T07:39:50Z",
+  "updated_at": "2026-12-20T09:51:49Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -29,21 +29,21 @@
     },
     "AGENTS.md": {
       "role": "index",
-      "sha256": "bf06d6d6b456a802f613483b3fe3a4a5487546824ef5f14dbf6b63ea80a5c6b0",
-      "size": 15302,
-      "normalized_sha256": "bf06d6d6b456a802f613483b3fe3a4a5487546824ef5f14dbf6b63ea80a5c6b0"
+      "sha256": "9e07ef83d6df7a4c3bb85c543a348230b28f1f6e3259f3e4abf469eb0777c931",
+      "size": 15619,
+      "normalized_sha256": "9e07ef83d6df7a4c3bb85c543a348230b28f1f6e3259f3e4abf469eb0777c931"
     },
     "README.md": {
       "role": "index",
-      "sha256": "3b32b4ffcf7df1bcd56a0927a90a56bc4277c1e3482682f0fd8aa3b84efe00ab",
-      "size": 3247,
-      "normalized_sha256": "eb5b491d4cf967cd6a59e2fb3e01a6d0d8706be895543529c759bfb2d6f678f3"
+      "sha256": "29718126492d246d80d6c1b485c77d3901b8e91d307ee8d693c232d95f5e4967",
+      "size": 3278,
+      "normalized_sha256": "29718126492d246d80d6c1b485c77d3901b8e91d307ee8d693c232d95f5e4967"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "e853360d869941d292c96b3115a238623f7ac17e1fa35cd91b2bd3fbff5b5c4a",
-      "size": 52017,
-      "normalized_sha256": "e853360d869941d292c96b3115a238623f7ac17e1fa35cd91b2bd3fbff5b5c4a"
+      "sha256": "c68f25df85a4e7734b1f0203f0baa9679ef47ea8755f2fe8fa9fea0ffeb6fca5",
+      "size": 52088,
+      "normalized_sha256": "c68f25df85a4e7734b1f0203f0baa9679ef47ea8755f2fe8fa9fea0ffeb6fca5"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -59,27 +59,33 @@
     },
     "docs/BACKLOG.md": {
       "role": "index",
-      "sha256": "9e7649427d6c92abd19917c9fc8d2aa2b21f9f2465043e902f5e3f5fa09f6c01",
-      "size": 3166,
-      "normalized_sha256": "9e7649427d6c92abd19917c9fc8d2aa2b21f9f2465043e902f5e3f5fa09f6c01"
+      "sha256": "a92f6bfc301a61891d584a420070d7afc26e8216ffdcb3b19c782e3e093f2c18",
+      "size": 3568,
+      "normalized_sha256": "a92f6bfc301a61891d584a420070d7afc26e8216ffdcb3b19c782e3e093f2c18"
     },
     "docs/STATUS.md": {
       "role": "index",
-      "sha256": "c779dadb42831b0b5958d16f8f9e53f3add6fa0fe93dc7bd248360ad780efb25",
-      "size": 7994,
-      "normalized_sha256": "989490c512cd255d8d4ef5bec03c2c1164835e3b26018f861eab5ff4fdff3c16"
+      "sha256": "660aeab7ecff364948c7fcec26af99c059858b4dacf4a03dce4d38b878215aa7",
+      "size": 6644,
+      "normalized_sha256": "660aeab7ecff364948c7fcec26af99c059858b4dacf4a03dce4d38b878215aa7"
     },
     "docs/architecture-skeleton.md": {
       "role": "index",
-      "sha256": "eb7519c871f41ca16f9b0d93672248d583ee15eed15db97f98742f90f4cb042b",
-      "size": 20103,
-      "normalized_sha256": "eb7519c871f41ca16f9b0d93672248d583ee15eed15db97f98742f90f4cb042b"
+      "sha256": "c97abffd73f7357b98613b9af729f3d61bf3b3f260253c748d0ca3b6a6408bc2",
+      "size": 20397,
+      "normalized_sha256": "c97abffd73f7357b98613b9af729f3d61bf3b3f260253c748d0ca3b6a6408bc2"
     },
     "docs/retro/phase0.md": {
       "role": "index",
       "sha256": "41de489f47bedbbacb61120c548b01c4a8661a30ec85ac9e5c1dfd56640a1fab",
       "size": 923,
       "normalized_sha256": "41de489f47bedbbacb61120c548b01c4a8661a30ec85ac9e5c1dfd56640a1fab"
+    },
+    "docs/retro/phase1-slice3.md": {
+      "role": "index",
+      "sha256": "99f968d384c484c88b00e7536172235960210b52d58aa37d5365c34d34c54186",
+      "size": 377,
+      "normalized_sha256": "99f968d384c484c88b00e7536172235960210b52d58aa37d5365c34d34c54186"
     },
     "docs/specs/phase0-probe.md": {
       "role": "index",
@@ -113,15 +119,15 @@
     },
     "docs/specs/phase1-slice3-ui.md": {
       "role": "index",
-      "sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130",
-      "size": 10907,
-      "normalized_sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130"
+      "sha256": "ee024b7f3e0e6fba18307e69095e042c421647c04dfa283ddbc0c207edf41e37",
+      "size": 11227,
+      "normalized_sha256": "ee024b7f3e0e6fba18307e69095e042c421647c04dfa283ddbc0c207edf41e37"
     },
     "docs/specs/phone-integration.md": {
       "role": "index",
-      "sha256": "186503001addeff705f11cb41bc0571e9a114e8b2114a5b64f12766b31358561",
-      "size": 3099,
-      "normalized_sha256": "186503001addeff705f11cb41bc0571e9a114e8b2114a5b64f12766b31358561"
+      "sha256": "603cf1d5f9d520da94a630e97babb57646e35e28d70fbbd789ad5f3fa6f8131b",
+      "size": 3496,
+      "normalized_sha256": "603cf1d5f9d520da94a630e97babb57646e35e28d70fbbd789ad5f3fa6f8131b"
     },
     "docs/specs/watch-training.md": {
       "role": "index",

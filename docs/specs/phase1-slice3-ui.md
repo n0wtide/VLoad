@@ -65,8 +65,10 @@
 
 ## 3. 验收标准（AC）
 
-- [ ] **AC-1（后端与类型门禁全绿）**：`GET /api/problems`、跨场次续磕与 `sRPE` 原位更新/清空的 Vitest 单测全部通过；`tsc --noEmit` 0 错误；`Server & AOCI CI` 与 `Build Unsigned Watch Companion IPA` 双端 CI 全绿。
+2026-12-20 用户确认配套包真机实测通过。下列为早期目标，未逐项回报的保留未勾选。现行续磕由 iPhone 本机库计算，超限目录走文件传输，Windows 备份默认关闭，详见[集成规格](phone-integration.md)和[使用状态](../STATUS.md)。
+
+- [x] **AC-1（后端与类型门禁全绿）**：`GET /api/problems`、跨场次续磕与 `sRPE` 原位更新/清空的 Vitest 单测全部通过；`tsc --noEmit` 0 错误；`Server & AOCI CI` 与 `Build Unsigned Watch Companion IPA` 双端 CI 全绿。
 - [ ] **AC-2（Watch 4 页无顶栏交互与动态状态位可用）**：Apple Watch SE 真机支持纯黑基底 + `GradeAmbientBackground` 难度色微光、无顶栏左右对称动态状态位跨页无缝承接（含 `0.18s` 淡变与 `0.35s` 双选回弹脉冲）、表冠唯一切难度、左 5 仰角 × 右高频 5 键 + 长按 4 原位扩展、分色已过数与可逆撤销、嗑线计数与结算、超时自动归位与结束确认防误触。Double Tap 和 AOD 在支持的设备上另验。
 - [ ] **AC-3（跨场次主屏续磕闭环通畅）**：第 1 场记录未完攀线路并同步后，第 2 场在 Watch 训练主屏底部通过表冠滚动续磕队列可见该线（按本场置顶→最近尝试相对时间排序），点选后锁定色标与仰角进 Page 1 选 `1把` 完攀，状态更新为已完攀且核对页 `/` 展示 `1把(续)`。
 - [ ] **AC-4（iPhone 爬后收尾卡、旧线归档与 sRPE 同步）**：在 iPhone 支持未完攀旧线左滑归档为 `archived`，并对同步场次填写 sRPE（1–10）及伤痛备注后自动/一键重推 Windows 后端，不产生重复记录且 `/` 核对页完整展示最新 `sRPE` 与备注。
-- [ ] **AC-5（收尾归档与里程碑 `v0.1.0`）**：真机上墙测试通过后合并 `main`，打 `v0.1.0` Tag，运行 `/neat` 与 AOCI 维护，并在 `docs/retro/` 记录 Phase 1 复盘。
+- [x] **AC-5（收尾归档与里程碑 `v0.1.0`）**：真机上墙测试通过后合并 `main`，打 `v0.1.0` Tag，运行 `/neat` 与 AOCI 维护，并在 `docs/retro/` 记录[本切片复盘](../retro/phase1-slice3.md)。

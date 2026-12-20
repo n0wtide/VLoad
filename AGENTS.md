@@ -1,19 +1,19 @@
 # AGENTS.md — 项目协作宪章
 
 ## 定位与技术栈
-- **项目**：纯自用抱石数据采集与负荷管理系统（当前：`Phase 1` Slice 1–2 已验收合并 `main`，进入 **Slice 3**；Phase 0 AC-4 待 2026-12-09 顺手验）。
+- **项目**：纯自用抱石数据采集与负荷管理系统。现役版本与验收范围见 [项目状态](docs/STATUS.md)。
 - **技术栈**：采集端 `SwiftUI + HealthKit + WatchConnectivity + CoreLocation`（Watch + Companion iOS）；本机后端与核对页 `TypeScript + Node.js 24 + Hono + node:sqlite + Zod + Vitest`（已启用）。
 
 ## 工程治理分工（不重复干活）
-- **GitHub CI**：自动化构建未签名 IPA、运行单测/类型检查、校验索引新鲜度。
-- **`/neat`（neat-freak）**：收尾对齐顶层文档（`README`/`AGENTS.md`/specs）、运行态与会话残留清场。
+- **GitHub CI**：自动化构建未签名 IPA、运行单测/类型检查、校验索引新鲜度。提交后每 5 分钟查看一次运行状态。
+- **`/neat`（neat-freak）**：按第 4 条开展交付收尾，核对顶层文档（`README`/`AGENTS.md`/specs）、运行态与会话残留。
 - **`AOCI`**（`v0.1.1` 已启用）：维护代码与数据库 Schema 机器索引；不在 `README.md` 手抄文件目录树。
 
 ## 4 条核心铁律
 1. **先切片定界再动手**：开工前先写简短规格（做什么、不做啥、怎么验收），冒出的新想法一律丢进 `docs/BACKLOG.md`，严禁中途插队。
 2. **规范 Git 纪律**：`main` 永远保持可构建/测试全绿；按 Conventional Commits（`feat/fix/docs/test/ci/chore`）小步原子提交；较大改动拉短分支，合并前亲自扫一遍 `git diff`；里程碑打 Tag。
 3. **自动门禁 + 真机手测**：构建、单测与类型检查交给 CI 卡门；涉及手表交互、镁粉误触与 `HKWorkoutSession` 霸屏的改动必须真机实测通过。
-4. **收尾跑 `/neat`，阶段写 3 句复盘**：每个切片/阶段收尾运行 `/neat` 对齐文档与清场；每完结一个 Phase 在 `docs/retro/` 写 3 句复盘（最顺的事 / 可避免的坑 / 下阶段微调一条规则）。
+4. **交付收尾跑 `/neat`，Phase 结束写 3 句复盘**：仅在切片正式验收、发布归档或用户明确点名时运行 `/neat`。日常小改核对本次 `git diff` 和直接受影响的文档。同一次交付同时结束切片和 Phase 时，合并做一次收尾。每完结一个 Phase，在 `docs/retro/` 写 3 句复盘（最顺的事 / 可避免的坑 / 下阶段微调一条规则）。
 
 ## Definition of Done (DoD)
 - [ ] 对应切片规格中的验收标准（AC）全部达成（含真机实测或自动化测试证据）。
@@ -44,29 +44,26 @@ Entry 的语义必须来自模型对真实证据的理解。不得仅依据路�
 ### 最小使用入口
 
 - `aoci_rules`：取得当前AOCI版本的会话运行合同。
-- `aoci_overview`：建立或恢复本仓库的完整认知。
+- `aoci_overview`：用 `check_only=true` 查看认知状态，或按任务需要读取指定范围或完整索引。
 - `aoci_maintain`：受管理对象达到最终稳定状态后检查认知是否需要维护。
 - `aoci_update_entry`：提交与当前证据和源码摘要绑定的完整语义更新批次。
 - `aoci_report`：仅当当前布局和工具状态支持时，在证据不足、无法可靠生成语义时登记待办，不猜写。
 
 其他MCP工具、CLI命令、参数和专项流程，以当前工具说明、Guide和 `--help` 返回内容为准，不在本文件中重复完整手册。
 
-本区块只规定仓库接入、认知使用和收尾原则。`aoci_rules` 承载当前会话合同，Guide实时输出承载当前Plan的执行顺序与停点，工具Schema、Spec和Validator承载机器结构与判据；Prompt、Description、README和静态文档不能覆盖这些机器事实。
+本区块只规定仓库接入、认知使用和收尾原则。下节规定本仓库何时请求认知正文，优先于 `aoci_rules` 中通用的会话预读和压缩重载安排。`aoci_rules` 承载当前会话合同，Guide实时输出承载当前Plan的执行顺序与停点，工具Schema、Spec和Validator承载机器结构与判据；Prompt、Description、README和静态文档不能覆盖这些机器事实。
 
 ### 建立、生成和恢复认知
 
-1. 每个新的 Agent Run 开始时，应先判断：
+1. 新会话或 Agent Run 从当前任务需要的证据开始。范围明确的问答、文档修改、局部排查或实现可直接使用相关源码、测试和规格，按需查询 AOCI 的指定范围或条目。仅会话开始不触发 AOCI 预读。需要使用 AOCI 且当前会话合同不可用时，调用一次 `aoci_rules`。
 
-   - 本仓库是否已经存在可用的完整AOCI索引；
-   - 当前上下文中是否已有与本仓库根、当前索引版本和当前AOCI服务相匹配，并且模型仍可可靠使用的完整仓库认知。
+   已有与当前仓库根、索引版本、AOCI 服务和所需范围匹配的可靠认知时，直接复用。只有当前任务确实依赖全局架构、跨模块契约或仓库级影响判断，且现有可靠认知及局部证据不足时，才按需请求完整 Whole-Index。用户明确要求全量读取时，执行完整交付流程。
 
-2. 仓库已经存在可用的完整索引，但当前Run没有可靠完整认知时，先调用 `aoci_rules`，再调用 `aoci_overview`。
+2. 从已知 Host 上下文压缩恢复时（包括宿主注入的压缩摘要），此前的完整认知视为不可靠。压缩 handoff 只保留安全续接所需的 receipt 身份、未完成 write 或 Recovery 状态、当前任务断点及检查点续接信息。正式 Whole-Index、Overview Header、Entry、Chunk、Challenge 和 Attestation 正文均不得复制或摘要进 handoff。
 
-   完整认知仍可靠时直接复用。局部不确定本身不要求机械重读系统全貌。
+   对每次已知压缩，先用新的 `refresh_event_id` 调用 `aoci_overview(check_only=true, refresh_reasons=["context_compaction"])` 一次，读取紧凑的认知与治理状态。该检查不恢复完整认知，也不触发分块读取或 Attestation。局部证据足够时，直接继续基于证据的任务。仅在符合第 1 条的全量读取条件时，才用同一 `refresh_event_id` 请求普通完整 Overview。已知发生压缩时不得使用认知 probe 恢复认知。
 
-   本Run从已知Host上下文压缩恢复时（包括宿主注入的压缩摘要），必须把此前模型认知视为不可靠。压缩handoff不得保留或摘要正式Whole-Index，也不得保留或摘要任何Overview Header、Entry、Chunk、Challenge或Attestation正文；只能保留安全续接所需的receipt身份、未完成write或Recovery状态，以及立即重载指令。复制进handoff的Whole-Index语义或receipt不能证明恢复后模型的当前认知可靠。若当前上下文已无法可靠保留运行合同，先调用 `aoci_rules`。继续业务任务前，使用 `refresh_reasons=["context_compaction"]` 和新的 `refresh_event_id` 调用普通完整Whole-Index `aoci_overview`（不设置 `check_only` 或设为false）；不得使用 `check_only` 或认知probe。原样跟随每个 `next_cursor` 直到 `completed=true`，确认交付，并且只基于新交付正文提交一次Attestation。完成这次新的完整传输后，即使Attestation为partial或fail也消费该generation，并按既有合同继续source-bound任务，不再自动调用第二次Overview。
-
-   AOCI可以针对 `context_compaction`、项目 `cognition_refresh_threshold` 下的机器 `semantic_threshold` 或主要 `phase_transition` 提供checkpoint与认知状态事实。只需要这些紧凑事实时使用 `check_only=true`；这些事实只向Agent提供建议，不替模型决定是否需要系统全貌。
+   `context_compaction`、项目 `cognition_refresh_threshold` 下的机器 `semantic_threshold` 和主要 `phase_transition` 都可通过 `check_only=true` 获取 checkpoint 状态。刷新建议用于判断下一步，是否读取正文由当前任务的证据需求决定。实际执行写入或维护时，仍须遵守已报告的 Dirty、Stale、Recovery 和其他治理状态。
 
    Agent显式调用普通 `aoci_overview`（未设置 `check_only` 或为false）时，只要能形成一致的CognitionSet，AOCI必须完整交付请求scope。不得因为已有receipt、阈值未达到或没有待处理刷新原因而抑制正文。正式认知Dirty或Stale时仍交付正文，但必须标记不可靠。存在未决恢复或无法形成一致snapshot时失败关闭，不返回混合正文。
 
@@ -88,10 +85,10 @@ Entry 的语义必须来自模型对真实证据的理解。不得仅依据路�
 
 4. 在长程任务中，模型负责保留当前认知收据并正确使用刷新门禁：
 
-   - Host报告上下文压缩或模型已知系统全貌丢失时，执行上述强制 `context_compaction` 重载规则；AOCI不能自行推断Host事件；
+   - Host 报告上下文压缩时，按第 2 条先做一次 `context_compaction` 检查点；AOCI 不能自行推断 Host 事件；
    - 进入真正的主要阶段时声明 `phase_transition`，不得把函数、测试运行或小步骤当作阶段；
    - 在有用的稳定检查点通过 `check_only=true` 取得机器语义计数；
-   - 除已知压缩的强制重载外，由Agent判断当前任务是否需要再次显式获取指定scope或完整Overview；
+   - 按第 1 条结合当前任务和已有证据，决定是否读取指定范围或完整 Overview；
    - 在维护和对齐完成前，保留AOCI报告的Dirty或Stale可靠性状态。
 
 ### 任务收尾与认知维护

@@ -3,6 +3,7 @@
 > **规则**：当前 Phase 推进过程中冒出的任何新想法、美化或扩展能力，一律先登记在这里，**严禁中途插队**进当前正在实现的垂直切片。
 
 ## Phase 1 待办
+- [ ] **迁移后 Watch 迟到补传可能重复累计把数**。旧快照已有 8 把，其中 3 把的场次迁移后才首次送达，待续与历史累计应仍为 8 把。核对 PhoneStore 收件与整库合并的差异，仅在首次写入快照边界内的历史时抵扣缺口。覆盖同一时刻、重复投递、撤回恢复及边界之后新增把数，无法确定归属时提示核对。
 - [x] 真机验收已实现的 `HKWorkoutSession` 结束时序，核对苹果健康写入、同步指标及错误回调。（Slice 2 已于 2026-12-02 在 Watch SE 真机通过 `47s` 验证）
 - [x] 启用 `AOCI`（AI-Oriented Cognition Infrastructure）索引代码与数据库 Schema，并在 CI 加入新鲜度检查（`v0.1.1` 已启用并接入 `server-ci.yml`；SQLite DDL `server/migrations/0001_init.sql` 已索引于 `aoci.code.txt`）
 - [x] 初始化 TypeScript + Node.js + Hono + SQLite + Vitest 本机后端与数据库迁移框架

@@ -3,30 +3,31 @@
 ===D:/Pi/watch-app/===
 .gitattributes[FR5T]: F:统一 Git 文本检出的行尾以稳定 AOCI 源码摘要 | R:code:.github/workflows/server-ci.yml | A:* text=auto eol=lf | S:AOCI 基线绑定原始字节，Windows autocrlf 改写会造成跨平台全树过期
 .gitignore[FC4T]: F:排除 Xcode 和 Node 构建产物、本机数据库、环境文件及机器绑定的 Codex 配置 | R:code:server/src/index.ts,code:watch/project.yml | A:- | S:-
-AGENTS.md[SG7S]: F:规定切片定界、Git 与 CI 分工、真机验收以及现役采集端和本机后端的 AOCI 治理 | R:code:docs/STATUS.md,code:docs/BACKLOG.md,code:.github/workflows/server-ci.yml | A:切片 DoD,四条协作铁律,AOCI 认知恢复与批次维护 | S:Host 压缩后重传完整索引并仅提交一次认知证明；更新须绑定机器候选和源码摘要；手表交互、镁粉误触与训练霸屏改动须真机验收
-README.md[SG4T]: F:介绍手表采集、手机本地复盘、可选电脑备份和自签安装入口 | R:code:docs/STATUS.md,code:docs/specs/phone-integration.md | A:npm --prefix server start,ClimbProbe-unsigned-ipa | S:签装需要带 HealthKit 补丁的 WatchBridge
+AGENTS.md[SG7S]: F:规定项目协作边界、验收证据、Git 纪律与认知维护流程 | R:code:docs/STATUS.md,code:docs/BACKLOG.md,code:.github/workflows/server-ci.yml | A:四条核心铁律,切片 DoD,AOCI 认知与维护 | S:压缩后先检查认知状态，按任务决定读取范围。每五分钟查看一次 CI。正式验收、发布归档或点名才运行 /neat，手表交互改动须真机验证
+README.md[SG4T]: F:引导用户从手表采集、手机复盘到可选备份，提供构建与签装入口 | R:code:docs/STATUS.md,code:docs/specs/phone-integration.md | A:npm --prefix server start,ClimbProbe-unsigned-ipa | S:签装需带 HealthKit 补丁的 WatchBridge
 
 ===D:/Pi/watch-app/.github/workflows/===
 build-unsigned-ipa.yml[OV7S]: F:在 macOS 运行手表与手机 Swift 规则、渲染布局样例并编译两端 Release 应用 | R:code:watch/project.yml,code:watch/Tests/RecordingTests.swift,code:watch/Tests/PhoneBackendTests.swift,code:watch/Tests/LayoutPreview.swift | A:workflow_dispatch,Phone-layout-preview,Watch-layout-preview,ClimbProbe-unsigned-ipa | S:手机测试与设备编译在前序测试失败时仍独立报告，只有全部检查成功才打包，验证临时签名和健康权限
 server-ci.yml[OQ7T]: F:在 Linux 运行后端类型检查、单测及独立 AOCI 门禁 | R:code:server/package.json,code:watch/Shared/DefaultGyms.swift | A:server-check,aoci-check | S:Swift 种子改动也会触发单测；校验 SHA256 后运行固定版 AOCI v0.1.1
 
 ===D:/Pi/watch-app/docs/===
-BACKLOG.md[SW4T]: F:登记手表录入真机验收、热身与微纹理以及负荷分析等分阶段待办 | R:code:docs/STATUS.md,code:docs/specs/phase1-slice3-ui.md | A:Phase 1–3 待办 | S:切片中途出现的新想法先入待办
-STATUS.md[SW6T]: F:交接手表训练与手机复盘的集成进度、联包摘要、两条 CI 证据和待验场景 | R:code:docs/specs/phone-integration.md,code:docs/specs/watch-training.md,code:docs/specs/phase1-ios-phone-first.md | A:iPhone 复盘与配套手表,Watch 训练与收尾,下一步 | S:配对真机仍待验证，旧评分待办需覆盖安装保留。当前自签 IPA 以构建提交核对
-architecture-skeleton.md[SG8M]: F:描述抱石记录体验、Watch 到 Windows 的离线优先架构、数据模型及后续负荷分析 | R:code:docs/specs/phase1-roadmap.md,code:docs/specs/phase0-probe.md,code:docs/watch-app-findings.md,code:docs/specs/phase1-slice1-server.md,code:server/src/domain/vocabulary.ts | A:双页录入和撤销,三段同步设计,核心实体,双轨负荷模型 | S:Page 1 两列选完即落盘，Page 2 可选补充；接旧线跨场复用 Problem；热身页不入正式记录库，可留场次时长元数据
+BACKLOG.md[SW4T]: F:按阶段收集未排期需求和迁移补传可能重复累计把数的回归条件 | R:code:docs/STATUS.md,code:watch/iOSApp/Storage/PhoneStore+Sessions.swift | A:Phase 1 待办 | S:旧快照覆盖的迟到场次需区分首次入库与重复投递，撤回和恢复也应核对
+STATUS.md[SW6T]: F:交接已实测的手机复盘与手表训练配套包、两项构建证据和在用观察项目 | R:code:docs/specs/phone-integration.md,code:docs/specs/watch-training.md,code:docs/BACKLOG.md | A:iPhone 复盘与配套手表,Watch 训练与收尾,下一步 | S:包摘要绑定原始构建，整包实测不表示每个异常场景都有单项结果。换包前须导出整库
+architecture-skeleton.md[SG8M]: F:描述抱石采集体验、离线同步架构、核心实体、负荷模型与分阶段演进 | R:code:docs/specs/phase1-ios-phone-first.md,code:docs/specs/phase1-roadmap.md,code:AGENTS.md | A:双页录入和撤销,三段式链路,双轨负荷模型 | S:当前训练主库在手机，Windows 副本默认关闭。图中热身、媒体与负荷分析仍属规划
 watch-app-findings.md[SH5T]: F:记录 Windows 签装 Apple Watch 配套包的工具调查与 HealthKit 真机结果 | R:code:docs/specs/phase0-probe.md,code:.github/workflows/build-unsigned-ipa.yml,code:docs/retro/phase0.md | A:手动续签流程,真机排查记录 | S:开发者模式须双端分别完成；原版 WatchBridge 用描述文件覆盖 entitlements，缺 HealthKit capability；跨旧描述文件到期再确认续签
 
 ===D:/Pi/watch-app/docs/retro/===
 phase0.md[SQ3T]: F:记录 Phase 0 真机探针的成功做法、排查损耗及下阶段规则 | R:code:docs/specs/phase0-probe.md,code:docs/watch-app-findings.md | A:三句复盘,AC-4 备忘 | S:-
+phase1-slice3.md[SW3T]: F:复盘配套包实测与迁移边界测试缺口 | R:code:docs/BACKLOG.md | A:- | S:乱序补传需同时核对历史与待续
 
 ===D:/Pi/watch-app/docs/specs/===
 phase0-probe.md[SH6T]: F:限定 Apple Watch 权限探针范围并列出构建、双端安装、HealthKit 及续签验收 | R:code:.github/workflows/build-unsigned-ipa.yml,code:docs/watch-app-findings.md,code:watch/project.yml | A:AC-1–AC-4,失败退路 | S:AC-3 回调曾报错但健康库已保存记录；AC-4 需跨七天后用同一 IPA 和 Apple ID 覆盖验收
 phase1-roadmap.md[SW6T]: F:安排从后端入库到自动认馆、Watch 正式录入和热身的四个切片 | R:code:docs/specs/phase1-slice1-server.md,code:docs/specs/phase1-slice2-sync.md,code:docs/BACKLOG.md | A:Slice 1–4 验收,v0.1.0,v0.2.0 | S:Slice 2 自动汇总时长、平均与峰值心率、活动能量；以 Slice 3 开始积累上墙记录，约 5–10 场后验证 Phase 2
 phase1-slice1-server.md[SD7S]: F:规定首个后端切片的 SQLite 模型、门店种子、同步核对 API 和 CI 门禁，并记录本地与远端验收通过 | R:code:server/migrations/0001_init.sql,code:server/src/db/seed-gyms.json,code:server/src/db/repositories.ts,code:server/src/app.ts,code:.github/workflows/server-ci.yml | A:AC-1–AC-5 验收,HTTP 端点契约,SQLite 字段与枚举 | S:连锁模板可克隆，各门店独立坐标、色标及偏移；香蕉馆内数字等级不映射为 V 值；重推补录和软撤回复用客户端 UUID
 phase1-slice2-sync.md[SW7T]: F:规定双端认馆、Watch 轻量录入、HealthKit 封存及离线同步，并记录真机和双端 CI 验收结果 | R:code:docs/specs/phase1-roadmap.md,code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/WatchSessionStore.swift,code:watch/iOSApp/iOSSyncCoordinator.swift | A:AC-1–AC-5,18 家 WGS-84 门店,Watch → iPhone → Windows | S:HealthKit 写入失败仍封存并投递；手表出站仅在手机持久化回执后清理；先同步自建馆再幂等同步场次；保留双端 Bundle ID 与权限
-phase1-slice3-ui.md[SU7T]: F:约定小屏手表四页录入、双选防误触、表冠续磕与训练收尾的验收范围 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:docs/specs/watch-training.md | A:AC-1,AC-2,AC-3,AC-4,AC-5 | S:各轮调整按日期区分，表冠、垂腕及触控反馈须在真机复核
+phase1-slice3-ui.md[SU7T]: F:定义手表录入、跨场续磕与真机验收标准，标注手机主库接入后的变化 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:docs/specs/phone-integration.md,code:docs/retro/phase1-slice3.md | A:AC-1,AC-2,AC-3,AC-4,AC-5 | S:旧版从服务端拉取待续的设计已由手机本机计算取代，超限目录采用文件传输
 phase1-ios-phone-first.md[SW8L]: F:冻结手机 SQLite 架构、单场编辑分析、接力、可选 Windows 备份和整库交换的实施与验收契约 | R:code:watch/Shared/SyncModels.swift,code:watch/project.yml,code:docs/STATUS.md | A:B01–B20,AC-1–AC-14,Section 6.2,Section 7.9 | S:本机事务提交才确认 Watch，网络回执只更新备份状态；超容量文件回退独立提交，禁止在 Step 2 重做视觉和服务器
-phone-integration.md[SW5T]: F:限定手机八幅设计与手表训练基线的整合范围，对照蓝图各项验收记录自动化证据及实测缺口 | R:code:docs/specs/phase1-ios-phone-first.md,code:docs/specs/watch-training.md,code:watch/Tests/Phone/PhonePreview.swift | A:范围,验收,审核结果 | S:组件预览覆盖两种手机宽度，不能替代配对真机与文件提供商验证。整库恢复使用 JSON，旧版 Windows 仍有并发窗口
+phone-integration.md[SW5T]: F:限定手机八幅设计与手表训练版整合范围，记录实测后归档和分项验证证据 | R:code:docs/specs/phase1-ios-phone-first.md,code:docs/specs/watch-training.md,code:watch/Tests/Phone/PhonePreview.swift | A:范围,实测后归档,验收,审核结果 | S:归档时应用、服务与工作流保持实测构建版本。两种宽度预览仅覆盖部分组件，旧版 Windows 备份仍有并发窗口
 watch-training.md[SU7T]: F:以 40 mm 真机反馈约束续磕与撤回、纵向圆环、训练控制及评分摘要 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:watch/WatchApp/WorkoutCheckout.swift,code:watch/WatchApp/HealthEffort.swift | A:续磕与撤回,主页纵向视图,耗能评级、训练摘要与数据 | S:确认评分后仍可从摘要回改，关闭摘要才发送，耗能关联需用原训练核对
 
 ===D:/Pi/watch-app/server/migrations/===
