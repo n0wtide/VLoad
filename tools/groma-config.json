@@ -1,0 +1,36 @@
+{
+  "scanners": [
+    {
+      "id": "swift",
+      "include": [
+        "watch/**/*.swift"
+      ],
+      "exclude": [
+        ".build/",
+        "Pods/",
+        "Carthage/"
+      ]
+    },
+    {
+      "id": "typescript",
+      "include": [
+        "server/**/*.ts",
+        "server/**/tsconfig*.json",
+        "server/**/package.json"
+      ],
+      "exclude": [
+        "node_modules/",
+        "dist/",
+        "build/",
+        "coverage/"
+      ]
+    }
+  ],
+  "workSources": [
+    {
+      "id": "backlog",
+      "version": "2.0.0"
+    }
+  ],
+  "webHost": "127.0.0.1"
+}

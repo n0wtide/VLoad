@@ -1,4 +1,4 @@
-name: Server & AOCI CI
+name: Server CI
 
 on:
   push:
@@ -10,21 +10,11 @@ on:
     paths:
       - "server/**"
       - "watch/Shared/DefaultGyms.swift"
-      - "aoci.txt"
-      - "aoci.meta.txt"
-      - "aoci.code.txt"
-      - "aoci.database.txt"
-      - ".aoci/**"
       - ".github/workflows/server-ci.yml"
   pull_request:
     paths:
       - "server/**"
       - "watch/Shared/DefaultGyms.swift"
-      - "aoci.txt"
-      - "aoci.meta.txt"
-      - "aoci.code.txt"
-      - "aoci.database.txt"
-      - ".aoci/**"
       - ".github/workflows/server-ci.yml"
   workflow_dispatch:
 
@@ -53,22 +43,3 @@ jobs:
 
       - name: Run Vitest suite
         run: npm test
-
-  aoci-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install pinned aoci v0.1.1 and verify SHA256
-        run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/aoci_0.1.1_linux_amd64.tar.gz \
-            "https://github.com/aoci-spec/aoci-code/releases/download/v0.1.1/aoci_0.1.1_linux_amd64.tar.gz"
-          echo "99f4ec4a23c22ce8eee3b8c158cfd5b32ecd213b47125c9c3bf277a4ef814664  /tmp/aoci_0.1.1_linux_amd64.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/aoci_0.1.1_linux_amd64.tar.gz -C /tmp aoci
-          chmod +x /tmp/aoci
-          /tmp/aoci --version
-
-      - name: Run AOCI governance check
-        run: /tmp/aoci --repo . check --json

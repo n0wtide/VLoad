@@ -4,11 +4,15 @@
 
 **当前阶段**　Phase 1 Slice 3 已实测通过，使用 v0.1.0 收集岩馆反馈。在手表训练版上接入 iPhone 训练库、单场复盘、逐条纠错和待续归档。Windows 副本备份默认关闭。见[集成规格](docs/specs/phone-integration.md)与[验证状态](docs/STATUS.md)。
 
+## 本地导航
+
+在仓库根目录运行 `node tools/project.mjs map` 打开架构图，`node tools/project.mjs board` 打开任务看板。[首次使用与刷新规则](docs/BACKLOG.md)
+
 ## 文档导航
 
 | 文档 | 用途 |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | 协作宪章、工具分工（GitHub CI + `/neat` + `AOCI`）与 4 条开发铁律 |
+| [AGENTS.md](AGENTS.md) | 协作宪章、工具分工（GitHub CI + `/neat` + 本地地图）与 4 条开发铁律 |
 | [docs/STATUS.md](docs/STATUS.md) | 当前进度与下一步交接卡 |
 | [docs/specs/phase1-roadmap.md](docs/specs/phase1-roadmap.md) | Phase 1 近期垂直切片执行路线图 |
 | [docs/specs/phase1-slice1-server.md](docs/specs/phase1-slice1-server.md) | Slice 1 规格（本机后端、SQLite 4 表、幂等同步与 CI） |
@@ -17,7 +21,7 @@
 | [docs/specs/watch-training.md](docs/specs/watch-training.md) | Watch 交互、训练控制、收尾与录像验收依据 |
 | [docs/specs/phase0-probe.md](docs/specs/phase0-probe.md) | Phase 0 探针规格书与验收标准 |
 | [docs/retro/phase0.md](docs/retro/phase0.md) | Phase 0 三句复盘与 AC-4 到期备忘 |
-| [docs/architecture-skeleton.md](docs/architecture-skeleton.md) | 整体产品与系统架构骨架（v0.4） |
+| [docs/architecture-skeleton.md](docs/architecture-skeleton.md) | 当前数据流与早期设计记录 |
 | [docs/watch-app-findings.md](docs/watch-app-findings.md) | Windows 开发机 + Apple Watch 侧载探路记录 |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | 需求防火墙 / 后续阶段待办蓄水池 |
 

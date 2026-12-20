@@ -34,6 +34,10 @@ Thumbs.db
 # Local personal notes
 同频锚点/
 
-# AOCI agent host integration (machine-bound; do not commit)
+# Local agent configuration
 .codex/config.toml
 .codex/config.toml.backup.*
+
+# Local architecture cache
+/.groma/
+/.aoci/
