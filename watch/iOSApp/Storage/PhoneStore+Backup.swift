@@ -67,6 +67,15 @@ extension PhoneStore {
         if count != 0 { publish(.backup) }
     }
 
+    func release(_ ticket: BackupTicket) throws {
+        guard ticket.targetID == backupTarget else { return }
+        let count = try database.execute("""
+            UPDATE backup_jobs SET state='pending', lease_id=NULL
+            WHERE \(Self.ticketPredicate)
+            """, ticketBindings(ticket))
+        if count != 0 { publish(.backup) }
+    }
+
     func fail(_ ticket: BackupTicket, reason: BackupFailure) throws {
         guard ticket.targetID == backupTarget else { return }
         let bindings = ticketBindings(ticket)

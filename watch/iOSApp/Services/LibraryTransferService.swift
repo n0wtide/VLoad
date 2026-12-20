@@ -359,6 +359,7 @@ extension PhoneStore {
         database.close()
         var swapped = false
         do {
+            Self.removeWALSidecars(for: databaseURL)
             try Self.renameDatabase(candidateURL, to: databaseURL)
             swapped = true
             let opened = try SQLiteDatabase(url: databaseURL, create: false)
@@ -372,7 +373,10 @@ extension PhoneStore {
             database = opened
         } catch {
             do {
-                if swapped { try Self.renameDatabase(previousURL, to: databaseURL) }
+                if swapped {
+                    Self.removeWALSidecars(for: databaseURL)
+                    try Self.renameDatabase(previousURL, to: databaseURL)
+                }
                 database = try SQLiteDatabase(url: databaseURL, create: false)
                 try database.verifyIntegrity()
             } catch {
@@ -383,6 +387,13 @@ extension PhoneStore {
         }
         suppressedReceipts.removeAll()
         return recoveryCopy
+    }
+
+    private static func removeWALSidecars(for url: URL) {
+        let files = FileManager.default
+        for suffix in ["-wal", "-shm"] {
+            try? files.removeItem(atPath: url.path + suffix)
+        }
     }
 
     private static func renameDatabase(_ source: URL, to destination: URL) throws {

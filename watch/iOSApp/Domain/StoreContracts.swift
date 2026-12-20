@@ -74,6 +74,7 @@ protocol WatchRelayBridging {
 protocol BackupQueue {
     func claimNext(now: Date) async throws -> BackupRequest?
     func acknowledge(_ ticket: BackupTicket, at date: Date) async throws
+    func release(_ ticket: BackupTicket) async throws
     func fail(_ ticket: BackupTicket, reason: BackupFailure) async throws
 }
 

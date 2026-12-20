@@ -44,7 +44,10 @@ enum SessionEditor {
         guard let problem = problems.firstIndex(where: { $0.id == problemID }) else {
             throw PhoneStoreError.invalid("Attempt has no problem")
         }
-        if let count = patch.attemptCount { attempts[index].attemptCount = count }
+        if let count = patch.attemptCount {
+            guard count > 0 else { throw PhoneStoreError.invalid("把数必须大于 0") }
+            attempts[index].attemptCount = count
+        }
         if let result = patch.result { attempts[index].result = result }
         if patch.result != nil || patch.attemptCount != nil {
             if attempts[index].result == .unfinished {

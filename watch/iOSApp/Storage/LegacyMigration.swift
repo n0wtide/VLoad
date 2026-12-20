@@ -118,7 +118,12 @@ enum LegacyMigration {
 
         for catalog in ["custom-gyms-catalog.json", "gyms-cache.json"] {
             try read(catalog) { bytes in
-                for gym in try decoder.decode([GymRecord].self, from: bytes) { try writeGym(gym) }
+                for gym in try decoder.decode([GymRecord].self, from: bytes) {
+                    if let existing = try db.storedGym(gym.id), existing.origin == "seed", existing.record == gym {
+                        continue
+                    }
+                    try writeGym(gym)
+                }
                 return nil
             }
         }
@@ -183,10 +188,11 @@ enum LegacyMigration {
         }
         try read("archives.json") { bytes in
             let archives = try decoder.decode(LegacyArchives.self, from: bytes)
-            for id in archives.pending.union(archives.confirmed).sorted() {
+            var seenArchives = Set<String>()
+            for id in archives.pending.union(archives.confirmed).sorted() where seenArchives.insert(id.lowercased()).inserted {
                 try SessionValidator.uuid(id)
                 let history = try db.query("SELECT gym_id FROM problem_refs WHERE problem_id = ? LIMIT 1", [.text(id)])
-                let gymID = try history.first?["gym_id"].string ?? db.seeds().first(where: { $0.line.id == id })?.line.problem.gymId
+                let gymID = try history.first?["gym_id"].string ?? db.seeds().first(where: { $0.line.id.caseInsensitiveCompare(id) == .orderedSame })?.line.problem.gymId
                 try db.writeArchive(ProblemArchive(problemID: id, gymID: gymID, archivedAt: now, localRevision: 1, reason: "legacy"))
             }
             return bytes

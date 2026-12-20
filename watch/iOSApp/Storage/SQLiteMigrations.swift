@@ -60,7 +60,7 @@ enum SQLiteMigrations {
             prior_attempts INTEGER NOT NULL, origin TEXT NOT NULL
         );
         CREATE TABLE backup_jobs (
-            kind TEXT NOT NULL, entity_id TEXT NOT NULL, target_id TEXT NOT NULL,
+            kind TEXT NOT NULL, entity_id TEXT NOT NULL COLLATE NOCASE, target_id TEXT NOT NULL,
             wanted_revision INTEGER NOT NULL, wanted_version INTEGER NOT NULL, wanted_digest TEXT NOT NULL,
             acked_revision INTEGER, acked_digest TEXT, state TEXT NOT NULL, retry_count INTEGER NOT NULL DEFAULT 0,
             next_retry_ms INTEGER, last_error TEXT, last_success_ms INTEGER, lease_id TEXT,

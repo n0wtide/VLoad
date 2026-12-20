@@ -11,7 +11,8 @@ extension PhoneStore {
             if try database.query("SELECT 1 FROM problem_archives WHERE problem_id = ?", [.text(id)]).first != nil {
                 return false
             }
-            guard let line = try relay().first(where: { $0.id == id }), line.lastAttempt == expectedLastAttempt else {
+            guard let line = try relay().first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }),
+                  line.lastAttempt.storeMS == expectedLastAttempt.storeMS else {
                 throw PhoneStoreError.conflict("线路已变化，请重新选择")
             }
             let revision = try database.bumpRevision()

@@ -32,7 +32,7 @@ actor BackupWorker {
         while !Task.isCancelled && generation == configuration {
             guard let request = try await store.claimNext(now: clock()) else { return }
             guard generation == configuration, !Task.isCancelled else {
-                try await store.fail(request.ticket, reason: .retry("备份已暂停"))
+                try await store.release(request.ticket)
                 return
             }
             do {
@@ -47,6 +47,11 @@ actor BackupWorker {
                 try await store.acknowledge(request.ticket, at: clock())
             } catch {
                 guard generation == configuration else { return }
+                let cancelled = Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled
+                if cancelled {
+                    try await store.release(request.ticket)
+                    return
+                }
                 try await store.fail(request.ticket, reason: (error as? BackupFailure) ?? .retry(error.localizedDescription))
             }
         }

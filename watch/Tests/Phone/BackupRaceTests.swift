@@ -81,5 +81,16 @@ enum BackupRaceTests {
         let document = try await store.session(id: id)
         check(try await store.list().items.first?.backup == .confirmed(PhoneFixtures.now) &&
               document.payload == v4.payload, "SY-07 latest receipt changes only backup state")
+
+        // P1-2: Cancelling an in-flight backup releases the lease back to pending without backoff.
+        let v5 = try await store.editSession(id: id, expectedRevision: document.localRevision, patch: SessionPatch(notes: .set("cancel test")))
+        check(v5.localRevision == document.localRevision + 1, "P1-2 prepared v5")
+        let cancelledTask = Task { try await worker.run() }
+        _ = await adapter.next()
+        cancelledTask.cancel()
+        await adapter.finish(id, error: .retry("cancelled"))
+        try await cancelledTask.value
+        check(try await store.list().items.first?.backup == .pending &&
+              (try await store.nextBackupRetry()) == nil, "P1-2 cancelled backup releases lease cleanly")
     }
 }

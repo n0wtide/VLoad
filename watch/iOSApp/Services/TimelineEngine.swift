@@ -12,6 +12,7 @@ enum TimelineEngine {
         let stats = Dictionary(analyzed.map { ($0.problem.id, $0) }, uniquingKeysWith: { first, _ in first })
         let triesByRoute = stats.mapValues { TryTotal($0.attempts).knownCount }
         let endCount = ordered.filter { $0.undoneAt == nil && VLoadDateCodec.date($0.recordedAt) == end }.count
+        let normalizedEarlier = Dictionary(earlier.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: min)
         var previous: Date?
         var seen = Set<String>()
         return ordered.compactMap { attempt in
@@ -20,7 +21,7 @@ enum TimelineEngine {
             let undone = attempt.undoneAt != nil
             let gap = undone ? nil : previous.map { Int(date.timeIntervalSince($0)) }
             let continuation = SessionAnalytics.continuation(attempt, hasEarlierInSession: seen.contains(route.id),
-                                                             earlierAttempt: earlier[route.id])
+                                                             earlierAttempt: normalizedEarlier[route.id.lowercased()])
             var badges: [EventBadge] = []
             if !undone {
                 if stats[route.id]?.flash == true { badges.append(.flash) }

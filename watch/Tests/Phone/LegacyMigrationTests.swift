@@ -32,10 +32,11 @@ enum LegacyMigrationTests {
             custom.append(gym)
             try encoder.encode(LegacyPendingGym(gym: gym, operation: operation)).write(to: gymsDir.appendingPathComponent("\(index).json"))
         }
+        try encoder.encode(DefaultGyms.all).write(to: root.appendingPathComponent("gyms-cache.json"))
         let oldLine = RelayLine(problem: first.problems[0], lastAttempt: VLoadDateCodec.date(first.attempts[0].recordedAt)!, priorAttempts: 8)
         let remoteOnly = RelayLine(problem: PhoneFixtures.route(190), lastAttempt: oldLine.lastAttempt, priorAttempts: 4)
         try encoder.encode([oldLine, remoteOnly]).write(to: root.appendingPathComponent("projects.json"))
-        try encoder.encode(LegacyArchives(pending: [third.problems[0].id], confirmed: []))
+        try encoder.encode(LegacyArchives(pending: [third.problems[0].id], confirmed: [third.problems[0].id.uppercased()]))
             .write(to: root.appendingPathComponent("archives.json"))
 
         let url = PhoneFixtures.url(root)
@@ -60,5 +61,14 @@ enum LegacyMigrationTests {
         let relay = try await again.relay()
         check(relay.first { $0.id == oldLine.id }?.priorAttempts == 11, "MG-05/MG-06 gap + before/after history counted once")
         check(relay.first { $0.id == remoteOnly.id }?.priorAttempts == 4, "MG-06 remote-only line")
+        // P1-3: Built-in seed gyms cached in gyms-cache.json retain seed origin.
+        check(try await again.gymEntry(id: PhoneFixtures.gym.id)?.origin == "seed", "P1-3 seed origin preserved")
+        // P1-1: Continuation send against a migrated relay_seed counts as previousSession.
+        let seedFinish = PhoneFixtures.payload(9, route: 190, start: "2026-12-20T12:00:00.000Z",
+                                               attempt: PhoneFixtures.attempt(901, route: 190, at: "2026-12-20T12:05:00.000Z",
+                                                                              tries: 1, result: .sent, continuation: true))
+        _ = try await again.ingest(IncomingWatchSession(payload: seedFinish))
+        check(try await again.analyzeSession(seedFinish.session.id).1.overview.crossSessionSentCount == 1,
+              "P1-1 relay_seed counts as earlier session")
     }
 }

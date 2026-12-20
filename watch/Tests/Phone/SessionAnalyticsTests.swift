@@ -61,5 +61,26 @@ enum SessionAnalyticsTests {
         _ = try await store.setUndone(sessionID: id, attemptID: f.orangeSendID, undone: false, expectedRevision: undone.localRevision)
         check(try await store.analyzeSession(id).1.overview == overview, "§7.9 restore matches original")
         check(try await store.relay() == pending, "§7.9 restore relay")
+
+        // P1-1: Multi-attempt send on a route from an earlier session still counts as previousSession.
+        let retryFail = PhoneFixtures.attempt(220, route: 105, at: "2026-12-20T11:10:00.000Z", tries: 2, result: .unfinished, continuation: true)
+        let retrySend = PhoneFixtures.attempt(221, route: 105, at: "2026-12-20T11:30:00.000Z", tries: 1, result: .sent, continuation: true)
+        let multiCont = SyncSessionPayload(
+            session: SyncSessionInput(id: PhoneFixtures.id(90), gymId: PhoneFixtures.gym.id, startedAt: "2026-12-20T11:00:00.000Z"),
+            problems: [PhoneFixtures.route(105, grade: "red", angle: .steepOverhang)],
+            attempts: [retryFail, retrySend]
+        )
+        _ = try await store.ingest(IncomingWatchSession(payload: multiCont))
+        let (_, multiContAnalysis) = try await store.analyzeSession(multiCont.session.id)
+        check(multiContAnalysis.overview.crossSessionSentCount == 1 &&
+              multiContAnalysis.timeline.last?.continuation == .previousSession &&
+              multiContAnalysis.timeline.last?.badges.contains(.previousSessionSend) == true,
+              "P1-1 cross-session send after earlier attempt in same session")
+
+        // P2-1: Style/technique display labels match Watch UI vocabulary (keeping tension in English).
+        check(baseline.profile.styles.first { $0.id == "coordination" }?.label == "协调" &&
+              baseline.profile.techniques.first { $0.id == "shoulder_back" }?.label == "肩背" &&
+              baseline.profile.techniques.first { $0.id == "tension" }?.label == "tension",
+              "P2-1 profile display labels")
     }
 }

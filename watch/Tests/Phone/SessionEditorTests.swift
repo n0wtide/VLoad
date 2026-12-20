@@ -61,5 +61,18 @@ enum SessionEditorTests {
                                            patch: SessionPatch(gym: GymReassignment(targetGymID: PhoneFixtures.gym.id,
                                                                                     gradeMapping: [targetBand: "red"])))
         }
+        // P1-5: Cross-session shared route cannot change grade/angle in a single session, but can edit attemptCount.
+        await rejects("P1-5 shared route grade change") {
+            try await reopened.editAttempt(sessionID: id, attemptID: attempt, expectedRevision: moved.localRevision,
+                                           patch: AttemptPatch(gradeCode: target.gradeBands[1].code))
+        }
+        await rejects("P1-5 shared route angle change") {
+            try await reopened.editAttempt(sessionID: id, attemptID: attempt, expectedRevision: moved.localRevision,
+                                           patch: AttemptPatch(wallAngle: .roof))
+        }
+        // P2-3: AttemptEditor rejects non-positive attemptCount early.
+        await rejects("P2-3 non-positive attemptCount") {
+            try SessionEditor.apply(AttemptPatch(attemptCount: 0), to: moved, attemptID: attempt)
+        }
     }
 }

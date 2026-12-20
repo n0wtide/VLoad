@@ -57,9 +57,19 @@ extension PhoneStore {
               AND a.problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
             GROUP BY a.problem_id
             """, [.integer(start.storeMS), .text(id)]) {
-            earlier[try row.text("problem_id")] = try Date(storeMS: row.int("first_ms"))
+            let key = try row.text("problem_id").lowercased()
+            earlier[key] = try Date(storeMS: row.int("first_ms"))
         }
-        let archived = Set(try database.archives().map(\.problemID))
+        for row in try database.query("""
+            SELECT problem_id, through_ms FROM relay_seeds
+            WHERE through_ms < ?
+              AND problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
+            """, [.integer(start.storeMS), .text(id)]) {
+            let key = try row.text("problem_id").lowercased()
+            let date = try Date(storeMS: row.int("through_ms"))
+            earlier[key] = earlier[key].map { min($0, date) } ?? date
+        }
+        let archived = Set(try database.archives().map { $0.problemID.lowercased() })
         let analysis = try SessionAnalytics().analyze(document, earlierAttempts: earlier, archivedProblemIDs: archived)
         return (document, analysis)
     }
@@ -142,7 +152,17 @@ extension PhoneStore {
 
     func editAttempt(sessionID: String, attemptID: String, expectedRevision: Int64, patch: AttemptPatch) throws -> SessionDocument {
         try edit(sessionID, expectedRevision: expectedRevision, affectsRelay: true) { current in
-            (try SessionEditor.apply(patch, to: current, attemptID: attemptID), current.gymSnapshot)
+            if patch.gradeCode != nil || patch.wallAngle != nil,
+               let attempt = current.payload.attempts.first(where: { $0.id == attemptID }) {
+                let refs = try database.query("SELECT 1 FROM problem_refs WHERE problem_id = ? AND session_id != ? LIMIT 1",
+                                              [.text(attempt.problemId), .text(sessionID)])
+                let seeded = try database.query("SELECT 1 FROM relay_seeds WHERE problem_id = ? LIMIT 1", [.text(attempt.problemId)])
+                let archived = try database.query("SELECT 1 FROM problem_archives WHERE problem_id = ? LIMIT 1", [.text(attempt.problemId)])
+                guard refs.isEmpty, seeded.isEmpty, archived.isEmpty else {
+                    throw PhoneStoreError.conflict("该线路已在其他历史记录中使用，无法单场修改色带或仰角")
+                }
+            }
+            return (try SessionEditor.apply(patch, to: current, attemptID: attemptID), current.gymSnapshot)
         }
     }
 

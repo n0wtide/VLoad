@@ -42,13 +42,16 @@ struct SessionAnalytics: SessionAnalyzing {
         let ordered = Self.ordered(payload.attempts)
         let active = ordered.filter { $0.undoneAt == nil }
         let groups = Dictionary(grouping: active, by: \.problemId)
+        let normalizedEarlier = Dictionary(earlierAttempts.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: min)
+        let normalizedArchived = Set(archivedProblemIDs.map { $0.lowercased() })
         let problems = payload.problems.compactMap { problem -> AnalyzedProblem? in
             guard let attempts = groups[problem.id], let lastAttempt = attempts.last else { return nil }
+            let priorDate = normalizedEarlier[problem.id.lowercased()]
             return AnalyzedProblem(problem: problem, band: bands.first { $0.code == problem.gradeCode },
                                    attempts: attempts, lastAttempt: lastAttempt,
                                    continuation: Self.continuation(lastAttempt, hasEarlierInSession: attempts.count > 1,
-                                                                   earlierAttempt: earlierAttempts[problem.id]),
-                                   hasEarlierSessionAttempt: earlierAttempts[problem.id] != nil)
+                                                                   earlierAttempt: priorDate),
+                                   hasEarlierSessionAttempt: priorDate != nil)
         }
         let sent = problems.filter(\.sent)
         let highest = sent.compactMap(\.band).max { $0.sortOrder < $1.sortOrder }
@@ -83,19 +86,19 @@ struct SessionAnalytics: SessionAnalyzing {
         return SessionAnalysis(
             overview: overview, gradeBands: gradeStats,
             timeline: TimelineEngine.events(ordered, problems: payload.problems, analyzed: problems, bands: bands,
-                                            start: start, end: end, highest: highest, earlier: earlierAttempts),
+                                            start: start, end: end, highest: highest, earlier: normalizedEarlier),
             profile: profile(problems), highlights: HighlightEngine.highlights(overview, problems: problems),
             issues: issues, pacing: TimelineEngine.pacing(active, start: start, end: end),
-            pendingProblemIDs: problems.filter { !$0.sent && !archivedProblemIDs.contains($0.problem.id) }.map { $0.problem.id }
+            pendingProblemIDs: problems.filter { !$0.sent && !normalizedArchived.contains($0.problem.id.lowercased()) }.map { $0.problem.id }
         )
     }
 
     static func continuation(_ attempt: SyncAttemptInput, hasEarlierInSession: Bool, earlierAttempt: Date?) -> ContinuationKind {
         guard attempt.isContinuation else { return .none }
-        if hasEarlierInSession { return .sameSession }
         if let earlierAttempt, let timestamp = VLoadDateCodec.date(attempt.recordedAt), earlierAttempt < timestamp {
             return .previousSession
         }
+        if hasEarlierInSession { return .sameSession }
         return .unknown
     }
 
@@ -122,11 +125,25 @@ struct SessionAnalytics: SessionAnalyzing {
             bucket(angle.rawValue, angle.chineseLabel, problems.filter { $0.problem.wallAngle == angle })
         }
         let styles = ClimbStyle.allCases.map { style in
-            bucket(style.rawValue, style.rawValue, problems.filter { $0.problem.styles.contains(style) })
+            bucket(style.rawValue, Self.styleLabel(style), problems.filter { $0.problem.styles.contains(style) })
         } + [bucket("untagged", "未标注", problems.filter { $0.problem.styles.isEmpty })]
         let techniques = ClimbTechnique.allCases.map { technique in
-            bucket(technique.rawValue, technique.rawValue, problems.filter { $0.problem.techniques.contains(technique) })
+            bucket(technique.rawValue, Self.techniqueLabel(technique), problems.filter { $0.problem.techniques.contains(technique) })
         } + [bucket("untagged", "未标注", problems.filter { $0.problem.techniques.isEmpty })]
         return SessionProfile(angles: angles, styles: styles, techniques: techniques)
+    }
+
+    private static func styleLabel(_ style: ClimbStyle) -> String {
+        switch style {
+        case .coordination: return "协调"
+        case .balance: return "平衡"
+        case .power: return "力量"
+        case .technique: return "技巧"
+        case .endurance: return "耐力"
+        }
+    }
+
+    private static func techniqueLabel(_ technique: ClimbTechnique) -> String {
+        technique == .shoulderBack ? "肩背" : technique.rawValue
     }
 }
