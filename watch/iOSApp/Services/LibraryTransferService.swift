@@ -335,7 +335,8 @@ extension PhoneStore {
         }
         try candidate.verifyIntegrity()
         let reconstructed = try candidate.libraryBody()
-        guard try PayloadCodec.digest(PayloadCodec.encode(reconstructed)) == PayloadCodec.digest(PayloadCodec.encode(body.sorted())) else {
+        let normalizedBody = try body.sorted().withCanonicalOriginals()
+        guard try PayloadCodec.digest(PayloadCodec.encode(reconstructed)) == PayloadCodec.digest(PayloadCodec.encode(normalizedBody)) else {
             throw PhoneStoreError.recovery("候选库的备份内容校验失败")
         }
         _ = try candidate.relay()
@@ -361,8 +362,13 @@ extension PhoneStore {
             try Self.renameDatabase(candidateURL, to: databaseURL)
             swapped = true
             let opened = try SQLiteDatabase(url: databaseURL, create: false)
-            try opened.verifyIntegrity()
-            try verifyReopened()
+            do {
+                try opened.verifyIntegrity()
+                try verifyReopened()
+            } catch {
+                opened.close()
+                throw error
+            }
             database = opened
         } catch {
             do {
@@ -388,6 +394,17 @@ extension PhoneStore {
 }
 
 private extension LibraryBody {
+    func withCanonicalOriginals() throws -> Self {
+        let normalized = try sessions.map { session in
+            var document = session
+            if document.originalWatchBytes == nil, let original = document.originalWatchPayload {
+                document.originalWatchBytes = try PayloadCodec.encode(original)
+            }
+            return document
+        }
+        return Self(gyms: gyms, sessions: normalized, archives: archives, relaySeeds: relaySeeds, conflicts: conflicts)
+    }
+
     func sorted() -> Self {
         Self(gyms: gyms.sorted { $0.record.id < $1.record.id },
              sessions: sessions.sorted { $0.id < $1.id },

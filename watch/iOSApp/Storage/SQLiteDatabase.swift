@@ -155,10 +155,10 @@ final class SQLiteDatabase {
 
     private func withStatement<T>(_ sql: String, _ values: [SQLValue], _ body: (OpaquePointer) throws -> T) throws -> T {
         guard let handle else { throw error(SQLITE_MISUSE) }
-        var statement: OpaquePointer?
-        let status = sqlite3_prepare_v2(handle, sql, -1, &statement, nil)
-        defer { sqlite3_finalize(statement) }
-        guard status == SQLITE_OK, let statement else { throw error(status) }
+        var prepared: OpaquePointer?
+        let status = sqlite3_prepare_v2(handle, sql, -1, &prepared, nil)
+        defer { sqlite3_finalize(prepared) }
+        guard status == SQLITE_OK, let statement = prepared else { throw error(status) }
         guard Int(sqlite3_bind_parameter_count(statement)) == values.count else { throw error(SQLITE_RANGE) }
         for (offset, value) in values.enumerated() {
             let index = Int32(offset + 1)
