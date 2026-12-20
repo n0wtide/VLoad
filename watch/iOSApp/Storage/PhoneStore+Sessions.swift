@@ -170,7 +170,8 @@ extension PhoneStore {
             )
             let document = SessionDocument(payload: payload, gymSnapshot: gym, originalWatchPayload: current.originalWatchPayload,
                                            localRevision: current.localRevision + 1, watchVersion: current.watchVersion,
-                                           createdAt: current.createdAt, modifiedAt: clock(), origin: current.origin)
+                                           createdAt: current.createdAt, modifiedAt: clock(), origin: current.origin,
+                                           originalWatchBytes: current.originalWatchBytes)
             try database.write(document)
             try queueSession(document)
             try database.bumpRevision()
@@ -198,7 +199,8 @@ extension SQLiteDatabase {
             payload: row.decode(SyncSessionPayload.self, "payload_json"), gymSnapshot: row.decode(GymRecord.self, "gym_snapshot_json"),
             originalWatchPayload: row["original_watch_json"].bytes.map { try PayloadCodec.decode(SyncSessionPayload.self, from: $0) },
             localRevision: row.int("local_revision"), watchVersion: row["watch_version"].int.map { Int($0) },
-            createdAt: Date(storeMS: row.int("created_ms")), modifiedAt: Date(storeMS: row.int("modified_ms")), origin: origin
+            createdAt: Date(storeMS: row.int("created_ms")), modifiedAt: Date(storeMS: row.int("modified_ms")), origin: origin,
+            originalWatchBytes: row["original_watch_json"].bytes
         )
     }
 
@@ -236,7 +238,7 @@ extension SQLiteDatabase {
                 modified_ms=excluded.modified_ms
             """, [.text(session.id), .text(session.gymId), .integer(start), .optional(end),
                   .optional(session.durationSec.map(Int64.init)), .optional(session.srpe.map(Int64.init)),
-                  .integer(session.notes?.isEmpty == false ? 1 : 0), .blob(encoded), .optional(originalBytes ?? original),
+                  .integer(session.notes?.isEmpty == false ? 1 : 0), .blob(encoded), .optional(originalBytes ?? document.originalWatchBytes ?? original),
                   .blob(try PayloadCodec.encode(document.gymSnapshot)), .integer(Int64(session.syncVersion)),
                   .integer(document.localRevision), .optional(document.watchVersion.map(Int64.init)), .text(PayloadCodec.digest(encoded)),
                   .optional(original.map(PayloadCodec.digest)), .integer(document.createdAt.storeMS),

@@ -14,6 +14,7 @@ struct SessionDocument: Codable, Equatable, Identifiable {
     let createdAt: Date
     let modifiedAt: Date
     let origin: SessionOrigin
+    var originalWatchBytes: Data? = nil
 
     var id: String { payload.session.id }
 }
