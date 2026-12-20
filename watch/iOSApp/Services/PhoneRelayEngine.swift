@@ -40,22 +40,24 @@ struct PhoneRelayEngine: RelayComputing {
     }
 
     private func events(_ sessions: [SessionDocument]) -> [Event] {
-        sessions.flatMap { document -> [Event] in
+        var result: [Event] = []
+        for document in sessions {
             let payload = document.payload
             let start = VLoadDateCodec.date(payload.session.startedAt) ?? .distantPast
             let routes = Dictionary(payload.problems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            return payload.attempts.enumerated().compactMap { ordinal, attempt in
+            for (ordinal, attempt) in payload.attempts.enumerated() {
                 guard attempt.undoneAt == nil, let problem = routes[attempt.problemId],
-                      let date = VLoadDateCodec.date(attempt.recordedAt) else { return nil }
+                      let date = VLoadDateCodec.date(attempt.recordedAt) else { continue }
                 let scoped = SyncProblemInput(id: problem.id, gymId: payload.session.gymId, gradeCode: problem.gradeCode,
                                               gradeLabel: problem.gradeLabel, nominalV: problem.nominalV,
                                               effectiveV: problem.effectiveV, wallAngle: problem.wallAngle,
                                               styles: problem.styles, techniques: problem.techniques, status: problem.status,
                                               firstSeenAt: problem.firstSeenAt)
-                return Event(date: date, started: start, sessionID: document.id, ordinal: ordinal,
-                             problem: scoped, attempt: attempt)
+                result.append(Event(date: date, started: start, sessionID: document.id, ordinal: ordinal,
+                                    problem: scoped, attempt: attempt))
             }
-        }.sorted { lhs, rhs in
+        }
+        return result.sorted { lhs, rhs in
             if lhs.date != rhs.date { return lhs.date < rhs.date }
             if lhs.started != rhs.started { return lhs.started < rhs.started }
             if lhs.sessionID != rhs.sessionID { return lhs.sessionID < rhs.sessionID }

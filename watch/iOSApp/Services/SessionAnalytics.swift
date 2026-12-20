@@ -23,9 +23,12 @@ struct SessionAnalytics: SessionAnalyzing {
     static let version = 2
 
     static func ordered(_ attempts: [SyncAttemptInput]) -> [SyncAttemptInput] {
-        attempts.enumerated().map { ($0.offset, $0.element, VLoadDateCodec.date($0.element.recordedAt) ?? .distantPast) }
-            .sorted { lhs, rhs in lhs.2 == rhs.2 ? lhs.0 < rhs.0 : lhs.2 < rhs.2 }
-            .map { $0.1 }
+        let dates: [Date] = attempts.map { VLoadDateCodec.date($0.recordedAt) ?? Date.distantPast }
+        let indices = attempts.indices.sorted { lhs, rhs in
+            if dates[lhs] == dates[rhs] { return lhs < rhs }
+            return dates[lhs] < dates[rhs]
+        }
+        return indices.map { attempts[$0] }
     }
 
     func analyze(_ document: SessionDocument, archivedProblemIDs: Set<String>) throws -> SessionAnalysis {
