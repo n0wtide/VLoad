@@ -3,7 +3,6 @@ import Foundation
 
 extension PhoneStore {
     func configureBackup(target: String?) throws {
-        guard target != backupTarget else { return }
         try database.transaction {
             try database.execute("""
                 UPDATE backup_jobs SET state='pending', lease_id=NULL WHERE lease_id IS NOT NULL

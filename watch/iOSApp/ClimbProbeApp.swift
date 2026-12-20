@@ -1,14 +1,42 @@
+
 import SwiftUI
 
 @main
 @MainActor
 struct ClimbProbeApp: App {
-    @StateObject private var sync = iOSSyncCoordinator()
+    @State private var sync: iOSSyncCoordinator?
+    @State private var recoveryError: String?
     @StateObject private var location = iOSLocationHelper()
 
     var body: some Scene {
         WindowGroup {
-            ContentView(sync: sync, location: location)
+            Group {
+                if let sync {
+                    ContentView(sync: sync, location: location)
+                        .task { await sync.start() }
+                } else if let recoveryError {
+                    VStack(spacing: 12) {
+                        Text("本机训练库需要恢复").font(.headline)
+                        Text(recoveryError).font(.footnote)
+                        Button("重新打开") { Task { await open() } }
+                    }
+                    .padding()
+                } else {
+                    ProgressView("正在打开本机训练库")
+                }
+            }
+            .task { if sync == nil && recoveryError == nil { await open() } }
+        }
+    }
+
+    private func open() async {
+        do {
+            let environment = try await AppEnvironment.open()
+            sync = iOSSyncCoordinator(environment: environment)
+            location.updateGyms(try await environment.store.gyms())
+            recoveryError = nil
+        } catch {
+            recoveryError = error.localizedDescription
         }
     }
 }
