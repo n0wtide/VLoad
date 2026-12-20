@@ -19,11 +19,13 @@ enum HighlightEngine {
         if overview.flashCount >= 2 {
             add(.flashSummary, nil, overview.flashCount, 3, "\(overview.flashCount) 条 Flash")
         }
-        let persistent = ordered.filter { !$0.sent }.map { ($0, TryTotal($0.attempts)) }
-            .sorted { lhs, rhs in
-                lhs.1.knownCount == rhs.1.knownCount ? lhs.0.problem.id < rhs.0.problem.id : lhs.1.knownCount > rhs.1.knownCount
-            }
-        if let (route, tries) = persistent.first, tries.knownCount >= TimelineEngine.persistenceTries {
+        // Already ordered by ID. Keep the first route on tied counts.
+        var persistent: (AnalyzedProblem, TryTotal)?
+        for route in ordered where !route.sent {
+            let total = TryTotal(route.attempts)
+            if total.knownCount > (persistent?.1.knownCount ?? 0) { persistent = (route, total) }
+        }
+        if let (route, tries) = persistent, tries.knownCount >= TimelineEngine.persistenceTries {
             let count = tries.isExact ? "\(tries.knownCount)" : "至少 \(tries.knownCount)"
             add(.persistence, route, tries.knownCount, 2, "\(route.problem.gradeLabel) 尝试 \(count) 把，留待下次")
         }

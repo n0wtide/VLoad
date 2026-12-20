@@ -18,10 +18,16 @@ struct HealthKitHeartRateProvider: HeartRateProviding {
                 _, samples, error in
                 if let error { continuation.resume(throwing: error); return }
                 let unit = HKUnit.count().unitDivided(by: .minute())
-                let points = (samples as? [HKQuantitySample] ?? []).map {
-                    HeartRatePoint(timestamp: $0.startDate, bpm: $0.quantity.doubleValue(for: unit))
-                }.filter { $0.bpm.isFinite && $0.bpm > 0 && $0.timestamp >= start && $0.timestamp <= end }
-                    .sorted { $0.timestamp == $1.timestamp ? $0.bpm < $1.bpm : $0.timestamp < $1.timestamp }
+                var points: [HeartRatePoint] = []
+                for sample in samples as? [HKQuantitySample] ?? [] {
+                    let bpm = sample.quantity.doubleValue(for: unit)
+                    guard bpm.isFinite, bpm > 0, sample.startDate >= start, sample.startDate <= end else { continue }
+                    points.append(HeartRatePoint(timestamp: sample.startDate, bpm: bpm))
+                }
+                points.sort { lhs, rhs in
+                    if lhs.timestamp == rhs.timestamp { return lhs.bpm < rhs.bpm }
+                    return lhs.timestamp < rhs.timestamp
+                }
                 var timestamps = Set<Date>()
                 continuation.resume(returning: points.filter { timestamps.insert($0.timestamp).inserted })
             }
