@@ -20,7 +20,7 @@ protocol SessionAnalyzing {
 }
 
 struct SessionAnalytics: SessionAnalyzing {
-    static let version = 1
+    static let version = 2
 
     static func ordered(_ attempts: [SyncAttemptInput]) -> [SyncAttemptInput] {
         attempts.enumerated().map { ($0.offset, $0.element, VLoadDateCodec.date($0.element.recordedAt) ?? .distantPast) }

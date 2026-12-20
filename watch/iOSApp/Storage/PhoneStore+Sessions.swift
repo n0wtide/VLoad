@@ -49,26 +49,7 @@ extension PhoneStore {
     func analyzeSession(_ id: String) throws -> (SessionDocument, SessionAnalysis) {
         let document = try session(id: id)
         let start = try SessionValidator.date(document.payload.session.startedAt)
-        var earlier: [String: Date] = [:]
-        for row in try database.query("""
-            SELECT a.problem_id, MIN(a.recorded_ms) AS first_ms
-            FROM attempt_refs a JOIN sessions s ON s.id = a.session_id
-            WHERE a.is_undone = 0 AND s.started_ms < ?
-              AND a.problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
-            GROUP BY a.problem_id
-            """, [.integer(start.storeMS), .text(id)]) {
-            let key = try row.text("problem_id").lowercased()
-            earlier[key] = try Date(storeMS: row.int("first_ms"))
-        }
-        for row in try database.query("""
-            SELECT problem_id, through_ms FROM relay_seeds
-            WHERE through_ms < ?
-              AND problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
-            """, [.integer(start.storeMS), .text(id)]) {
-            let key = try row.text("problem_id").lowercased()
-            let date = try Date(storeMS: row.int("through_ms"))
-            earlier[key] = earlier[key].map { min($0, date) } ?? date
-        }
+        let earlier = try database.earlierAttempts(for: id, startedBefore: start.storeMS)
         let archived = Set(try database.archives().map { $0.problemID.lowercased() })
         let analysis = try SessionAnalytics().analyze(document, earlierAttempts: earlier, archivedProblemIDs: archived)
         return (document, analysis)
@@ -263,6 +244,8 @@ extension SQLiteDatabase {
                   .integer(document.localRevision), .optional(document.watchVersion.map(Int64.init)), .text(PayloadCodec.digest(encoded)),
                   .optional(original.map(PayloadCodec.digest)), .integer(document.createdAt.storeMS),
                   .integer(document.modifiedAt.storeMS), .text(document.origin.rawValue)])
+        let previousProblems = try query("SELECT problem_id FROM problem_refs WHERE session_id = ?", [.text(session.id)])
+            .map { try $0.text("problem_id") }
         try execute("DELETE FROM problem_refs WHERE session_id = ?", [.text(session.id)])
         let times = try payload.attempts.map { try SessionValidator.date($0.recordedAt).storeMS }
         var last: [String: Int64] = [:]
@@ -280,13 +263,66 @@ extension SQLiteDatabase {
                          .integer(Int64(index)), .integer(attempt.undoneAt == nil ? 0 : 1)])
         }
         try writeSummary(document)
+        let affectedProblems = Set((previousProblems + payload.problems.map(\.id)).map { $0.lowercased() })
+        try refreshLaterSummaries(forProblems: affectedProblems, after: start)
+    }
+
+    func earlierAttempts(for sessionID: String, startedBefore startMS: Int64) throws -> [String: Date] {
+        var earlier: [String: Date] = [:]
+        for row in try query("""
+            SELECT a.problem_id, MIN(a.recorded_ms) AS first_ms
+            FROM attempt_refs a JOIN sessions s ON s.id = a.session_id
+            WHERE a.is_undone = 0 AND s.started_ms < ?
+              AND a.problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
+            GROUP BY a.problem_id
+            """, [.integer(startMS), .text(sessionID)]) {
+            let key = try row.text("problem_id").lowercased()
+            earlier[key] = try Date(storeMS: row.int("first_ms"))
+        }
+        for row in try query("""
+            SELECT problem_id, through_ms FROM relay_seeds
+            WHERE through_ms < ?
+              AND problem_id IN (SELECT problem_id FROM problem_refs WHERE session_id = ?)
+            """, [.integer(startMS), .text(sessionID)]) {
+            let key = try row.text("problem_id").lowercased()
+            let date = try Date(storeMS: row.int("through_ms"))
+            earlier[key] = earlier[key].map { min($0, date) } ?? date
+        }
+        return earlier
     }
 
     func writeSummary(_ document: SessionDocument) throws {
-        let summary = try SessionAnalytics().analyze(document, archivedProblemIDs: []).overview
+        let start = try SessionValidator.date(document.payload.session.startedAt)
+        let earlier = try earlierAttempts(for: document.id, startedBefore: start.storeMS)
+        let summary = try SessionAnalytics().analyze(document, earlierAttempts: earlier, archivedProblemIDs: []).overview
         try execute("INSERT OR REPLACE INTO session_summaries VALUES (?, ?, ?, ?, ?)",
                     [.text(document.id), .integer(document.localRevision), .integer(Int64(SessionAnalytics.version)),
                      .blob(try PayloadCodec.encode(summary)), .text(document.gymSnapshot.name)])
+    }
+
+    func refreshLaterSummaries(forProblems problemIDs: Set<String>, after startMS: Int64) throws {
+        guard !problemIDs.isEmpty else { return }
+        let sortedIDs = problemIDs.sorted()
+        var seenSessions = Set<String>()
+        var startIndex = 0
+        while startIndex < sortedIDs.count {
+            let endIndex = min(startIndex + 500, sortedIDs.count)
+            let batch = Array(sortedIDs[startIndex..<endIndex])
+            let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ", ")
+            let rows = try query("""
+                SELECT DISTINCT s.* FROM sessions s
+                JOIN problem_refs p ON p.session_id = s.id
+                WHERE s.started_ms > ? AND p.problem_id IN (\(placeholders))
+                ORDER BY s.started_ms, s.id
+                """, [.integer(startMS)] + batch.map(SQLValue.text))
+            for row in rows {
+                let doc = try document(from: row)
+                if seenSessions.insert(doc.id.lowercased()).inserted {
+                    try writeSummary(doc)
+                }
+            }
+            startIndex = endIndex
+        }
     }
 
     func refreshSummaries() throws {

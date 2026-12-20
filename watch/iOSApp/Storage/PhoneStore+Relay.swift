@@ -75,6 +75,7 @@ extension SQLiteDatabase {
         try execute("INSERT OR REPLACE INTO relay_seeds VALUES (?, ?, ?, ?, ?)",
                     [.text(seed.line.id), .blob(try PayloadCodec.encode(seed.line)), .integer(seed.through.storeMS),
                      .integer(Int64(seed.missingTries)), .text(seed.origin)])
+        try refreshLaterSummaries(forProblems: [seed.line.id.lowercased()], after: seed.through.storeMS)
     }
 
     func relay() throws -> [RelayLine] {

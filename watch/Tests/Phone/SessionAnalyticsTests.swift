@@ -82,5 +82,21 @@ enum SessionAnalyticsTests {
               baseline.profile.techniques.first { $0.id == "shoulder_back" }?.label == "肩背" &&
               baseline.profile.techniques.first { $0.id == "tension" }?.label == "tension",
               "P2-1 profile display labels")
+
+        // Cached session_summaries must stay aligned with analyzeSession across out-of-order ingestion and prior-session edits.
+        check(try await store.list().items.first { $0.id == id }?.overview == overview,
+              "Cached list overview matches analyzeSession after out-of-order ingestion")
+        let previousDoc = try await store.session(id: f.previous.session.id)
+        let previousAttemptID = f.previous.attempts[0].id
+        let undonePrevious = try await store.setUndone(sessionID: previousDoc.id, attemptID: previousAttemptID,
+                                                       undone: true, expectedRevision: previousDoc.localRevision)
+        let afterUndoPrior = try await store.analyzeSession(id).1.overview
+        check(afterUndoPrior.crossSessionSentCount == 0 &&
+              (try await store.list().items.first { $0.id == id }?.overview == afterUndoPrior),
+              "Undoing earlier-session attempt refreshes later cached summary")
+        _ = try await store.setUndone(sessionID: previousDoc.id, attemptID: previousAttemptID,
+                                      undone: false, expectedRevision: undonePrevious.localRevision)
+        check(try await store.list().items.first { $0.id == id }?.overview == overview,
+              "Restoring earlier-session attempt restores later cached summary")
     }
 }
