@@ -77,19 +77,6 @@ struct ProjectCounter: Codable, Equatable {
 }
 
 extension AttemptBucket {
-    static func completed(in tries: Int) -> Self {
-        switch tries {
-        case ...1: return .flash
-        case 2: return .two
-        case 3: return .three
-        case 4: return .four
-        case 5: return .five
-        case 6: return .six
-        case 7: return .seven
-        default: return .gt7
-        }
-    }
-
     func title(continuing: Bool) -> String {
         if continuing && self == .flash { return "1把" }
         if continuing && self == .project { return "仍未完攀" }

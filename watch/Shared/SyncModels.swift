@@ -284,6 +284,21 @@ public enum AttemptBucket: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+extension AttemptBucket {
+    static func completed(in tries: Int) -> Self {
+        switch tries {
+        case ...1: return .flash
+        case 2: return .two
+        case 3: return .three
+        case 4: return .four
+        case 5: return .five
+        case 6: return .six
+        case 7: return .seven
+        default: return .gt7
+        }
+    }
+}
+
 public enum AttemptResult: String, Codable, CaseIterable {
     case sent
     case unfinished
@@ -360,10 +375,24 @@ public struct SyncSessionInput: Codable, Equatable {
         try container.encodeIfPresent(maxHr, forKey: .maxHr)
         try container.encodeIfPresent(activeKcal, forKey: .activeKcal)
         try container.encode(hrZones, forKey: .hrZones)
-        try container.encodeIfPresent(srpe, forKey: .srpe)
-        try container.encodeIfPresent(notes, forKey: .notes)
+        if syncVersion >= 2 {
+            try container.encode(srpe, forKey: .srpe)
+            try container.encode(notes, forKey: .notes)
+        } else {
+            try container.encodeIfPresent(srpe, forKey: .srpe)
+            try container.encodeIfPresent(notes, forKey: .notes)
+        }
         try container.encode(source, forKey: .source)
         try container.encode(syncVersion, forKey: .syncVersion)
+    }
+}
+
+extension SyncSessionInput {
+    func replacing(gymID: String, srpe: Int?, notes: String?, syncVersion: Int) -> Self {
+        Self(id: id, gymId: gymID, startedAt: startedAt, endedAt: endedAt,
+             durationSec: durationSec, warmupDurationSec: warmupDurationSec,
+             avgHr: avgHr, maxHr: maxHr, activeKcal: activeKcal, hrZones: hrZones,
+             srpe: srpe, notes: notes, source: source, syncVersion: syncVersion)
     }
 }
 

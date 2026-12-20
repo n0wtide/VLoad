@@ -1,0 +1,32 @@
+
+import Foundation
+
+@main
+struct PhoneBackendTests {
+    static func main() async throws {
+        try await PhoneStoreTests.run()
+        try await LegacyMigrationTests.run()
+        try await SessionEditorTests.run()
+        try await SessionAnalyticsTests.run()
+        try TimelineTests.run()
+        try await PhoneRelayTests.run()
+        try await BackupRaceTests.run()
+        try await LibraryTransferTests.run()
+        try await WatchBridgeTests.run()
+        print("Phone backend checks passed")
+    }
+}
+
+func check(_ condition: Bool, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+    precondition(condition, label, file: file, line: line)
+}
+
+@discardableResult
+func rejects<T>(_ label: String, _ operation: () async throws -> T) async -> Error {
+    do {
+        _ = try await operation()
+        preconditionFailure("Expected failure: \(label)")
+    } catch {
+        return error
+    }
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T09:36:27Z",
-  "updated_at": "2026-12-19T10:56:34Z",
+  "updated_at": "2026-12-20T02:25:11Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -11,9 +11,9 @@
     },
     ".github/workflows/build-unsigned-ipa.yml": {
       "role": "index",
-      "sha256": "20b0d90fb44f2e4f6992c193f8bdc99c791849aaf0d1969a9bee769f85288fc4",
-      "size": 6502,
-      "normalized_sha256": "20b0d90fb44f2e4f6992c193f8bdc99c791849aaf0d1969a9bee769f85288fc4"
+      "sha256": "2825247db59c3c5b3f7672f8ab4b73977e91387ab97c4aabf7258fbcf5a4a048",
+      "size": 7035,
+      "normalized_sha256": "2825247db59c3c5b3f7672f8ab4b73977e91387ab97c4aabf7258fbcf5a4a048"
     },
     ".github/workflows/server-ci.yml": {
       "role": "index",
@@ -35,15 +35,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "31ca9cc1d204b6d34a0d56e63b72a46d4f369b27df36ba1114af5655998daea1",
-      "size": 3401,
-      "normalized_sha256": "31ca9cc1d204b6d34a0d56e63b72a46d4f369b27df36ba1114af5655998daea1"
+      "sha256": "a66b818a2ae54c0119b7fbfc4a103669f0b659c4127f72983241cf92ea015448",
+      "size": 3316,
+      "normalized_sha256": "a66b818a2ae54c0119b7fbfc4a103669f0b659c4127f72983241cf92ea015448"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "9f72d4a25f9df085bbbe85bb3d74f858c92f23cc80311305ad2f40e6c3717227",
-      "size": 34198,
-      "normalized_sha256": "9f72d4a25f9df085bbbe85bb3d74f858c92f23cc80311305ad2f40e6c3717227"
+      "sha256": "9533c51126f4373a1de20b9c222b5420ba76dbe146161328fbaf9ddd3b2601eb",
+      "size": 45905,
+      "normalized_sha256": "9533c51126f4373a1de20b9c222b5420ba76dbe146161328fbaf9ddd3b2601eb"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "docs/STATUS.md": {
       "role": "index",
-      "sha256": "39ced7936c1b6a96e39ec0e35c656eb7d161ee1a4e4bc5e289f2c33177f8adf8",
-      "size": 5977,
-      "normalized_sha256": "39ced7936c1b6a96e39ec0e35c656eb7d161ee1a4e4bc5e289f2c33177f8adf8"
+      "sha256": "c0469b1857e8de083683f2178ab8df8a335db7ed193b807b4b27314ba599507e",
+      "size": 3983,
+      "normalized_sha256": "c0469b1857e8de083683f2178ab8df8a335db7ed193b807b4b27314ba599507e"
     },
     "docs/architecture-skeleton.md": {
       "role": "index",
@@ -86,6 +86,12 @@
       "sha256": "fb78e88af03637e2e2f378ecb056286d39974070bd83449121b1070482d2e19b",
       "size": 4154,
       "normalized_sha256": "fb78e88af03637e2e2f378ecb056286d39974070bd83449121b1070482d2e19b"
+    },
+    "docs/specs/phase1-ios-phone-first.md": {
+      "role": "index",
+      "sha256": "1ed10c5f967955ade4311a7d259d3fd1d754eec5b8feada3a5419fa0e612d909",
+      "size": 86389,
+      "normalized_sha256": "1ed10c5f967955ade4311a7d259d3fd1d754eec5b8feada3a5419fa0e612d909"
     },
     "docs/specs/phase1-roadmap.md": {
       "role": "index",
@@ -107,15 +113,9 @@
     },
     "docs/specs/phase1-slice3-ui.md": {
       "role": "index",
-      "sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130",
-      "size": 10907,
-      "normalized_sha256": "ddf19791b4a64d7d2460769c80bd36a59c804fb0a6849e9755118918d6e1d130"
-    },
-    "docs/specs/watch-training.md": {
-      "role": "index",
-      "sha256": "d3d447bede016f67bf2f5c82c6833861320596507516634f59b06f001ec5811c",
-      "size": 13881,
-      "normalized_sha256": "d3d447bede016f67bf2f5c82c6833861320596507516634f59b06f001ec5811c"
+      "sha256": "df8424f2f05569fb56e123c7834e8f68d57d773a565907c0024ca16cdd0fcbe8",
+      "size": 7875,
+      "normalized_sha256": "df8424f2f05569fb56e123c7834e8f68d57d773a565907c0024ca16cdd0fcbe8"
     },
     "docs/watch-app-findings.md": {
       "role": "index",
@@ -263,75 +263,123 @@
     },
     "watch/Shared/SyncModels.swift": {
       "role": "index",
-      "sha256": "6797e9609fbb9ecf54d68d8496e58a29e5dc4a8bdb4650559096b8eed80c50f1",
-      "size": 21091,
-      "normalized_sha256": "6797e9609fbb9ecf54d68d8496e58a29e5dc4a8bdb4650559096b8eed80c50f1"
+      "sha256": "6ecf075ccc35d8c313eec7a98a76009079fbf6969f9bdebc0a2e20d5709f8c5c",
+      "size": 22065,
+      "normalized_sha256": "6ecf075ccc35d8c313eec7a98a76009079fbf6969f9bdebc0a2e20d5709f8c5c"
     },
     "watch/Shared/WatchSyncProtocol.swift": {
       "role": "index",
-      "sha256": "aa4e54ab142ac04e19d96db3fc8156d7a94e7122c4dc20c80e2c9a9013c332c2",
-      "size": 3366,
-      "normalized_sha256": "aa4e54ab142ac04e19d96db3fc8156d7a94e7122c4dc20c80e2c9a9013c332c2"
+      "sha256": "fe519ee4181f3e71710f3321966787dbef6ed55114081eb5671a2680c7af9d32",
+      "size": 8854,
+      "normalized_sha256": "fe519ee4181f3e71710f3321966787dbef6ed55114081eb5671a2680c7af9d32"
     },
     "watch/Tests/LayoutPreview.swift": {
       "role": "index",
-      "sha256": "ebfa029dfa18460977198b78f3a0f16edad4dd50bd764b93f74b6fddf04ddae7",
-      "size": 14716,
-      "normalized_sha256": "ebfa029dfa18460977198b78f3a0f16edad4dd50bd764b93f74b6fddf04ddae7"
+      "sha256": "0c3af166c96bc7426874933f19d1623d004a1a02e8f9b06f5d22f7631135d2e3",
+      "size": 6859,
+      "normalized_sha256": "0c3af166c96bc7426874933f19d1623d004a1a02e8f9b06f5d22f7631135d2e3"
+    },
+    "watch/Tests/Phone/BackupRaceTests.swift": {
+      "role": "index",
+      "sha256": "c1f66f3e47c6d66e5d5b654b7ba02ad9880bf52e8f7963e29dadd4d70e5fe21f",
+      "size": 3921,
+      "normalized_sha256": "c1f66f3e47c6d66e5d5b654b7ba02ad9880bf52e8f7963e29dadd4d70e5fe21f"
+    },
+    "watch/Tests/Phone/LegacyMigrationTests.swift": {
+      "role": "index",
+      "sha256": "3b3d4e09f73cc256c7fab5fd18c1d138ce57cc10532ffc4e8bbf60983c430fa2",
+      "size": 4445,
+      "normalized_sha256": "3b3d4e09f73cc256c7fab5fd18c1d138ce57cc10532ffc4e8bbf60983c430fa2"
+    },
+    "watch/Tests/Phone/LibraryTransferTests.swift": {
+      "role": "index",
+      "sha256": "98fbc116f7bd2c3226294dd274dd5855ea9deb1be9c4e839eca6897c0b82b0a8",
+      "size": 4976,
+      "normalized_sha256": "98fbc116f7bd2c3226294dd274dd5855ea9deb1be9c4e839eca6897c0b82b0a8"
+    },
+    "watch/Tests/Phone/PhoneFixtures.swift": {
+      "role": "index",
+      "sha256": "57b3d3a0473e03bc3ddfd8f0f5a9f420b3740287546b8fab52771e9ae83e7890",
+      "size": 6401,
+      "normalized_sha256": "57b3d3a0473e03bc3ddfd8f0f5a9f420b3740287546b8fab52771e9ae83e7890"
+    },
+    "watch/Tests/Phone/PhoneRelayTests.swift": {
+      "role": "index",
+      "sha256": "b64250b89e303c24418b7db613e8c565d0afd62c07ad7340699b7c117a0957c4",
+      "size": 3007,
+      "normalized_sha256": "b64250b89e303c24418b7db613e8c565d0afd62c07ad7340699b7c117a0957c4"
+    },
+    "watch/Tests/Phone/PhoneStoreTests.swift": {
+      "role": "index",
+      "sha256": "7218049aaee1d4466ed5952735b3c32d79231f95e32251e9a23d99bf2c387c41",
+      "size": 3067,
+      "normalized_sha256": "7218049aaee1d4466ed5952735b3c32d79231f95e32251e9a23d99bf2c387c41"
+    },
+    "watch/Tests/Phone/SessionAnalyticsTests.swift": {
+      "role": "index",
+      "sha256": "2c53da996249b20392d3b9c2a24246da670dede1974d9598a5dc645feca72b31",
+      "size": 5201,
+      "normalized_sha256": "2c53da996249b20392d3b9c2a24246da670dede1974d9598a5dc645feca72b31"
+    },
+    "watch/Tests/Phone/SessionEditorTests.swift": {
+      "role": "index",
+      "sha256": "7b0f5515ae70233b300e300cce89a69a81feac5b92e8fdf247ce3d85faa0fc00",
+      "size": 4649,
+      "normalized_sha256": "7b0f5515ae70233b300e300cce89a69a81feac5b92e8fdf247ce3d85faa0fc00"
+    },
+    "watch/Tests/Phone/TimelineTests.swift": {
+      "role": "index",
+      "sha256": "c6ffe1988de736ecebccb1328c3f52d5209baa33b1d9c3230355b5595666ac43",
+      "size": 1204,
+      "normalized_sha256": "c6ffe1988de736ecebccb1328c3f52d5209baa33b1d9c3230355b5595666ac43"
+    },
+    "watch/Tests/Phone/WatchBridgeTests.swift": {
+      "role": "index",
+      "sha256": "732653ece9b6d9ceebb735ac684afd657b6c37f366d47f16f85d526d2c797e46",
+      "size": 7022,
+      "normalized_sha256": "732653ece9b6d9ceebb735ac684afd657b6c37f366d47f16f85d526d2c797e46"
+    },
+    "watch/Tests/PhoneBackendTests.swift": {
+      "role": "index",
+      "sha256": "521c125d1c5e5e7cf3cea3e58a2157fd96de573efd2cc0e813975d4ad5b41435",
+      "size": 928,
+      "normalized_sha256": "521c125d1c5e5e7cf3cea3e58a2157fd96de573efd2cc0e813975d4ad5b41435"
     },
     "watch/Tests/RecordingTests.swift": {
       "role": "index",
-      "sha256": "36363a89fd385e703864c8965f411f486633cdb1b0f65cfeb44554b549e6d190",
-      "size": 21941,
-      "normalized_sha256": "36363a89fd385e703864c8965f411f486633cdb1b0f65cfeb44554b549e6d190"
-    },
-    "watch/WatchApp/ActivityPage.swift": {
-      "role": "index",
-      "sha256": "c9f371a48ee531d081c41cff9c34ed6bcd416e02b9f141bdbeaafa70c9838255",
-      "size": 5858,
-      "normalized_sha256": "c9f371a48ee531d081c41cff9c34ed6bcd416e02b9f141bdbeaafa70c9838255"
+      "sha256": "fc3c234a1d25fd1fa1628c462397a28938128f95beb8842051379b88ae520211",
+      "size": 9409,
+      "normalized_sha256": "fc3c234a1d25fd1fa1628c462397a28938128f95beb8842051379b88ae520211"
     },
     "watch/WatchApp/ClimbDraft.swift": {
       "role": "index",
-      "sha256": "f7948ed51b22523ed8e5f52464b4cd195d726b558009f9898e60a9e7e277495a",
-      "size": 18172,
-      "normalized_sha256": "f7948ed51b22523ed8e5f52464b4cd195d726b558009f9898e60a9e7e277495a"
+      "sha256": "fde71d3139ca14294b2c95f3ff91237cb65a8dd22e0cde7da008a832bc0daec9",
+      "size": 12599,
+      "normalized_sha256": "fde71d3139ca14294b2c95f3ff91237cb65a8dd22e0cde7da008a832bc0daec9"
     },
     "watch/WatchApp/ClimbProbeWatchApp.swift": {
       "role": "index",
-      "sha256": "ff1783787da8cca46df92964ef468a8f51e34eedbb09e7ce1e8919626e69451e",
-      "size": 1468,
-      "normalized_sha256": "ff1783787da8cca46df92964ef468a8f51e34eedbb09e7ce1e8919626e69451e"
+      "sha256": "fa5b9a1766f7ab7f3a5a64c47992691e912c209acedf04816238f1618af76716",
+      "size": 1476,
+      "normalized_sha256": "fa5b9a1766f7ab7f3a5a64c47992691e912c209acedf04816238f1618af76716"
     },
     "watch/WatchApp/ClimbRecordingView.swift": {
       "role": "index",
-      "sha256": "898cb4ed37d09e821f660510116920123f025078929855ae740a8064803a453e",
-      "size": 29913,
-      "normalized_sha256": "898cb4ed37d09e821f660510116920123f025078929855ae740a8064803a453e"
+      "sha256": "4a5cfe559ed16a6c01e68c2a73dd714099d58657e656f7a9e7c33203e76a994d",
+      "size": 16489,
+      "normalized_sha256": "4a5cfe559ed16a6c01e68c2a73dd714099d58657e656f7a9e7c33203e76a994d"
     },
     "watch/WatchApp/ClimbWorkoutManager.swift": {
       "role": "index",
-      "sha256": "6b2c1fe6c8fe66a5182da5cd25223baa725c51be75c92fee57a05e91eb1fd043",
-      "size": 19365,
-      "normalized_sha256": "6b2c1fe6c8fe66a5182da5cd25223baa725c51be75c92fee57a05e91eb1fd043"
+      "sha256": "0960649d8de3b440ef04be2401505e11b17a66b263d94d70f277ea191f4ffee9",
+      "size": 14212,
+      "normalized_sha256": "0960649d8de3b440ef04be2401505e11b17a66b263d94d70f277ea191f4ffee9"
     },
     "watch/WatchApp/ContentView.swift": {
       "role": "index",
-      "sha256": "b87641e282d35b7265420bddf2fd83384182276a25a5e998d503c5f5dbaac628",
-      "size": 11290,
-      "normalized_sha256": "b87641e282d35b7265420bddf2fd83384182276a25a5e998d503c5f5dbaac628"
-    },
-    "watch/WatchApp/EffortRating.swift": {
-      "role": "index",
-      "sha256": "cb3d7d3de8e8e6a508db4ce544f62929edb4c70c116cea224fa4037fd2b4a859",
-      "size": 11850,
-      "normalized_sha256": "cb3d7d3de8e8e6a508db4ce544f62929edb4c70c116cea224fa4037fd2b4a859"
-    },
-    "watch/WatchApp/HealthEffort.swift": {
-      "role": "index",
-      "sha256": "ba32879c955a5de1a2545ccfde14feed310cd4ec4fae38f2a26a346895c0a5c7",
-      "size": 4448,
-      "normalized_sha256": "ba32879c955a5de1a2545ccfde14feed310cd4ec4fae38f2a26a346895c0a5c7"
+      "sha256": "d7b3dd4efe9d03208e4a86266ae7fce9449104ed38b45e12df79876c3c808525",
+      "size": 7363,
+      "normalized_sha256": "d7b3dd4efe9d03208e4a86266ae7fce9449104ed38b45e12df79876c3c808525"
     },
     "watch/WatchApp/HealthProbeManager.swift": {
       "role": "index",
@@ -341,33 +389,21 @@
     },
     "watch/WatchApp/Info.plist": {
       "role": "index",
-      "sha256": "44498cf6e1eeed3009d6991e58f304ae2a7a3e7134745d66260e3791f1e5724d",
-      "size": 1610,
-      "normalized_sha256": "44498cf6e1eeed3009d6991e58f304ae2a7a3e7134745d66260e3791f1e5724d"
+      "sha256": "18d0e54eaf1a7f152f18a8190aafd3f17a3a0d427695981f26e80209dc5bd84b",
+      "size": 1486,
+      "normalized_sha256": "18d0e54eaf1a7f152f18a8190aafd3f17a3a0d427695981f26e80209dc5bd84b"
     },
     "watch/WatchApp/RecordingGrid.swift": {
       "role": "index",
-      "sha256": "aada481b3c26d298fe370c688c26ef13762b5074f918f41eea5f3ce8b9134093",
-      "size": 13001,
-      "normalized_sha256": "aada481b3c26d298fe370c688c26ef13762b5074f918f41eea5f3ce8b9134093"
-    },
-    "watch/WatchApp/RecordingInteraction.swift": {
-      "role": "index",
-      "sha256": "2289d55696c0df9619721e3a8657a378f6bfdcb6dbc7066fddf6852c77d0c860",
-      "size": 5432,
-      "normalized_sha256": "2289d55696c0df9619721e3a8657a378f6bfdcb6dbc7066fddf6852c77d0c860"
+      "sha256": "efc86b405c8db4a14db646784fbd88bd3334babe49562b6550b2f49cf9737341",
+      "size": 11058,
+      "normalized_sha256": "efc86b405c8db4a14db646784fbd88bd3334babe49562b6550b2f49cf9737341"
     },
     "watch/WatchApp/TrainingDashboard.swift": {
       "role": "index",
-      "sha256": "8223937c6155b4f8225d97b6deac1b6808a85da842ff401d9c5f59ff0831b801",
-      "size": 20444,
-      "normalized_sha256": "8223937c6155b4f8225d97b6deac1b6808a85da842ff401d9c5f59ff0831b801"
-    },
-    "watch/WatchApp/TrainingReview.swift": {
-      "role": "index",
-      "sha256": "caf414a3074b8fd8d1eab1e06abc5c54ec049245ac7db9b8151a8a02f24d2818",
-      "size": 6583,
-      "normalized_sha256": "caf414a3074b8fd8d1eab1e06abc5c54ec049245ac7db9b8151a8a02f24d2818"
+      "sha256": "7744103246412c63c0555d690e5e82746a80faedb715185bea6101174f37847a",
+      "size": 11151,
+      "normalized_sha256": "7744103246412c63c0555d690e5e82746a80faedb715185bea6101174f37847a"
     },
     "watch/WatchApp/WatchApp.entitlements": {
       "role": "index",
@@ -377,9 +413,9 @@
     },
     "watch/WatchApp/WatchDesign.swift": {
       "role": "index",
-      "sha256": "b1dcdd071da3cc6cf69cada2482a87c9722a286d87daf83bb55869c5d8154bc9",
-      "size": 9807,
-      "normalized_sha256": "b1dcdd071da3cc6cf69cada2482a87c9722a286d87daf83bb55869c5d8154bc9"
+      "sha256": "99376721fec4762074347574f3bb356fa84261964438809c95b8507175414214",
+      "size": 6626,
+      "normalized_sha256": "99376721fec4762074347574f3bb356fa84261964438809c95b8507175414214"
     },
     "watch/WatchApp/WatchGymSheets.swift": {
       "role": "index",
@@ -395,57 +431,267 @@
     },
     "watch/WatchApp/WatchPreparation.swift": {
       "role": "index",
-      "sha256": "53e9aff8fc73477e9e21302f546c413dbdde5971065a915db38920ef8e4c8b33",
-      "size": 7026,
-      "normalized_sha256": "53e9aff8fc73477e9e21302f546c413dbdde5971065a915db38920ef8e4c8b33"
+      "sha256": "76afd6a1585247733e50d0467d8489c64960b385ad1838b9022c8428085dc71b",
+      "size": 5606,
+      "normalized_sha256": "76afd6a1585247733e50d0467d8489c64960b385ad1838b9022c8428085dc71b"
     },
     "watch/WatchApp/WatchSessionStore.swift": {
       "role": "index",
-      "sha256": "0bcd454e33a627ee6e693c318c12b575b1a2208ebc67a7308749d42e318d79b9",
-      "size": 15790,
-      "normalized_sha256": "0bcd454e33a627ee6e693c318c12b575b1a2208ebc67a7308749d42e318d79b9"
-    },
-    "watch/WatchApp/WorkoutCheckout.swift": {
-      "role": "index",
-      "sha256": "93008697f88e15e3b9904e317ca8896f02991ab02c11ad470354ae346279332c",
-      "size": 1763,
-      "normalized_sha256": "93008697f88e15e3b9904e317ca8896f02991ab02c11ad470354ae346279332c"
+      "sha256": "a1204ca6f7cfe53828e958f2602f11390185d480db1fa2ddb030e53b0638de34",
+      "size": 18162,
+      "normalized_sha256": "a1204ca6f7cfe53828e958f2602f11390185d480db1fa2ddb030e53b0638de34"
     },
     "watch/WatchApp/WorkoutControls.swift": {
       "role": "index",
-      "sha256": "07df2225e761f91db7d73ff67efc228ca238f39f0f60133229a225c8612f548f",
-      "size": 7052,
-      "normalized_sha256": "07df2225e761f91db7d73ff67efc228ca238f39f0f60133229a225c8612f548f"
+      "sha256": "85fd145f906d35e61b4cf1bee203ceb13812673fc1d81a915053449e0805739b",
+      "size": 4682,
+      "normalized_sha256": "85fd145f906d35e61b4cf1bee203ceb13812673fc1d81a915053449e0805739b"
     },
     "watch/iOSApp/AddGymSheet.swift": {
       "role": "index",
-      "sha256": "58d8c209bd737a4782fa9d889cbf9d3e3e35e8fd7e59f177fc35e55612545cd0",
-      "size": 4726,
-      "normalized_sha256": "58d8c209bd737a4782fa9d889cbf9d3e3e35e8fd7e59f177fc35e55612545cd0"
+      "sha256": "26fa80c186bddad2eef6c49c751d65250416426c356225d3393f01238ab20109",
+      "size": 5029,
+      "normalized_sha256": "26fa80c186bddad2eef6c49c751d65250416426c356225d3393f01238ab20109"
+    },
+    "watch/iOSApp/AppEnvironment.swift": {
+      "role": "index",
+      "sha256": "3836b79ae38e26aa57fa1671e4ecd123433688125117f1c0cd8b4c838f354816",
+      "size": 1066,
+      "normalized_sha256": "3836b79ae38e26aa57fa1671e4ecd123433688125117f1c0cd8b4c838f354816"
     },
     "watch/iOSApp/ClimbProbeApp.swift": {
       "role": "index",
-      "sha256": "873edfe66a7f38f2aa19e6130e86f39a081825c087420ed65ae4cc215567c52c",
-      "size": 302,
-      "normalized_sha256": "873edfe66a7f38f2aa19e6130e86f39a081825c087420ed65ae4cc215567c52c"
+      "sha256": "b359ea49b341c98a8efb714aa8c9bd6ebb91a9eb97d29ec13ff8bcd77e5996d6",
+      "size": 1362,
+      "normalized_sha256": "b359ea49b341c98a8efb714aa8c9bd6ebb91a9eb97d29ec13ff8bcd77e5996d6"
     },
     "watch/iOSApp/ContentView.swift": {
       "role": "index",
-      "sha256": "b8a91e3fc4036b515c3177c87b9f7867811d9c5dd89f776de9746ed9fe3a8b19",
-      "size": 9282,
-      "normalized_sha256": "b8a91e3fc4036b515c3177c87b9f7867811d9c5dd89f776de9746ed9fe3a8b19"
+      "sha256": "f546469a09137546b9ca118f4723efc94f80cc2ae4294423ac6285f0d5bd0526",
+      "size": 23820,
+      "normalized_sha256": "f546469a09137546b9ca118f4723efc94f80cc2ae4294423ac6285f0d5bd0526"
+    },
+    "watch/iOSApp/Domain/BackupModels.swift": {
+      "role": "index",
+      "sha256": "e6db69e64a5eb83f2a90a5aadba370f8a4c5726c7d58d64b03ed31f7bad10558",
+      "size": 1338,
+      "normalized_sha256": "e6db69e64a5eb83f2a90a5aadba370f8a4c5726c7d58d64b03ed31f7bad10558"
+    },
+    "watch/iOSApp/Domain/LibraryTransferModels.swift": {
+      "role": "index",
+      "sha256": "d75fa62b91c1d5e76c2d834c52cefaab3d940d2c1563355c6822eac5dbbd0f01",
+      "size": 1517,
+      "normalized_sha256": "d75fa62b91c1d5e76c2d834c52cefaab3d940d2c1563355c6822eac5dbbd0f01"
+    },
+    "watch/iOSApp/Domain/SessionAnalysis.swift": {
+      "role": "index",
+      "sha256": "a221a7bf7e9bbb03add58f6190ce82b04802f07ff66b647d31e08abc172592b2",
+      "size": 3620,
+      "normalized_sha256": "a221a7bf7e9bbb03add58f6190ce82b04802f07ff66b647d31e08abc172592b2"
+    },
+    "watch/iOSApp/Domain/SessionDocument.swift": {
+      "role": "index",
+      "sha256": "9731302d40d081494ae173f040c4c952f104dde0c2a076a2da54142de80175fc",
+      "size": 1421,
+      "normalized_sha256": "9731302d40d081494ae173f040c4c952f104dde0c2a076a2da54142de80175fc"
+    },
+    "watch/iOSApp/Domain/SessionPatch.swift": {
+      "role": "index",
+      "sha256": "8678466472f12828ad46c21d05b4beeaab465c72cc2e37c1e317e06031aafaea",
+      "size": 748,
+      "normalized_sha256": "8678466472f12828ad46c21d05b4beeaab465c72cc2e37c1e317e06031aafaea"
+    },
+    "watch/iOSApp/Domain/SessionQuery.swift": {
+      "role": "index",
+      "sha256": "b1bdc22eed1e3266ba3184647afc13c6de21dba29193a0f148edd6446afb256d",
+      "size": 582,
+      "normalized_sha256": "b1bdc22eed1e3266ba3184647afc13c6de21dba29193a0f148edd6446afb256d"
+    },
+    "watch/iOSApp/Domain/StoreContracts.swift": {
+      "role": "index",
+      "sha256": "10036aeabcba9d9260f57560df568c635717c390a6872872dcd64f5000a9cb8f",
+      "size": 2866,
+      "normalized_sha256": "10036aeabcba9d9260f57560df568c635717c390a6872872dcd64f5000a9cb8f"
     },
     "watch/iOSApp/Info.plist": {
       "role": "index",
-      "sha256": "36a07de27007e24f2151e1235820339d3562e43814a9476caaaf7debcbf9b434",
-      "size": 1610,
-      "normalized_sha256": "36a07de27007e24f2151e1235820339d3562e43814a9476caaaf7debcbf9b434"
+      "sha256": "753da512477824659c673b45664dba96020dfb600b795c88bcb0cc21deed7e58",
+      "size": 1633,
+      "normalized_sha256": "753da512477824659c673b45664dba96020dfb600b795c88bcb0cc21deed7e58"
+    },
+    "watch/iOSApp/LibraryFileDocument.swift": {
+      "role": "index",
+      "sha256": "cd40e1da339f7c84bfce9ad70cae9c07107fe86e63372d16a696cc1c2087ab48",
+      "size": 816,
+      "normalized_sha256": "cd40e1da339f7c84bfce9ad70cae9c07107fe86e63372d16a696cc1c2087ab48"
     },
     "watch/iOSApp/ServerSyncClient.swift": {
       "role": "index",
-      "sha256": "6e8503df2e3ab16f97c9b5870d469493f9ec1eab1d35912ecb53c01d8d63c432",
-      "size": 4893,
-      "normalized_sha256": "6e8503df2e3ab16f97c9b5870d469493f9ec1eab1d35912ecb53c01d8d63c432"
+      "sha256": "95f7730a33f79c9e71925808f0ab11396d9a371110113fbdfba7ab63fb8fcf53",
+      "size": 7869,
+      "normalized_sha256": "95f7730a33f79c9e71925808f0ab11396d9a371110113fbdfba7ab63fb8fcf53"
+    },
+    "watch/iOSApp/Services/BackupWorker.swift": {
+      "role": "index",
+      "sha256": "e4dda229ca26f410b2ee29ffe2d96b6fa1ba06e889e4feb1ee11b7a5262de3b1",
+      "size": 2219,
+      "normalized_sha256": "e4dda229ca26f410b2ee29ffe2d96b6fa1ba06e889e4feb1ee11b7a5262de3b1"
+    },
+    "watch/iOSApp/Services/HealthKitHeartRateProvider.swift": {
+      "role": "index",
+      "sha256": "19af4ff5b5deb26f4f060ccd21e1bc38b882623b9ea9484e577b810f64067aab",
+      "size": 1668,
+      "normalized_sha256": "19af4ff5b5deb26f4f060ccd21e1bc38b882623b9ea9484e577b810f64067aab"
+    },
+    "watch/iOSApp/Services/HeartRateProvider.swift": {
+      "role": "index",
+      "sha256": "4d20cda15e8348b79b3cbd1039d7e6710c8a817569b8bc8365c543ffaa244a40",
+      "size": 993,
+      "normalized_sha256": "4d20cda15e8348b79b3cbd1039d7e6710c8a817569b8bc8365c543ffaa244a40"
+    },
+    "watch/iOSApp/Services/HighlightEngine.swift": {
+      "role": "index",
+      "sha256": "e21bfadd5959f38ccb878b433e166fdad92e876d46fbc300110272b1efd53232",
+      "size": 2124,
+      "normalized_sha256": "e21bfadd5959f38ccb878b433e166fdad92e876d46fbc300110272b1efd53232"
+    },
+    "watch/iOSApp/Services/LibraryTransferService.swift": {
+      "role": "index",
+      "sha256": "819ffef0d5782c6bede436d4e116a38d4739e2990b3a826f68fff6c742b5291b",
+      "size": 23176,
+      "normalized_sha256": "819ffef0d5782c6bede436d4e116a38d4739e2990b3a826f68fff6c742b5291b"
+    },
+    "watch/iOSApp/Services/PhoneRelayEngine.swift": {
+      "role": "index",
+      "sha256": "26da64e75e2bf31e925e10c4f0b033b3e3428db20ecbde59804ec2130fc2cf45",
+      "size": 3777,
+      "normalized_sha256": "26da64e75e2bf31e925e10c4f0b033b3e3428db20ecbde59804ec2130fc2cf45"
+    },
+    "watch/iOSApp/Services/SessionAnalytics.swift": {
+      "role": "index",
+      "sha256": "9ce25cba969da3c191b7aafcbef316f18d47d342e0649bbf762ef362a2699714",
+      "size": 7874,
+      "normalized_sha256": "9ce25cba969da3c191b7aafcbef316f18d47d342e0649bbf762ef362a2699714"
+    },
+    "watch/iOSApp/Services/SessionEditor.swift": {
+      "role": "index",
+      "sha256": "0f19686b0414dc61d592474dc156b427aa22e5dbc41635be6d00068a2e3289d1",
+      "size": 6419,
+      "normalized_sha256": "0f19686b0414dc61d592474dc156b427aa22e5dbc41635be6d00068a2e3289d1"
+    },
+    "watch/iOSApp/Services/SessionValidator.swift": {
+      "role": "index",
+      "sha256": "0856f6ddd468cdf96a6c80d411b2ad4a35763be4b5defb6234c6d38ab44b3328",
+      "size": 3615,
+      "normalized_sha256": "0856f6ddd468cdf96a6c80d411b2ad4a35763be4b5defb6234c6d38ab44b3328"
+    },
+    "watch/iOSApp/Services/TimelineEngine.swift": {
+      "role": "index",
+      "sha256": "87e550b1ad3e02c26d25e060675471edff9dee68082e2ce121547274f01fcd7d",
+      "size": 3551,
+      "normalized_sha256": "87e550b1ad3e02c26d25e060675471edff9dee68082e2ce121547274f01fcd7d"
+    },
+    "watch/iOSApp/Services/WatchRelayBridge.swift": {
+      "role": "index",
+      "sha256": "69d53d3c2fdc9d1760f3871d6453d17fd8581551e8c75aa60153b80ea1214a4b",
+      "size": 8893,
+      "normalized_sha256": "69d53d3c2fdc9d1760f3871d6453d17fd8581551e8c75aa60153b80ea1214a4b"
+    },
+    "watch/iOSApp/Storage/LegacyMigration.swift": {
+      "role": "index",
+      "sha256": "1319ad44117681381da06077df68979c721762fd97fd780a873e5a86f9ec79d0",
+      "size": 9641,
+      "normalized_sha256": "1319ad44117681381da06077df68979c721762fd97fd780a873e5a86f9ec79d0"
+    },
+    "watch/iOSApp/Storage/PayloadCodec.swift": {
+      "role": "index",
+      "sha256": "33a47ac33c2ca8aa01c94fdd1d38d4d9cf200523cbbfb3f8c372203e821d77b8",
+      "size": 1188,
+      "normalized_sha256": "33a47ac33c2ca8aa01c94fdd1d38d4d9cf200523cbbfb3f8c372203e821d77b8"
+    },
+    "watch/iOSApp/Storage/PhoneStore+Backup.swift": {
+      "role": "index",
+      "sha256": "37d419893da48cc4a41d13156b9fa8ad567ddfdbb67203f5c898392dfc34011b",
+      "size": 8794,
+      "normalized_sha256": "37d419893da48cc4a41d13156b9fa8ad567ddfdbb67203f5c898392dfc34011b"
+    },
+    "watch/iOSApp/Storage/PhoneStore+Gyms.swift": {
+      "role": "index",
+      "sha256": "7160fa22615f7daa9883241ae9b447c2103477eb138f23dc557150b6715b99a6",
+      "size": 4845,
+      "normalized_sha256": "7160fa22615f7daa9883241ae9b447c2103477eb138f23dc557150b6715b99a6"
+    },
+    "watch/iOSApp/Storage/PhoneStore+Relay.swift": {
+      "role": "index",
+      "sha256": "d7aa4bf1d334482f5cbb6e7d58dae1beedc2844a112b4feff82d7dc6045914fc",
+      "size": 4115,
+      "normalized_sha256": "d7aa4bf1d334482f5cbb6e7d58dae1beedc2844a112b4feff82d7dc6045914fc"
+    },
+    "watch/iOSApp/Storage/PhoneStore+Sessions.swift": {
+      "role": "index",
+      "sha256": "173c953a844c22fd01abca46842727a2680d75432cb7ecd89e08ab494e039db6",
+      "size": 17248,
+      "normalized_sha256": "173c953a844c22fd01abca46842727a2680d75432cb7ecd89e08ab494e039db6"
+    },
+    "watch/iOSApp/Storage/PhoneStore.swift": {
+      "role": "index",
+      "sha256": "e9fbce736055804b72d89489f14a33595a451b882849908984a5c34525380b08",
+      "size": 3211,
+      "normalized_sha256": "e9fbce736055804b72d89489f14a33595a451b882849908984a5c34525380b08"
+    },
+    "watch/iOSApp/Storage/SQLiteDatabase.swift": {
+      "role": "index",
+      "sha256": "f17c63c579545c1f53c8f3b85310f0c73b32bf36f23c8710da5c942655437977",
+      "size": 7846,
+      "normalized_sha256": "f17c63c579545c1f53c8f3b85310f0c73b32bf36f23c8710da5c942655437977"
+    },
+    "watch/iOSApp/Storage/SQLiteMigrations.swift": {
+      "role": "index",
+      "sha256": "acc5128334e0b110c70643015f1fc3d91b57e29eb559ca1d56f66cc9b481e045",
+      "size": 4656,
+      "normalized_sha256": "acc5128334e0b110c70643015f1fc3d91b57e29eb559ca1d56f66cc9b481e045"
+    },
+    "watch/iOSApp/ViewModels/AttemptEditorViewModel.swift": {
+      "role": "index",
+      "sha256": "60b8c923f14c7d626d526fcffdb3774c02889faafd4c2219ce8deb179f7e4864",
+      "size": 983,
+      "normalized_sha256": "60b8c923f14c7d626d526fcffdb3774c02889faafd4c2219ce8deb179f7e4864"
+    },
+    "watch/iOSApp/ViewModels/BackupSettingsViewModel.swift": {
+      "role": "index",
+      "sha256": "49634e16b98737313303165c73fe11d836a356d3adccb30ba6353005613872ec",
+      "size": 5141,
+      "normalized_sha256": "49634e16b98737313303165c73fe11d836a356d3adccb30ba6353005613872ec"
+    },
+    "watch/iOSApp/ViewModels/GymDirectoryViewModel.swift": {
+      "role": "index",
+      "sha256": "28f7679e1c8cdfb8854e422f035a8b9f956e5da7205659c91c9911f4c902f841",
+      "size": 1736,
+      "normalized_sha256": "28f7679e1c8cdfb8854e422f035a8b9f956e5da7205659c91c9911f4c902f841"
+    },
+    "watch/iOSApp/ViewModels/LibraryViewModel.swift": {
+      "role": "index",
+      "sha256": "3aa8b4385d3487fa61cdd06646c4d7a42c058b87ea60b6e32111869f37729a2e",
+      "size": 1343,
+      "normalized_sha256": "3aa8b4385d3487fa61cdd06646c4d7a42c058b87ea60b6e32111869f37729a2e"
+    },
+    "watch/iOSApp/ViewModels/PostClimbViewModel.swift": {
+      "role": "index",
+      "sha256": "1ad1105ca8f220a7ca0277834dc240e67ea3023194b4afb4d97aad9c564a4923",
+      "size": 1095,
+      "normalized_sha256": "1ad1105ca8f220a7ca0277834dc240e67ea3023194b4afb4d97aad9c564a4923"
+    },
+    "watch/iOSApp/ViewModels/RelayViewModel.swift": {
+      "role": "index",
+      "sha256": "0046d5f946fa4c1b039424b92c3765cceb63dca8108fe0c8cae6b130df1574c0",
+      "size": 1009,
+      "normalized_sha256": "0046d5f946fa4c1b039424b92c3765cceb63dca8108fe0c8cae6b130df1574c0"
+    },
+    "watch/iOSApp/ViewModels/SessionDetailViewModel.swift": {
+      "role": "index",
+      "sha256": "08b21a5113182ecc8ee9a0de919aa1565f7bc748c0b5a288941541747d0a377b",
+      "size": 1521,
+      "normalized_sha256": "08b21a5113182ecc8ee9a0de919aa1565f7bc748c0b5a288941541747d0a377b"
     },
     "watch/iOSApp/iOSApp.entitlements": {
       "role": "index",
@@ -461,15 +707,15 @@
     },
     "watch/iOSApp/iOSSyncCoordinator.swift": {
       "role": "index",
-      "sha256": "db3b5d098e8408b67986ad39cb66d5a9af53d5fc844eef92504f2cc1ee1ef6d0",
-      "size": 19801,
-      "normalized_sha256": "db3b5d098e8408b67986ad39cb66d5a9af53d5fc844eef92504f2cc1ee1ef6d0"
+      "sha256": "611ac292bbd55e0856b71f3a7f1de84a70e727dd81ef11bb0577e444ce5f2216",
+      "size": 3416,
+      "normalized_sha256": "611ac292bbd55e0856b71f3a7f1de84a70e727dd81ef11bb0577e444ce5f2216"
     },
     "watch/project.yml": {
       "role": "index",
-      "sha256": "7a9764daa09a9ff2508a646016917f92b92af27c75c12adace321b8e7854602a",
-      "size": 1639,
-      "normalized_sha256": "7a9764daa09a9ff2508a646016917f92b92af27c75c12adace321b8e7854602a"
+      "sha256": "5526b89b7fa40c082654aff633ad8a9c5cc3bc8ddc9227437973fadce17d2484",
+      "size": 1667,
+      "normalized_sha256": "5526b89b7fa40c082654aff633ad8a9c5cc3bc8ddc9227437973fadce17d2484"
     }
   },
   "managed_scope": {

@@ -1,14 +1,16 @@
 import CoreLocation
 import SwiftUI
 
+@MainActor
 struct AddGymSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var location: iOSLocationHelper
-    let save: (String, GymColorTemplate, CLLocationCoordinate2D?) throws -> Void
+    let save: (String, GymColorTemplate, CLLocationCoordinate2D?) async throws -> Void
 
     @State private var name = ""
     @State private var template: GymColorTemplate = .genericV
     @State private var error: String?
+    @State private var saving = false
 
     var body: some View {
         NavigationStack {
@@ -37,14 +39,18 @@ struct AddGymSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        do {
-                            try save(name, template, location.lastCoordinate)
-                            dismiss()
-                        } catch {
-                            self.error = error.localizedDescription
+                        saving = true
+                        Task {
+                            defer { saving = false }
+                            do {
+                                try await save(name, template, location.lastCoordinate)
+                                dismiss()
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
                         }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || location.state == .locating)
+                    .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || location.state == .locating)
                 }
             }
         }
@@ -103,14 +109,16 @@ struct GymDirectoryView: View {
                 status = "未获得有效坐标\(accuracy)，请重试"
                 return
             }
-            do {
-                try sync.calibrateGymLocation(
-                    gymID: gymID, latitude: coordinate.latitude, longitude: coordinate.longitude
-                )
-                let accuracy = location.accuracyText.map { "（\($0)）" } ?? ""
-                status = "已保存校准坐标\(accuracy)，待同步至服务器"
-            } catch {
-                status = error.localizedDescription
+            Task {
+                do {
+                    try await sync.calibrateGymLocation(
+                        gymID: gymID, latitude: coordinate.latitude, longitude: coordinate.longitude
+                    )
+                    let accuracy = location.accuracyText.map { "（\($0)）" } ?? ""
+                    status = "已在本机保存校准坐标\(accuracy)"
+                } catch {
+                    status = error.localizedDescription
+                }
             }
         }
     }
