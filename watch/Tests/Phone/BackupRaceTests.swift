@@ -90,7 +90,8 @@ enum BackupRaceTests {
         cancelledTask.cancel()
         await adapter.finish(id, error: .retry("cancelled"))
         try await cancelledTask.value
-        check(try await store.list().items.first?.backup == .pending &&
-              (try await store.nextBackupRetry()) == nil, "P1-2 cancelled backup releases lease cleanly")
+        let retry = try await store.nextBackupRetry()
+        check(try await store.list().items.first?.backup == .pending && retry == nil,
+              "P1-2 cancelled backup releases lease cleanly")
     }
 }

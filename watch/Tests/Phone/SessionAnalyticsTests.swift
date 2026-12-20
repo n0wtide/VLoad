@@ -91,8 +91,8 @@ enum SessionAnalyticsTests {
         let undonePrevious = try await store.setUndone(sessionID: previousDoc.id, attemptID: previousAttemptID,
                                                        undone: true, expectedRevision: previousDoc.localRevision)
         let afterUndoPrior = try await store.analyzeSession(id).1.overview
-        check(afterUndoPrior.crossSessionSentCount == 0 &&
-              (try await store.list().items.first { $0.id == id }?.overview == afterUndoPrior),
+        let cachedAfterUndo = try await store.list().items.first { $0.id == id }?.overview
+        check(afterUndoPrior.crossSessionSentCount == 0 && cachedAfterUndo == afterUndoPrior,
               "Undoing earlier-session attempt refreshes later cached summary")
         _ = try await store.setUndone(sessionID: previousDoc.id, attemptID: previousAttemptID,
                                       undone: false, expectedRevision: undonePrevious.localRevision)

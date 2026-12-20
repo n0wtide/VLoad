@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 public enum WatchSyncProtocol {
     public static let messageTypeKey = "type"
@@ -94,11 +95,9 @@ struct WatchSnapshotIdentity: Codable, Equatable {
     init?(context: [String: Any]) {
         let wire = WatchSyncProtocol.self
         guard let id = context[wire.snapshotIDKey] as? String,
-              let rawRevision = context[wire.snapshotRevisionKey],
-              !(rawRevision is Bool),
-              let revision = (rawRevision as? Int64)
-                  ?? (rawRevision as? Int).map(Int64.init)
-                  ?? (rawRevision as? NSNumber)?.int64Value,
+              let number = context[wire.snapshotRevisionKey] as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID(),
+              let revision = Int64(number.stringValue),
               revision >= 0,
               let separator = id.firstIndex(of: ":"),
               let installation = UUID(uuidString: String(id[..<separator])) else { return nil }

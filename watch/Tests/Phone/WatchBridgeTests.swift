@@ -71,6 +71,12 @@ enum WatchBridgeTests {
               "P0-1 NSNumber bridging")
         check(WatchSnapshotIdentity(context: [wire.snapshotIDKey: "\(installation.uuidString):1", wire.snapshotRevisionKey: true]) == nil,
               "P0-1 reject Bool as revision")
+        for value: Int64 in [0, 1, 4_294_967_296] {
+            let version = WatchSnapshotIdentity(installation: installation, revision: value)
+            check(WatchSnapshotIdentity(context: [wire.snapshotIDKey: version.id,
+                                                   wire.snapshotRevisionKey: NSNumber(value: value)]) == version,
+                  "Integer snapshot revision must survive NSNumber bridging")
+        }
         check(publication.context[wire.contextProblemsKey] == nil && publication.context[wire.contextGymsLzfseKey] == nil &&
               publication.context[wire.contextAckedSessionIdsKey] as? [String] == [ack] &&
               publication.context[wire.snapshotTransferRequiredKey] as? Bool == true, "SY-09 ACK-only overflow context")

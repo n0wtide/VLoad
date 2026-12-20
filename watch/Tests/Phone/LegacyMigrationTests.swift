@@ -68,8 +68,9 @@ enum LegacyMigrationTests {
                                                attempt: PhoneFixtures.attempt(901, route: 190, at: "2026-12-20T12:05:00.000Z",
                                                                               tries: 1, result: .sent, continuation: true))
         _ = try await again.ingest(IncomingWatchSession(payload: seedFinish))
+        let summary = try await again.list().items.first { $0.id == seedFinish.session.id }?.overview
         check(try await again.analyzeSession(seedFinish.session.id).1.overview.crossSessionSentCount == 1 &&
-              (try await again.list().items.first { $0.id == seedFinish.session.id }?.overview.crossSessionSentCount == 1),
+              summary?.crossSessionSentCount == 1,
               "P1-1 relay_seed counts as earlier session in both detail and list summaries")
     }
 }
