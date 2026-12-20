@@ -78,7 +78,7 @@ WorkoutControls.swift[AU7S]: F:提供手表左页结束、暂停继续、休息�
 ActivityPage.swift[IU6S]: F:按当天活动摘要展示活动、锻炼和站立指标，驱动纵向过渡与原生圆环 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/TrainingDashboard.swift | A:ActivityReadout.today,ActivityPage,DashboardTransition | S:使用日历日期而非训练区间，缺值保留占位。原生圆环仅在 watchOS 创建
 EffortRating.swift[EU6M]: F:提供耗能选择、跳过、量表说明、确认及摘要回改控件 | R:code:watch/WatchApp/TrainingReview.swift,code:watch/WatchApp/ClimbDraft.swift | A:EffortRating,ReviewButton,ReviewScroll | S:说明列表展开时表冠交给滚动区，关闭按钮保持可触达，确认前只改临时选择
 HealthEffort.swift[IH8T]: F:为已保存的攀岩训练关联耗能样本并回查结果 | R:code:watch/WatchApp/ClimbWorkoutManager.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:ClimbWorkoutManager.deliver | S:仅 watchOS 11 及以上，按训练 UUID 或外部标识匹配唯一的本应用训练。复用已存同分样本，不覆盖其他评分，关联后回查身份与分值
-RecordingInteraction.swift[CU7S]: F:提供训练时钟和日期格式、接触计时、滑动方向与圆环切换判定 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:watch/WatchApp/WatchDesign.swift | A:TrainingClock,RecordingHold,RecordingSwipe | S:进度与触摸起点默认取连续时钟，测试可传入确定时刻。移动满十二点取消长按，同次接触不能再次触发，撤销描边和触发延时独立
+RecordingInteraction.swift[CU7S]: F:维护训练时钟格式、按压计时、滑动判向、圆环跟手进度与落页规则 | R:code:watch/WatchApp/ClimbRecordingView.swift,code:watch/WatchApp/WatchDesign.swift,code:watch/Tests/RecordingTests.swift | A:TrainingClock,RecordingHold,RecordingSwipe | S:触摸计时使用连续时钟，起点与采样时刻可注入，计时任务由按压对象持有并清除。移动满十二点取消当前按压，松手前不得重新触发
 TrainingReview.swift[AU7S]: F:控制训练结束后的耗能选择、回改与摘要指标显示 | R:code:watch/WatchApp/EffortRating.swift,code:watch/WatchApp/WatchSessionStore.swift | A:TrainingReview,WorkoutRecap | S:回改期间禁用底层摘要触摸，确认写入成功才退出编辑；冻结后保留关闭重试
 WorkoutCheckout.swift[PR8T]: F:把冻结后的训练拆为本地分段、待关联耗能和手机场次文件 | R:code:watch/Shared/SyncDisk.swift,code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/WatchSessionStore.swift | A:WorkoutCheckout.enqueue,EffortJob | S:逐文件原子保存，手机发件箱最后写入。已存在的首份场次优先，未完成时以冻结草稿重试
 
@@ -114,8 +114,8 @@ RelayLine.swift[DB8T]: F:按线路身份、有效尝试时间与累计把数合�
 
 ===D:/Pi/watch-app/watch/Tests/===
 LayoutPreview.swift[TU5M]: F:在 Mac 为两套表盘尺寸渲染录入、圆环、撤回、计时和评分收尾样例图 | R:code:watch/WatchApp/TrainingDashboard.swift,code:watch/WatchApp/TrainingReview.swift,code:watch/WatchApp/EffortRating.swift | A:LayoutPreview.main,face,variations,review,inSession | S:固定预览时间与进度，只验证静态布局
-RecordingTests.swift[TB7M]: F:验证录入续磕、暂停分段、评分文件入队、草稿恢复及手势互斥 | R:code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/RecordingInteraction.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:RecordingTests.main,checkCheckout,checkGestures | S:在指定的第五百二十五毫秒分别采样描边与触发进度，避免调度迟到造成误判。另以真实定时器覆盖长按、移动取消和中断
-PhoneBackendTests.swift[TQ6T]: F:按序执行手机域测试并按可选路径生成复盘组件预览 | R:code:watch/Tests/Phone/PhonePreview.swift,code:.github/workflows/build-unsigned-ipa.yml | A:PhoneBackendTests.main,check,rejects | S:测试失败触发前置条件或抛错，只有传入输出路径才渲染
+RecordingTests.swift[TB7M]: F:覆盖手表录入、暂停分段、续磕、评分重放和点击长按滑动互斥 | R:code:watch/WatchApp/ClimbDraft.swift,code:watch/WatchApp/RecordingInteraction.swift,code:watch/WatchApp/WorkoutCheckout.swift | A:RecordingTests.main,checkCheckout,checkGestures | S:用固定时刻区分描边和触发进度，等待真实计时任务结束并核对取消标记，不依赖调度器在指定窗口内唤醒
+PhoneBackendTests.swift[TQ6T]: F:在主执行器按序运行手机后端测试并按命令行输出路径渲染可选复盘图 | R:code:watch/Tests/Phone/PhonePreview.swift,code:.github/workflows/build-unsigned-ipa.yml | A:PhoneBackendTests.main,check,rejects | S:断言失败定位到调用文件与行号，异常断言要求操作确实抛错
 
 ===D:/Pi/watch-app/watch/Tests/Phone/===
 BackupRaceTests.swift[TR6T]: F:用暂停响应的备份适配器验证编辑、切换目标、取消及迟到成败回执 | R:code:watch/iOSApp/Services/BackupWorker.swift,code:watch/iOSApp/Storage/PhoneStore+Backup.swift | A:BackupRaceTests.run,SuspendedBackupAdapter | S:手动恢复 continuation 控制先后顺序，取消只释放租约不触发退避
