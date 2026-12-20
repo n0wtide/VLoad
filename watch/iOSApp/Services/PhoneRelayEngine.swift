@@ -13,12 +13,12 @@ struct PhoneRelayEngine: RelayComputing {
 
     func compute(sessions: [SessionDocument], seeds: [RelaySeed], archivedProblemIDs: Set<String>) -> [RelayLine] {
         let ordered = events(sessions)
-        var lines = Dictionary(seeds.map { ($0.line.id, RelayLine(problem: $0.line.problem,
+        var lines = Dictionary(seeds.map { ($0.line.id.lowercased(), RelayLine(problem: $0.line.problem,
                                                                  lastAttempt: $0.through, priorAttempts: $0.missingTries)) },
                                uniquingKeysWith: { first, _ in first })
-        let seedByID = Dictionary(seeds.map { ($0.line.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let seedByID = Dictionary(seeds.map { ($0.line.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         for event in ordered {
-            let id = event.problem.id
+            let id = event.problem.id.lowercased()
             let previous = lines[id]
             let (sum, overflow) = (previous?.priorAttempts ?? 0).addingReportingOverflow(event.attempt.effectiveAttemptCount)
             let tries = overflow ? Int.max : sum
@@ -30,12 +30,13 @@ struct PhoneRelayEngine: RelayComputing {
             problem.status = event.attempt.result == .sent ? .sent : .projecting
             lines[id] = RelayLine(problem: problem, lastAttempt: event.date, priorAttempts: tries)
         }
-        return lines.values.filter { $0.problem.status == .projecting && !archivedProblemIDs.contains($0.id) }
+        let archived = Set(archivedProblemIDs.map { $0.lowercased() })
+        return lines.values.filter { $0.problem.status == .projecting && !archived.contains($0.id.lowercased()) }
             .sorted(by: RelayLine.newestFirst)
     }
 
     func knownTries(for line: RelayLine, in sessions: [SessionDocument]) -> Int {
-        TryTotal(events(sessions).filter { $0.problem.id == line.id && $0.date <= line.lastAttempt }.map(\.attempt)).knownCount
+        TryTotal(events(sessions).filter { $0.problem.id.lowercased() == line.id.lowercased() && $0.date <= line.lastAttempt }.map(\.attempt)).knownCount
     }
 
     private func events(_ sessions: [SessionDocument]) -> [Event] {

@@ -4,6 +4,8 @@
 
 **当前阶段**：`Phase 1 Slice 1–2` 已完成真机与双端 CI 验收（本机 SQLite 后端 + 18 家门店自动认馆 + Watch → iPhone → Windows 全链路离线同步已打通），**Slice 3 正在开发**。功能分支 `feat/slice3-watch-ui` 已接入 Watch 四页录入和跨场续磕，待真机验收。
 
+Phone-First Step 2 在 `feat/ios-phone-first-backend` 实现。iPhone 在本地保存训练、纠错和接力数据，Windows 副本备份默认关闭。macOS 构建和双端真机验收见 [交接状态](docs/STATUS.md)。
+
 ## 文档导航
 
 | 文档 | 用途 |
@@ -22,6 +24,6 @@
 
 ## 本地启动与构建验证
 
-1. **启动 Windows 本机后端**：在 `d:\Pi\watch-app` 运行 `npm --prefix server start`，终端将打印 `http://0.0.0.0:8787` 与局域网 IPv4 地址；浏览器访问 `http://127.0.0.1:8787/` 查看门店色标与已同步场次明细（测试命令：`npm --prefix server run typecheck && npm --prefix server test`）。
+1. **启动可选的 Windows 本机后端**：在 `d:\Pi\watch-app` 运行 `npm --prefix server start`，终端将打印 `http://0.0.0.0:8787` 与局域网 IPv4 地址；浏览器访问 `http://127.0.0.1:8787/` 查看门店色标与已同步场次明细（测试命令：`npm --prefix server run typecheck && npm --prefix server test`）。
 2. **构建未签名 IPA（云端 CI）**：修改 `watch/**` 推送后触发 `.github/workflows/build-unsigned-ipa.yml`（`macos-15`），先用 Swift 跑草稿与续磕测试，再编译打包。可在 Actions 运行页下载产物 `ClimbProbe-unsigned-ipa`；`server/**` 与 `aoci` 变更由 `.github/workflows/server-ci.yml`（`ubuntu-latest`）门禁检查。
 3. **签装到真机**：在 Windows 打开带 `HK421J6T7P` HealthKit 补丁的 `WatchBridge`（`n0wtide/WatchBridge@feat/healthkit-capability`，勿用未打补丁的 `v0.1.8`）将 IPA 签装到配对的 iPhone 与 Apple Watch SE。若在校园网/隔离 Wi-Fi 遇大包超时，用个人热点或常规路由器局域网直连同步。

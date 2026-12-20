@@ -98,7 +98,7 @@ struct LibraryTransferService: LibraryTransferring {
             try SessionValidator.uuid(seed.line.id)
             let key = seed.line.id.lowercased()
             guard seeds.insert(key).inserted, (0...seed.line.priorAttempts).contains(seed.missingTries),
-                  seed.through == seed.line.lastAttempt,
+                  seed.through.storeMS == seed.line.lastAttempt.storeMS,
                   seed.line.problem.gymId.map(gyms.contains) ?? true,
                   seed.line.problem.gymId.map({ problemGyms[key] == nil || problemGyms[key] == $0 }) ?? true else {
                 throw PhoneStoreError.invalid("备份包含非法待续线")

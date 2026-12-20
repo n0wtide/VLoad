@@ -170,7 +170,7 @@ extension PhoneStore {
             )
             let document = SessionDocument(payload: payload, gymSnapshot: gym, originalWatchPayload: current.originalWatchPayload,
                                            localRevision: current.localRevision + 1, watchVersion: current.watchVersion,
-                                           createdAt: current.createdAt, modifiedAt: clock(), origin: current.origin,
+                                           createdAt: current.createdAt, modifiedAt: max(clock(), current.modifiedAt), origin: current.origin,
                                            originalWatchBytes: current.originalWatchBytes)
             try database.write(document)
             try queueSession(document)

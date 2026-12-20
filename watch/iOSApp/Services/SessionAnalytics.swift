@@ -7,10 +7,11 @@ struct AnalyzedProblem {
     let attempts: [SyncAttemptInput]
     let lastAttempt: SyncAttemptInput
     let continuation: ContinuationKind
+    let hasEarlierSessionAttempt: Bool
 
     var sent: Bool { lastAttempt.result == .sent }
     var flash: Bool {
-        sent && attempts.count == 1 && !lastAttempt.isContinuation && lastAttempt.effectiveAttemptCount == 1
+        sent && attempts.count == 1 && !lastAttempt.isContinuation && !hasEarlierSessionAttempt && lastAttempt.effectiveAttemptCount == 1
     }
 }
 
@@ -46,7 +47,8 @@ struct SessionAnalytics: SessionAnalyzing {
             return AnalyzedProblem(problem: problem, band: bands.first { $0.code == problem.gradeCode },
                                    attempts: attempts, lastAttempt: lastAttempt,
                                    continuation: Self.continuation(lastAttempt, hasEarlierInSession: attempts.count > 1,
-                                                                   earlierAttempt: earlierAttempts[problem.id]))
+                                                                   earlierAttempt: earlierAttempts[problem.id]),
+                                   hasEarlierSessionAttempt: earlierAttempts[problem.id] != nil)
         }
         let sent = problems.filter(\.sent)
         let highest = sent.compactMap(\.band).max { $0.sortOrder < $1.sortOrder }
