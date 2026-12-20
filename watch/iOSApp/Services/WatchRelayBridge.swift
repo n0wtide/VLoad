@@ -61,6 +61,7 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
     private var publicationRequested = false
 
     private let installation: UUID
+    private var latestIdentity: WatchSnapshotIdentity?
     private var transferred: WatchSnapshotIdentity?
     private var retryAfterTransferError: Task<Void, Never>?
     private let outgoingURL = SyncDisk(folder: "VLoadiOS").root.appendingPathComponent("WatchTransfers", isDirectory: true)
@@ -112,6 +113,7 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
         guard link.activationState == .activated, link.isPaired, link.isWatchAppInstalled else { return }
         let wire = WatchSyncProtocol.self
         let identity = WatchSnapshotIdentity(installation: installation, revision: snapshot.revision)
+        latestIdentity = identity
         let publication = try wire.snapshotPublication(identity: identity, projects: snapshot.projects, gyms: snapshot.gyms,
                                                        ackedSessionIDs: snapshot.acknowledgedSessionIDs,
                                                        ackedGymIDs: snapshot.acknowledgedGymIDs)
@@ -137,6 +139,7 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
         if url.deletingLastPathComponent().standardizedFileURL == outgoingURL.standardizedFileURL {
             try? FileManager.default.removeItem(at: url)
         }
+        guard identity == latestIdentity else { return }
         if error == nil {
             transferred = identity
         } else {

@@ -64,6 +64,13 @@ enum WatchBridgeTests {
         let encoded = try PropertyListSerialization.data(fromPropertyList: publication.context, format: .binary, options: 0)
         let decoded = try PropertyListSerialization.propertyList(from: encoded, options: [], format: nil) as? [String: Any]
         check(decoded.flatMap(WatchSnapshotIdentity.init(context:)) == identity, "SY-09 snapshot survives property list bridging")
+        // P0-1: Watch SE (arm64_32) bridges small plist integers as Int/NSNumber; reject Bool.
+        check(WatchSnapshotIdentity(context: [wire.snapshotIDKey: identity.id, wire.snapshotRevisionKey: Int(identity.revision)]) == identity,
+              "P0-1 Int bridging")
+        check(WatchSnapshotIdentity(context: [wire.snapshotIDKey: identity.id, wire.snapshotRevisionKey: NSNumber(value: identity.revision)]) == identity,
+              "P0-1 NSNumber bridging")
+        check(WatchSnapshotIdentity(context: [wire.snapshotIDKey: "\(installation.uuidString):1", wire.snapshotRevisionKey: true]) == nil,
+              "P0-1 reject Bool as revision")
         check(publication.context[wire.contextProblemsKey] == nil && publication.context[wire.contextGymsLzfseKey] == nil &&
               publication.context[wire.contextAckedSessionIdsKey] as? [String] == [ack] &&
               publication.context[wire.snapshotTransferRequiredKey] as? Bool == true, "SY-09 ACK-only overflow context")

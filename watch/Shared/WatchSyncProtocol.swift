@@ -94,7 +94,12 @@ struct WatchSnapshotIdentity: Codable, Equatable {
     init?(context: [String: Any]) {
         let wire = WatchSyncProtocol.self
         guard let id = context[wire.snapshotIDKey] as? String,
-              let revision = context[wire.snapshotRevisionKey] as? Int64, revision >= 0,
+              let rawRevision = context[wire.snapshotRevisionKey],
+              !(rawRevision is Bool),
+              let revision = (rawRevision as? Int64)
+                  ?? (rawRevision as? Int).map(Int64.init)
+                  ?? (rawRevision as? NSNumber)?.int64Value,
+              revision >= 0,
               let separator = id.firstIndex(of: ":"),
               let installation = UUID(uuidString: String(id[..<separator])) else { return nil }
         self.init(installation: installation, revision: revision)
