@@ -82,19 +82,19 @@ function refresh(force) {
     return;
   }
   console.log('Scanning', state.files, 'inputs at', state.head.slice(0, 8));
-  rebuild(state);
+  const lock = cache + '/refresh.lock';
+  mkdirSync(lock);
+  try {
+    rebuild(state);
+  } finally {
+    rmSync(lock, {recursive:true});
+  }
 }
 
 if (action === 'tasks') run('backlog', ...(args.length ? args : ['task','list','--plain']));
 else if (['map','board','view','scan','rebuild'].includes(action)) {
   mkdirSync(cache,{recursive:true});
-  const lock = cache + '/refresh.lock';
-  mkdirSync(lock);
-  try {
-    refresh(action === 'rebuild');
-  } finally {
-    rmSync(lock, {recursive:true});
-  }
+  refresh(action === 'rebuild');
   if (action === 'view') groma('view','--plain',...args);
   if (action === 'map') groma('web','--no-scan',...args);
   if (action === 'board') run('backlog','browser',...args);
