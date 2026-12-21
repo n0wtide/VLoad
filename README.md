@@ -4,7 +4,7 @@
 
 **当前阶段**　Phase 1 Slice 3 已实测通过，使用 v0.1.0 收集岩馆反馈。在手表训练版上接入 iPhone 训练库、单场复盘、逐条纠错和待续归档。Windows 副本备份默认关闭。见[集成规格](docs/specs/phone-integration.md)与[验证状态](docs/STATUS.md)。
 
-**从这里开工**　按[现行路线图](docs/ROADMAP.md)先做 [01 项目归位与记录核验](docs/plans/01-baseline.md)，再做 [02 手机语音复盘](docs/plans/02-recap.md)和 [03 同馆对照](docs/plans/03-trends.md)。
+**从这里开工**　[开发路线图](docs/ROADMAP.md)说明要做的六项工作和它们之间的关系。近期工作详见 [01 项目整理与历史记录](docs/plans/01-baseline.md)、[02 语音复盘](docs/plans/02-recap.md)和 [03 同馆成长与训练投入](docs/plans/03-trends.md)。
 
 ## 本地导航
 
@@ -16,7 +16,7 @@
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 协作宪章、工具分工（GitHub CI + `/neat` + 本地地图）与 4 条开发铁律 |
 | [docs/STATUS.md](docs/STATUS.md) | 当前进度与下一步交接卡 |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | v0.1.0 之后的执行顺序、独立计划书与复核条件 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 开发目标、工作范围、依赖关系与专项计划书 |
 | [docs/specs/phase1-slice1-server.md](docs/specs/phase1-slice1-server.md) | Slice 1 规格（本机后端、SQLite 4 表、幂等同步与 CI） |
 | [docs/specs/phase1-slice2-sync.md](docs/specs/phase1-slice2-sync.md) | Slice 2 规格（18 门店自动认馆、离线队列同步与 HKWorkoutSession 加固） |
 | [docs/specs/phase1-slice3-ui.md](docs/specs/phase1-slice3-ui.md) | Watch 操作、稿2 交互约定与真机验收项 |

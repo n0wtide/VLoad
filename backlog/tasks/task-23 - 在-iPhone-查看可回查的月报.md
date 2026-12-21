@@ -15,7 +15,7 @@ documentation:
   - docs/ROADMAP.md
 priority: medium
 type: feature
-ordinal: 500
+ordinal: 750
 workflow_history:
   - at: '2026-12-21T05:25:28Z'
     status: To Do

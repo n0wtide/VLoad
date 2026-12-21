@@ -4,6 +4,9 @@ title: 确认主线开发入口并保全旧工作树成果
 status: To Do
 assignee: []
 created_date: '2026-12-21T05:24:09Z'
+updated_date: '2026-12-21T06:24:00Z'
+field_updated_at:
+  content: '2026-12-21T06:24:00.423Z'
 labels:
   - phase-1
   - next
@@ -23,11 +26,5 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-项目根目录与当前 main 位于不同工作树。先查明各处的独有内容和未提交改动，给后续工作留下明确入口，避免遗漏已有成果。
+对照现役版本和主线，找出旧工作树中尚未合入的成果，分别保留、带回或归档。保全未提交内容后，让项目根目录、启动说明和任务看板共同指向日常开发使用的主线。
 <!-- SECTION:DESCRIPTION:END -->
-
-## Acceptance Criteria
-<!-- AC:BEGIN -->
-- [ ] #1 交接清单标明工作树、分支、独有内容、未提交改动和保留方式，未确认的改动原位保留。
-- [ ] #2 从指定入口能核对现役版本、主线与任务看板，下一轮工作无需猜测基线。
-<!-- AC:END -->
