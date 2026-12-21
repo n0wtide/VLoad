@@ -8,7 +8,9 @@
 
 ## 本地导航
 
-在仓库根目录运行 `node tools/project.mjs map` 打开架构图，`node tools/project.mjs board` 打开任务看板。[首次使用与刷新规则](docs/BACKLOG.md)
+日常开发打开 `D:\Pi\watch-app`（main），从这里开短分支。[旧工作树与现役包对应关系](docs/specs/baseline-history.md)
+
+在根目录运行 `node tools/project.mjs map` 打开架构图，`node tools/project.mjs board` 打开任务看板。[首次使用与刷新规则](docs/BACKLOG.md)
 
 ## 文档导航
 
@@ -30,5 +32,5 @@
 ## 本地启动与构建验证
 
 1. **启动可选的 Windows 本机后端**：在 main 工作树根目录运行 `npm --prefix server start`，终端将打印 `http://0.0.0.0:8787` 与局域网 IPv4 地址；浏览器访问 `http://127.0.0.1:8787/` 查看门店色标与已同步场次明细（测试命令：`npm --prefix server run typecheck && npm --prefix server test`）。
-2. **构建未签名 IPA（云端 CI）**　`main`、`feat/**`、`fix/**` 和 `ci/**` 上的 Watch 变更推送会触发 `.github/workflows/build-unsigned-ipa.yml`（`macos-15`）。其他分支可在 Actions 选择对应分支手动运行。流程先跑 Swift 测试与渲染，再编译打包。下载 `Phone-layout-preview`、`Watch-layout-preview` 和 `ClimbProbe-unsigned-ipa`。后端与索引检查由 `.github/workflows/server-ci.yml` 执行。
+2. **构建未签名 IPA（云端 CI）**　`main`、`feat/**`、`fix/**` 和 `ci/**` 上的 Watch 变更推送会触发 `.github/workflows/build-unsigned-ipa.yml`（`macos-15`）。其他分支可在 Actions 选择对应分支手动运行。流程先跑 Swift 测试与渲染，再编译打包。下载 `Phone-layout-preview`、`Watch-layout-preview` 和 `ClimbProbe-unsigned-ipa`。后端类型检查和测试由 `.github/workflows/server-ci.yml` 执行。
 3. **签装到真机**：在 Windows 打开带 `HK421J6T7P` HealthKit 补丁的 `WatchBridge`（`n0wtide/WatchBridge@feat/healthkit-capability`，勿用未打补丁的 `v0.1.8`）将 IPA 签装到配对的 iPhone 与 Apple Watch SE。若在校园网/隔离 Wi-Fi 遇大包超时，用个人热点或常规路由器局域网直连同步。

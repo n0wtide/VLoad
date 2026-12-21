@@ -1,13 +1,14 @@
 ---
 id: TASK-1
 title: 迁移后补传去重
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-20T14:05:03Z'
-updated_date: '2026-12-21T06:24:00Z'
+updated_date: '2026-12-21T07:29:54Z'
 field_updated_at:
   labels: '2026-12-21T05:24:12.435Z'
-  content: '2026-12-21T06:24:00.709Z'
+  content: '2026-12-21T07:29:54.624Z'
+  status: '2026-12-21T07:29:54.624Z'
 labels:
   - phase-1
   - next
@@ -17,11 +18,15 @@ references:
   - watch/iOSApp/Services/LibraryTransferService.swift
 documentation:
   - docs/plans/01-baseline.md
+  - docs/specs/baseline-history.md
 priority: high
 ordinal: 200
 workflow_history:
   - at: '2026-12-20T14:05:03Z'
     status: To Do
+  - at: '2026-12-21T07:29:54Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -34,3 +39,9 @@ workflow_history:
 <!-- AC:BEGIN -->
 - [ ] #1 撤回恢复和导出回读可复现，坏档不损原库。归属不明时保留冲突并提示核对。
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+统一快照抵扣，分别验证补传、合并和恢复，保留无法解释的旧累计证据。
+<!-- SECTION:PLAN:END -->

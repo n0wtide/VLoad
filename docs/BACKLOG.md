@@ -8,7 +8,7 @@ Windows x64 和 Node.js 24。新工作树首次使用执行 `.\tools\setup-proje
 
 | 命令 | 用途 |
 | --- | --- |
-| `node tools/project.mjs tasks task list -l next --sort ordinal` | 按顺序查看近期任务。第一份计划书包括项目归位和补传核验两张任务卡。 |
+| `node tools/project.mjs tasks task list -l next --sort ordinal` | 按顺序查看近期任务。项目归位见已完成的 TASK-21，补传核验见 TASK-1。 |
 | `node tools/project.mjs board` | 本地任务看板，默认端口 6420 |
 | `node tools/project.mjs map` | 本地 Groma 架构图，默认端口 4747 |
 | `node tools/project.mjs view watch/iOSApp/Storage/PhoneStore.swift` | 定位一个文件，省略路径看项目概览 |
