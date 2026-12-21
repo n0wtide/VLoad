@@ -4,11 +4,11 @@ title: 迁移后补传去重
 status: Done
 assignee: []
 created_date: '2026-12-20T14:05:03Z'
-updated_date: '2026-12-21T07:38:04Z'
+updated_date: '2026-12-21T10:02:01Z'
 field_updated_at:
   status: '2026-12-21T07:38:04.650Z'
   labels: '2026-12-21T07:38:04.650Z'
-  content: '2026-12-21T07:38:04.650Z'
+  content: '2026-12-21T10:02:01.847Z'
 labels:
   - phase-1
 dependencies: []
@@ -16,8 +16,8 @@ references:
   - watch/iOSApp/Storage/PhoneStore+Relay.swift
   - watch/iOSApp/Services/LibraryTransferService.swift
 documentation:
-  - docs/plans/01-baseline.md
-  - docs/specs/baseline-history.md
+  - docs/archive/plans/01-baseline.md
+  - docs/archive/specs/baseline-history.md
 priority: high
 ordinal: 200
 workflow_history:

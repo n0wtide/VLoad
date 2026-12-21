@@ -21,7 +21,7 @@
 | 两个 Antigravity fork · 5fc39cd | 12-08 与 12-10 的六个未提交文件逐字节相同。主线已含 /api/problems、核对页和测试，并扩展 attempt_count。四页横滑草案和旧待办保留在各自副本。 |
 | watch-se-polish · 2cc69b2 | 40 mm 布局修订已在训练版祖先中，交互取后续真机版。 |
 | watch-training · bac7f83 | 训练控制、封存、耗能和摘要已在主线。WatchApp 仅草稿、交互和同步存储三文件有后续调整，保留集成版回执。 |
-| ios-phone-first · 15bdde1 | 手机优先规格已收入 docs/specs/phase1-ios-phone-first.md。 |
+| ios-phone-first · 15bdde1 | 手机优先规格已收入 [手机优先蓝图](phase1-ios-phone-first.md)。 |
 | ios-phone-first-backend · b8bc4a0 | SQLite、编辑、导入导出与摘要刷新已集成，手机页面和历史查询沿用后续版本。 |
 | phone-integration · 94fc9fe | 原 main 工作树保留给本次短分支，日常打开 D:\Pi\watch-app。 |
 
@@ -46,4 +46,4 @@
 
 v1 整库包含本地岩馆、场次与历史色标、尝试和撤回状态、评分、备注、可用的原始手表包、归档、剩余快照和冲突证据。回执、临时备份任务、可重建摘要和 HealthKit 原始心率样本不随档案恢复。语音原件、恢复自述与阶段报告尚无独立备份字段，接入时需同步定义格式版本、迁移、合并与回读测试。Windows 可选副本不能替代整库文件。
 
-自动化入口为 [RelayBackfillTests](../../watch/Tests/Phone/RelayBackfillTests.swift)、[LegacyMigrationTests](../../watch/Tests/Phone/LegacyMigrationTests.swift) 和 [LibraryTransferTests](../../watch/Tests/Phone/LibraryTransferTests.swift)。使用临时 SQLite 库，覆盖逐场与双向合并、重复、纠错、撤回恢复、冲突与只读提示、写入失败回滚、坏档和替换恢复。
+自动化入口为 [RelayBackfillTests](../../../watch/Tests/Phone/RelayBackfillTests.swift)、[LegacyMigrationTests](../../../watch/Tests/Phone/LegacyMigrationTests.swift) 和 [LibraryTransferTests](../../../watch/Tests/Phone/LibraryTransferTests.swift)。使用临时 SQLite 库，覆盖逐场与双向合并、重复、纠错、撤回恢复、冲突与只读提示、写入失败回滚、坏档和替换恢复。

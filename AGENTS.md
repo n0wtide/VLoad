@@ -1,7 +1,7 @@
 # AGENTS.md — 项目协作宪章
 
 ## 定位与技术栈
-- **项目**：纯自用抱石数据采集与负荷管理系统。现役版本与验收范围见 [项目状态](docs/STATUS.md)。
+- **项目**：纯自用抱石数据采集与负荷管理系统。按[开发路线图](docs/ROADMAP.md)确定工作顺序和原因，按[项目状态](docs/STATUS.md)核对已交付范围与下一张任务卡。`docs/archive/` 只供追溯，旧阶段计划、工具要求和分支指令均已停用。
 - **技术栈**：采集端 `SwiftUI + HealthKit + WatchConnectivity + CoreLocation`（Watch + Companion iOS）；本机后端与核对页 `TypeScript + Node.js 24 + Hono + node:sqlite + Zod + Vitest`（已启用）。
 
 ## 工程治理分工（不重复干活）
@@ -20,7 +20,7 @@
 - [ ] 亲自检查 `git diff`，无调试残留、死代码或越界修改。
 - [ ] 更新 `docs/STATUS.md`（及受影响规格/文档），按 Conventional Commits 提交。
 
-重要的跨端职责、数据归属和设计取舍变化时更新 [架构说明](docs/architecture-skeleton.md)。单个实现调整无需另写摘要。
+重要的跨端职责、数据归属和设计取舍变化时更新 [架构说明](docs/ARCHITECTURE.md)。单个实现调整无需另写摘要。
 
 任务保存在 `backlog/tasks/`。运行 `node tools/project.mjs tasks` 查看，新增或更新用 `node tools/project.mjs tasks task <create|edit> ...`。只在涉及任务时使用。架构变更若触及两条跨设备连接，同步检查 `tools/project.mjs` 的 links。
 

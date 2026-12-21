@@ -4,19 +4,19 @@ title: 确认主线开发入口并保全旧工作树成果
 status: Done
 assignee: []
 created_date: '2026-12-21T05:24:09Z'
-updated_date: '2026-12-21T07:29:54Z'
+updated_date: '2026-12-21T10:02:02Z'
 field_updated_at:
-  content: '2026-12-21T07:29:54.152Z'
   status: '2026-12-21T07:29:54.152Z'
   labels: '2026-12-21T07:29:54.152Z'
+  content: '2026-12-21T10:02:02.195Z'
 labels:
   - phase-1
 dependencies: []
 references:
   - docs/STATUS.md
 documentation:
-  - docs/plans/01-baseline.md
-  - docs/specs/baseline-history.md
+  - docs/archive/plans/01-baseline.md
+  - docs/archive/specs/baseline-history.md
 priority: high
 type: chore
 ordinal: 100

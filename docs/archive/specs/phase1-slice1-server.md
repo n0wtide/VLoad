@@ -114,7 +114,7 @@
 
 ### 3.6 固化词表与数据库枚举映射
 
-| 维度 | 骨架中文词表（[architecture-skeleton.md](../architecture-skeleton.md#L102-L107)） | SQLite 存储枚举 |
+| 维度 | 骨架中文词表（[architecture-skeleton.md](../architecture-skeleton.md)） | SQLite 存储枚举 |
 | --- | --- | --- |
 | **把数 / 状态** | `Flash` / `2` / `3` / `4` / `5` / `6` / `7` / `>7` / `未完攀` | `flash` / `2` / `3` / `4` / `5` / `6` / `7` / `gt7` / `project` |
 | **墙体仰角** | `Slab` / `直壁` / `小仰角` / `大仰角` / `屋檐` | `slab` / `vertical` / `slight_overhang` / `steep_overhang` / `roof` |
