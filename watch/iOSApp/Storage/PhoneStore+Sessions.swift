@@ -47,6 +47,7 @@ extension PhoneStore {
         let exported = try database.meta("verified_export_sessions").flatMap(Int.init)
         return try LibraryStats(sessions: count, records: Int(row.int("records")), missingRatings: Int(row.int("missing")),
                                 gyms: Int(row.int("gyms")), conflicts: Int(row.int("conflicts")),
+                                possibleRelayOverlaps: database.possibleRelayOverlaps(),
                                 verifiedAt: database.meta("verified_export_at").flatMap(VLoadDateCodec.date),
                                 addedSinceExport: exported.map { max(0, count - $0) },
                                 receivedAt: database.meta("watch_received_at").flatMap(VLoadDateCodec.date))
@@ -236,6 +237,20 @@ extension PhoneStore {
 }
 
 extension SQLiteDatabase {
+    func possibleRelayOverlaps() throws -> Int {
+        let seeds = try seeds()
+        guard !seeds.isEmpty else { return 0 }
+        let documents = try query("""
+            SELECT * FROM sessions WHERE id IN (
+                SELECT p.session_id FROM relay_seeds r
+                JOIN problem_refs p ON p.problem_id = r.problem_id
+                WHERE r.prior_attempts > 0
+            )
+            """).map(document(from:))
+        let history = RelayBackfill(documents)
+        return seeds.filter { history.mayOverlap($0) }.count
+    }
+
     func document(_ id: String) throws -> SessionDocument? {
         try query("SELECT * FROM sessions WHERE id = ?", [.text(id)]).first.map(document(from:))
     }

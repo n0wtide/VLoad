@@ -15,12 +15,22 @@ struct RelayBackfill {
         }
     }
 
-    func reconcile(_ seed: RelaySeed) throws -> (remaining: RelaySeed?, conflict: StoredConflict?) {
-        guard let records = attempts[seed.line.id.lowercased()] else { return (seed, nil) }
-        let covered = records.filter {
+    private func coveredAttempts(_ seed: RelaySeed) -> [SyncAttemptInput] {
+        (attempts[seed.line.id.lowercased()] ?? []).filter {
             guard let date = VLoadDateCodec.date($0.recordedAt) else { return false }
             return date.storeMS <= seed.through.storeMS
         }
+    }
+
+    /// A pre-fix database may already contain both the gap and late Watch records.
+    /// The snapshot has no attempt IDs, so flag these routes without rewriting their history.
+    func mayOverlap(_ seed: RelaySeed) -> Bool {
+        let alreadyDeducted = seed.line.priorAttempts - seed.missingTries
+        return seed.missingTries > 0 && TryTotal(coveredAttempts(seed)).knownCount > alreadyDeducted
+    }
+
+    func reconcile(_ seed: RelaySeed) throws -> (remaining: RelaySeed?, conflict: StoredConflict?) {
+        let covered = coveredAttempts(seed)
         guard !covered.isEmpty else { return (seed, nil) }
         let total = TryTotal(covered)
         var conflict: StoredConflict?

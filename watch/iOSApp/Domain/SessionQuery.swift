@@ -35,6 +35,7 @@ struct LibraryStats {
     let missingRatings: Int
     let gyms: Int
     let conflicts: Int
+    let possibleRelayOverlaps: Int
     let verifiedAt: Date?
     let addedSinceExport: Int?
     let receivedAt: Date?

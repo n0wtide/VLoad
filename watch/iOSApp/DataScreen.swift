@@ -85,6 +85,10 @@ struct DataScreen: View {
             Divider()
             if let stats = sync.stats {
                 MetricStrip(entries: [("\(stats.sessions)", "场训练"), ("\(stats.records)", "条有效记录"), ("\(stats.gyms)", "家岩馆")])
+                if stats.possibleRelayOverlaps > 0 {
+                    Text("有 \(stats.possibleRelayOverlaps) 条线路的旧累计可能与补传明细重复。已保留原数，请导出整库核对。")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
                 if stats.conflicts > 0 {
                     Text("\(stats.conflicts) 项记录待核对，冲突证据随整库文件导出。").font(.footnote).foregroundStyle(.orange)
                 }

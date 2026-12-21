@@ -18,6 +18,7 @@ enum RelayBackfillTests {
         }
         func verify(_ store: PhoneStore, _ count: Int, gap: Int?) async throws {
             let history = try await store.historicalTries(problemID: line.id)
+            check(try await store.libraryStats().possibleRelayOverlaps == 0, "Edits do not create false overlap warnings")
             let directory = try await store.relayDirectory()
             let snapshot = try await store.watchSnapshot()
             let seeds = try await store.exportLibrary().body.relaySeeds
@@ -30,6 +31,18 @@ enum RelayBackfillTests {
         let watch = try library("watch", seeded: true)
         let original = try await watch.exportLibrary().body
         _ = try await watch.ingest(IncomingWatchSession(payload: later))
+        try await verify(watch, 9, gap: 6)
+        let watchRoot = root.appendingPathComponent("watch")
+        try PhoneFixtures.fault("""
+            CREATE TRIGGER reject_gap BEFORE INSERT ON relay_seeds
+            BEGIN SELECT RAISE(ABORT, 'simulated gap write failure'); END;
+            """, at: watchRoot)
+        await rejects("Rollback receipt and session if the gap cannot be written") {
+            try await watch.ingest(IncomingWatchSession(payload: first))
+        }
+        try PhoneFixtures.fault("DROP TRIGGER reject_gap", at: watchRoot)
+        check(try await watch.list().items.count == 1, "No partial session commit")
+        check(try await watch.watchSnapshot().acknowledgedSessionIDs == [later.session.id], "No early ACK")
         try await verify(watch, 9, gap: 6)
         _ = try await watch.ingest(IncomingWatchSession(payload: first))
         try await verify(watch, 9, gap: 3)
@@ -57,6 +70,14 @@ enum RelayBackfillTests {
         _ = try await batch.editAttempt(sessionID: first.session.id, attemptID: first.attempts[0].id,
                                         expectedRevision: 1, patch: AttemptPatch(attemptCount: 2))
         let incoming = try await batch.exportLibrary().body
+        // An older release could export the full seed alongside newly delivered history.
+        let stale = LibraryBody(gyms: incoming.gyms, sessions: incoming.sessions, archives: [],
+                                relaySeeds: original.relaySeeds, conflicts: [])
+        let previous = try library("previous")
+        _ = try await previous.restoreLibrary(stale, mode: .replace, expectedRevision: previous.revision())
+        check(try await previous.libraryStats().possibleRelayOverlaps == 1, "Flag legacy overlap for review")
+        check(try await previous.exportLibrary().body == stale, "Review is read-only")
+
         let merged = try library("merge", seeded: true)
         for (store, body) in [(merged, incoming), (batch, original)] {
             let report = try await store.restoreLibrary(body, mode: .merge, expectedRevision: store.revision())
