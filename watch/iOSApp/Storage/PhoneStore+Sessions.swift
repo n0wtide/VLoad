@@ -68,7 +68,7 @@ extension PhoneStore {
             let sum = total.knownCount.addingReportingOverflow(seed.missingTries)
             total.knownCount = sum.overflow ? Int.max : sum.partialValue
             if sum.overflow { total.lowerBoundRecords += 1 }
-            if seed.missingTries == 0 && attempts.isEmpty { total.unknownRecords += 1 }
+            total.unknownRecords += 1
         }
         return total
     }
@@ -129,6 +129,17 @@ extension PhoneStore {
                                                localRevision: 1, watchVersion: payload.session.syncVersion,
                                                createdAt: now, modifiedAt: now, origin: .watch)
                 try database.write(document, originalBytes: incoming.originalBytes)
+                let backfill = RelayBackfill([document])
+                for seed in try database.seeds() {
+                    let result = try backfill.reconcile(seed)
+                    if let conflict = result.conflict { try database.quarantine(conflict) }
+                    guard result.remaining != seed else { continue }
+                    if let remaining = result.remaining {
+                        try database.writeSeed(remaining)
+                    } else {
+                        try database.removeSeed(seed)
+                    }
+                }
                 try queueSession(document)
                 result = .saved
             }

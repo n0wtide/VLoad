@@ -84,6 +84,11 @@ extension SQLiteDatabase {
         }
     }
 
+    func removeSeed(_ seed: RelaySeed) throws {
+        try execute("DELETE FROM relay_seeds WHERE problem_id = ?", [.text(seed.line.id)])
+        try refreshLaterSummaries(forProblems: [seed.line.id.lowercased()], after: seed.through.storeMS)
+    }
+
     func writeSeed(_ seed: RelaySeed) throws {
         try execute("INSERT OR REPLACE INTO relay_seeds VALUES (?, ?, ?, ?, ?)",
                     [.text(seed.line.id), .blob(try PayloadCodec.encode(seed.line)), .integer(seed.through.storeMS),

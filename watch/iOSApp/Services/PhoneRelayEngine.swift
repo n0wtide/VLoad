@@ -1,6 +1,42 @@
 
 import Foundation
 
+/// Only pass sessions absent from the library that supplied the seed.
+/// Edits change the live total, never the number of original tries already represented.
+struct RelayBackfill {
+    private var attempts: [String: [SyncAttemptInput]] = [:]
+
+    init(_ additions: [SessionDocument]) {
+        for document in additions {
+            let source = document.originalWatchPayload ?? document.payload
+            for attempt in source.attempts where attempt.undoneAt == nil {
+                attempts[attempt.problemId.lowercased(), default: []].append(attempt)
+            }
+        }
+    }
+
+    func reconcile(_ seed: RelaySeed) throws -> (remaining: RelaySeed?, conflict: StoredConflict?) {
+        guard let records = attempts[seed.line.id.lowercased()] else { return (seed, nil) }
+        let covered = records.filter {
+            guard let date = VLoadDateCodec.date($0.recordedAt) else { return false }
+            return date.storeMS <= seed.through.storeMS
+        }
+        guard !covered.isEmpty else { return (seed, nil) }
+        let total = TryTotal(covered)
+        var conflict: StoredConflict?
+        if !total.isExact || total.knownCount > seed.missingTries {
+            conflict = try StoredConflict(kind: "relay-gap", entityID: seed.line.id,
+                                          reason: "旧累计与补传明细无法完全对应，请核对线路把数",
+                                          incoming: PayloadCodec.encode(seed))
+        }
+        // The lower bound is known even for a legacy >7 bucket. Keep any unexplained remainder.
+        let gap = max(0, seed.missingTries - total.knownCount)
+        let remaining = gap == 0 ? nil : RelaySeed(line: seed.line, through: seed.through,
+                                                   missingTries: gap, origin: seed.origin)
+        return (remaining, conflict)
+    }
+}
+
 struct PhoneRelayEngine: RelayComputing {
     private struct Event {
         let date: Date
@@ -22,7 +58,7 @@ struct PhoneRelayEngine: RelayComputing {
             let previous = lines[id]
             let (sum, overflow) = (previous?.priorAttempts ?? 0).addingReportingOverflow(event.attempt.effectiveAttemptCount)
             let tries = overflow ? Int.max : sum
-            if let seed = seedByID[id], seed.missingTries > 0, event.date < seed.through {
+            if let seed = seedByID[id], seed.missingTries > 0, event.date.storeMS < seed.through.storeMS {
                 lines[id] = RelayLine(problem: seed.line.problem, lastAttempt: seed.through, priorAttempts: tries)
                 continue
             }
@@ -33,10 +69,6 @@ struct PhoneRelayEngine: RelayComputing {
         let archived = Set(archivedProblemIDs.map { $0.lowercased() })
         return lines.values.filter { $0.problem.status == .projecting && !archived.contains($0.id.lowercased()) }
             .sorted(by: RelayLine.newestFirst)
-    }
-
-    func knownTries(for line: RelayLine, in sessions: [SessionDocument]) -> Int {
-        TryTotal(events(sessions).filter { $0.problem.id.lowercased() == line.id.lowercased() && $0.date <= line.lastAttempt }.map(\.attempt)).knownCount
     }
 
     private func events(_ sessions: [SessionDocument]) -> [Event] {

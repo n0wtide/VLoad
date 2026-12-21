@@ -210,29 +210,39 @@ private struct LibraryMerge {
                 archives[id] = item
             }
         }
+        let allSessions = sessions.values.sorted { $0.id < $1.id }
+        let localIDs = Set(local.sessions.map { $0.id.lowercased() })
+        let incomingIDs = Set(incoming.sessions.map { $0.id.lowercased() })
+        let addedToLocal = RelayBackfill(allSessions.filter { !localIDs.contains($0.id.lowercased()) })
+        let addedToIncoming = RelayBackfill(allSessions.filter { !incomingIDs.contains($0.id.lowercased()) })
+
+        func reconcile(_ seed: RelaySeed, with history: RelayBackfill) throws -> RelaySeed? {
+            let result = try history.reconcile(seed)
+            if let conflict = result.conflict {
+                conflicts.append(conflict)
+                conflictIDs.insert(conflict.entityID)
+            }
+            return result.remaining
+        }
+
+        // Compare residuals only after both snapshots account for the same accepted sessions.
+        let localSeeds = seeds
+        for (id, seed) in localSeeds {
+            seeds[id] = try reconcile(seed, with: addedToLocal)
+        }
         for item in incoming.relaySeeds {
             let id = item.line.id.lowercased()
-            if let current = seeds[id] {
-                if current != item { try conflict("import-relay-seed", item.line.id, item) }
-            } else if item.line.problem.gymId.map({ problemGyms[id] != nil && problemGyms[id] != $0 }) == true {
+            if item.line.problem.gymId.map({ problemGyms[id] != nil && problemGyms[id] != $0 }) == true {
                 try conflict("import-relay-seed", item.line.id, item)
+                continue
+            }
+            let remaining = try reconcile(item, with: addedToIncoming)
+            if let current = localSeeds[id] {
+                if current.line != item.line || seeds[id] != remaining {
+                    try conflict("import-relay-seed", item.line.id, item)
+                }
             } else {
-                seeds[id] = item
-            }
-        }
-        let allSessions = sessions.values.sorted { $0.id < $1.id }
-        let oldIDs = Set(local.sessions.map { $0.id.lowercased() })
-        let newHistory = allSessions.filter { !oldIDs.contains($0.id.lowercased()) }
-        for seed in Array(seeds.values) where seed.missingTries > 0 {
-            let wasLocal = local.relaySeeds.contains { $0.line.id == seed.line.id }
-            let addedHistory = wasLocal ? newHistory : local.sessions.filter { existing in
-                !incoming.sessions.contains { $0.id == existing.id }
-            }
-            let explained = PhoneRelayEngine().knownTries(for: seed.line, in: addedHistory)
-            if explained > 0 {
-                try conflict("import-relay-gap", seed.line.id, seed)
-                seeds[seed.line.id.lowercased()] = RelaySeed(line: seed.line, through: seed.through,
-                                                            missingTries: max(0, seed.missingTries - explained), origin: seed.origin)
+                seeds[id] = remaining
             }
         }
         // Quarantine by incoming bytes as SQLite does, retaining the first reason.
@@ -450,6 +460,8 @@ private extension SQLiteDatabase {
         for gym in body.gyms where oldGyms[gym.record.id] != gym { try writeGym(gym) }
         for document in body.sessions where oldSessions[document.id] != document { try write(document) }
         for archive in body.archives where oldArchives[archive.id] == nil { try writeArchive(archive) }
+        let retained = Set(body.relaySeeds.map { $0.line.id.lowercased() })
+        for seed in current.relaySeeds where !retained.contains(seed.line.id.lowercased()) { try removeSeed(seed) }
         for seed in body.relaySeeds where oldSeeds[seed.line.id] != seed { try writeSeed(seed) }
         for conflict in body.conflicts { try quarantine(conflict) }
     }

@@ -86,7 +86,7 @@ struct DataScreen: View {
             if let stats = sync.stats {
                 MetricStrip(entries: [("\(stats.sessions)", "场训练"), ("\(stats.records)", "条有效记录"), ("\(stats.gyms)", "家岩馆")])
                 if stats.conflicts > 0 {
-                    Text("\(stats.conflicts) 项冲突已隔离，随整库文件导出。").font(.footnote).foregroundStyle(.orange)
+                    Text("\(stats.conflicts) 项记录待核对，冲突证据随整库文件导出。").font(.footnote).foregroundStyle(.orange)
                 }
             } else { ProgressView() }
         }.phoneCard()

@@ -159,7 +159,7 @@ enum LegacyMigration {
                 return bytes
             }
         }
-        let sessions = try db.documents()
+        let backfill = try RelayBackfill(db.documents())
         try read("projects.json") { bytes in
             let lines = try decoder.decode([RelayLine].self, from: bytes).sorted(by: RelayLine.newestFirst)
             var visited = Set<String>()
@@ -177,12 +177,10 @@ enum LegacyMigration {
                                             [.text(line.id), .text(gymID)]).isEmpty {
                     throw PhoneStoreError.conflict("Legacy relay line belongs to a different gym")
                 }
-                let known = PhoneRelayEngine().knownTries(for: line, in: sessions)
-                let gap = max(0, line.priorAttempts - known)
-                let hasHistory = sessions.contains { $0.payload.problems.contains { $0.id == line.id } }
-                if gap > 0 || !hasHistory {
-                    try db.writeSeed(RelaySeed(line: line, through: line.lastAttempt, missingTries: gap, origin: "legacy"))
-                }
+                let seed = RelaySeed(line: line, through: line.lastAttempt, missingTries: line.priorAttempts, origin: "legacy")
+                let result = try backfill.reconcile(seed)
+                if let conflict = result.conflict { try db.quarantine(conflict) }
+                if let remaining = result.remaining { try db.writeSeed(remaining) }
             }
             return nil
         }
