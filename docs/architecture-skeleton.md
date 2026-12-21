@@ -5,6 +5,7 @@
 - Watch 采集训练与健康数据，经 WatchConnectivity 同步到 iPhone。共享模型见 [Shared](../watch/Shared)。
 - [iPhone](../watch/iOSApp) 的 SQLite 是日常训练主库，负责复盘、纠错、归档和整库导入导出。[Windows 服务](../server) 仅作可选备份，默认关闭。
 - 传输重试、迟到记录、撤回与恢复的验收边界见[集成规格](specs/phone-integration.md)。运行时跨设备链路不能仅靠静态扫描推断。
+- v0.1.0 之后的[历史补传修复](specs/baseline-history.md)由手机在首次入库时抵扣旧累计缺口。纠错和撤回只变更有效明细，手表接收手机重算的待续目录。
 - 用 `node tools/project.mjs map` 查看本地代码图。任务入口见[看板](BACKLOG.md)。
 
 ## 早期骨架草案（以下保留设计背景，以现行规格为准）

@@ -1,17 +1,16 @@
 ---
 id: TASK-1
 title: 迁移后补传去重
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-20T14:05:03Z'
-updated_date: '2026-12-21T07:29:54Z'
+updated_date: '2026-12-21T07:38:04Z'
 field_updated_at:
-  labels: '2026-12-21T05:24:12.435Z'
-  content: '2026-12-21T07:29:54.624Z'
-  status: '2026-12-21T07:29:54.624Z'
+  status: '2026-12-21T07:38:04.650Z'
+  labels: '2026-12-21T07:38:04.650Z'
+  content: '2026-12-21T07:38:04.650Z'
 labels:
   - phase-1
-  - next
 dependencies: []
 references:
   - watch/iOSApp/Storage/PhoneStore+Relay.swift
@@ -27,6 +26,10 @@ workflow_history:
   - at: '2026-12-21T07:29:54Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-21T07:38:04Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -37,7 +40,7 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 撤回恢复和导出回读可复现，坏档不损原库。归属不明时保留冲突并提示核对。
+- [x] #1 撤回恢复和导出回读可复现，坏档不损原库。归属不明时保留冲突并提示核对。
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -45,3 +48,9 @@ workflow_history:
 <!-- SECTION:PLAN:BEGIN -->
 统一快照抵扣，分别验证补传、合并和恢复，保留无法解释的旧累计证据。
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+迁移、手表首次收件和双向备份合并共用历史抵扣规则。9b97674 的 macOS 隔离库测试通过，覆盖边界、纠错、撤回恢复、坏档、冲突与事务回滚。旧档可疑重叠只作提示。已有记录均为测试样本，设备数据保持原样。
+<!-- SECTION:FINAL_SUMMARY:END -->

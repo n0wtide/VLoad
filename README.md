@@ -2,9 +2,9 @@
 
 个人自用的抱石训练记录与复盘工具。Apple Watch 负责快速记录，iPhone 本机 SQLite 保存训练历史，Windows 可选备份。后续重点是看清选线、同档表现、训练量和身体感受如何一起变化。[远端仓库](https://github.com/n0wtide/VLoad)沿用 Phase 0 的探针包名 `ClimbProbe`。
 
-**当前阶段**　Phase 1 Slice 3 已实测通过，使用 v0.1.0 收集岩馆反馈。在手表训练版上接入 iPhone 训练库、单场复盘、逐条纠错和待续归档。Windows 副本备份默认关闭。见[集成规格](docs/specs/phone-integration.md)与[验证状态](docs/STATUS.md)。
+**当前阶段**　Phase 1 Slice 3 已实测通过，现役包为 v0.1.0，已有训练记录均为测试样本。在手表训练版上接入 iPhone 训练库、单场复盘、逐条纠错和待续归档。Windows 副本备份默认关闭。见[集成规格](docs/specs/phone-integration.md)与[验证状态](docs/STATUS.md)。
 
-**从这里开工**　[开发路线图](docs/ROADMAP.md)说明要做的六项工作和它们之间的关系。近期工作详见 [01 项目整理与历史记录](docs/plans/01-baseline.md)、[02 语音复盘](docs/plans/02-recap.md)和 [03 同馆成长与训练投入](docs/plans/03-trends.md)。
+**从这里开工**　[开发路线图](docs/ROADMAP.md)说明要做的六项工作和它们之间的关系。[01 项目整理与历史记录](docs/plans/01-baseline.md)已完成，接下来是 [02 语音复盘](docs/plans/02-recap.md)和 [03 同馆成长与训练投入](docs/plans/03-trends.md)。
 
 ## 本地导航
 
