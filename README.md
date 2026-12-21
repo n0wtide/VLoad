@@ -1,8 +1,10 @@
 # VLoad（攀岩负荷与伤病管理系统）
 
-纯个人自用的抱石数据采集与负荷管理系统（远端仓库：`https://github.com/n0wtide/VLoad`，Phase 0 探针包暂用代号 `ClimbProbe`）：以 Apple Watch 极简盲操采集为基础，同步至 iPhone 本机 SQLite，按需备份至 Windows，逐步演进双轨负荷预警、跨馆硬度校准与伤病恢复追踪。
+个人自用的抱石训练记录与复盘工具。Apple Watch 负责快速记录，iPhone 本机 SQLite 保存训练历史，Windows 可选备份。后续重点是看清选线、同档表现、训练量和身体感受如何一起变化。[远端仓库](https://github.com/n0wtide/VLoad)沿用 Phase 0 的探针包名 `ClimbProbe`。
 
 **当前阶段**　Phase 1 Slice 3 已实测通过，使用 v0.1.0 收集岩馆反馈。在手表训练版上接入 iPhone 训练库、单场复盘、逐条纠错和待续归档。Windows 副本备份默认关闭。见[集成规格](docs/specs/phone-integration.md)与[验证状态](docs/STATUS.md)。
+
+**从这里开工**　按[现行路线图](docs/ROADMAP.md)先做 [01 项目归位与记录核验](docs/plans/01-baseline.md)，再做 [02 手机语音复盘](docs/plans/02-recap.md)和 [03 同馆对照](docs/plans/03-trends.md)。
 
 ## 本地导航
 
@@ -14,7 +16,7 @@
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 协作宪章、工具分工（GitHub CI + `/neat` + 本地地图）与 4 条开发铁律 |
 | [docs/STATUS.md](docs/STATUS.md) | 当前进度与下一步交接卡 |
-| [docs/specs/phase1-roadmap.md](docs/specs/phase1-roadmap.md) | Phase 1 近期垂直切片执行路线图 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | v0.1.0 之后的执行顺序、独立计划书与复核条件 |
 | [docs/specs/phase1-slice1-server.md](docs/specs/phase1-slice1-server.md) | Slice 1 规格（本机后端、SQLite 4 表、幂等同步与 CI） |
 | [docs/specs/phase1-slice2-sync.md](docs/specs/phase1-slice2-sync.md) | Slice 2 规格（18 门店自动认馆、离线队列同步与 HKWorkoutSession 加固） |
 | [docs/specs/phase1-slice3-ui.md](docs/specs/phase1-slice3-ui.md) | Watch 操作、稿2 交互约定与真机验收项 |

@@ -1,6 +1,6 @@
 # VLoad 任务与架构地图
 
-待办移至 [Backlog.md 任务目录](../backlog/tasks/)，按 phase-1、phase-2、phase-3 标记。新需求先登记，完成当前切片后再排期。看板不自动提交、不拉取其他分支。
+待办保存在 [Backlog.md 任务目录](../backlog/tasks/)。按[现行路线图](ROADMAP.md)执行，`next` 对应前三份计划书，`later` 表示后续候选，`parked` 保留已搁置的旧想法。原有 phase 标签只说明归属。新需求先登记，完成当前切片后再排期。看板不自动提交、不拉取其他分支。
 
 ## 从仓库根目录运行
 
@@ -8,6 +8,7 @@ Windows x64 和 Node.js 24。新工作树首次使用执行 `.\tools\setup-proje
 
 | 命令 | 用途 |
 | --- | --- |
+| `node tools/project.mjs tasks task list -l next --sort ordinal` | 按顺序查看近期任务。第一份计划书包括项目归位和补传核验两张任务卡。 |
 | `node tools/project.mjs board` | 本地任务看板，默认端口 6420 |
 | `node tools/project.mjs map` | 本地 Groma 架构图，默认端口 4747 |
 | `node tools/project.mjs view watch/iOSApp/Storage/PhoneStore.swift` | 定位一个文件，省略路径看项目概览 |
