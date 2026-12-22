@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:07:04Z'
+updated_date: '2026-12-22T05:08:43Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:07:04.258Z'
+  content: '2026-12-22T05:08:43.148Z'
 labels:
   - phase-2
   - next
@@ -52,6 +52,9 @@ modified_files:
   - watch/Tests/Phone/RelayBackfillTests.swift
   - watch/iOSApp/Domain/RecapReview.swift
   - watch/iOSApp/RecapConversation.swift
+  - watch/Tests/Phone/RecapCategoryTests.swift
+  - watch/iOSApp/Domain/RecapClassification.swift
+  - watch/iOSApp/RecapCategoriesScreen.swift
 priority: high
 type: feature
 ordinal: 300
@@ -95,4 +98,6 @@ workflow_history:
 2C 在新场次收件后异步定制，加入基础五问、通知、朗读与冻结测试。锁屏、捷径、VPN 和耳机仍待真机核对。
 
 CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标记的断言差异，已修正。2D 实现先保存再发送、限轮补问、引用核验和人工确认。
+
+2E 新增候选、正式类别及原话回查。按确认后的目标场次去重，支持同义合并、改名、撤销和重算，增加隔离库测试。
 <!-- SECTION:NOTES:END -->

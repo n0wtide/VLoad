@@ -94,6 +94,8 @@ extension PhoneStore {
             if feedback.contains(where: { $0.recovery == .fine || $0.recovery == .resolved }) { break }
         }
         return RecapContext(ids: selected.map(\.id), sessions: sessions, recovery: Array(issues.prefix(4)),
-                            categories: library.categories.filter { !$0.hidden }.map(\.name))
+                            categories: library.categories.filter { !$0.hidden && library.count($0) > 0 }.map {
+                                $0.name + (library.isEstablished($0) ? "（正式）" : "（候选）")
+                            })
     }
 }

@@ -35,6 +35,11 @@ struct DataScreen: View {
                 } label: {
                     Label("复盘与订阅", systemImage: "text.bubble").phoneCard()
                 }
+                NavigationLink {
+                    RecapCategoriesScreen(store: sync.environment.store)
+                } label: {
+                    Label("备注类别", systemImage: "tag").phoneCard()
+                }
                 BlockHeading("整库备份与恢复", "JSON").padding(.top, 8)
                 files
                 VStack(spacing: 16) {

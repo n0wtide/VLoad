@@ -81,6 +81,12 @@ extension PhoneStore {
                 try database.execute("UPDATE recap_preparation SET state = 'opened' WHERE session_id = ?", [.text(id)])
             }
             try database.writeRecap(value)
+            if value.state == .confirmed {
+                let old = try recaps()
+                var updated = old
+                updated.discoverCategories()
+                try database.installRecaps(updated, over: old)
+            }
             try database.bumpRevision()
             return value
         }

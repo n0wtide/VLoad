@@ -266,6 +266,7 @@ private struct LibraryMerge {
                 recapData.categories.append(category)
             }
         }
+        recapData.discoverCategories()
         // Quarantine by incoming bytes as SQLite does, retaining the first reason.
         var fingerprints = Set<[String]>()
         let distinctConflicts = conflicts.filter {
