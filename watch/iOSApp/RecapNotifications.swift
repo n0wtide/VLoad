@@ -55,12 +55,13 @@ final class RecapNotifications: NSObject, ObservableObject, UNUserNotificationCe
                 if Task.isCancelled { return }
                 if queued { continue }
                 let plan = PlanSession.shared
-                guard plan.automatic, let id = try? await store.claimGuide(retry: retry) else { return }
+                guard let since = plan.automaticSince,
+                      let id = try? await store.claimGuide(retry: retry, enabledAt: since) else { return }
                 retry = false
                 do {
                     let context = try await store.recapContext(id)
                     let model = plan.model
-                    guard plan.automatic else { throw PlanError.denied }
+                    guard plan.automaticSince == since else { throw PlanError.denied }
                     let questions = try RecapGuide.decode(await plan.reply(context.guidePrompt))
                     try Task.checkCancellation()
                     if try await store.completeGuide(id, questions: questions, model: model) {

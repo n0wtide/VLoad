@@ -137,6 +137,9 @@ struct PlanSettings: View {
                         ForEach(plan.models) { Text($0.display_name).tag($0.slug) }
                     }
                     Button("刷新可用模型") { plan.perform { try await plan.refresh() } }
+                    if plan.supportsMedium {
+                        Toggle("中等推理强度", isOn: Binding(get: { plan.medium }, set: { plan.settings(medium: $0) }))
+                    }
                     Button("发送一句测试文字") { plan.perform { try await plan.probe() } }
                         .disabled(!plan.confirmed || plan.model.isEmpty)
                 } footer: {
@@ -145,6 +148,15 @@ struct PlanSettings: View {
             }
             if plan.busy {
                 HStack { ProgressView(); Spacer(); Button("取消") { plan.cancel() } }
+            }
+            if plan.tested {
+                Section {
+                    Toggle("已核对测试只使用订阅内额度", isOn: Binding(get: { plan.ready }, set: {
+                        plan.settings(usageChecked: $0)
+                    }))
+                } footer: {
+                    Text("请在 ChatGPT 用量页确认后再启用训练复盘。若用量来源不明确，请继续使用离线手记。")
+                }.disabled(plan.busy)
             }
             if plan.ready {
                 Section {

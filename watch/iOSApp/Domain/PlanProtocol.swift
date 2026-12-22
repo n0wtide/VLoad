@@ -32,6 +32,19 @@ struct PlanModel: Decodable, Identifiable {
     let slug: String
     let display_name: String
     let visibility: String
+    let supportsMedium: Bool
+
+    private enum Keys: CodingKey { case slug, display_name, visibility, supported_reasoning_levels }
+    init(from decoder: Decoder) throws {
+        struct Level: Decodable { let effort: String }
+        let values = try decoder.container(keyedBy: Keys.self)
+        slug = try values.decode(String.self, forKey: .slug)
+        display_name = try values.decode(String.self, forKey: .display_name)
+        visibility = try values.decode(String.self, forKey: .visibility)
+        let levels = (try? values.decode([Level].self, forKey: .supported_reasoning_levels))?.map(\.effort)
+            ?? (try? values.decode([String].self, forKey: .supported_reasoning_levels)) ?? []
+        supportsMedium = levels.contains("medium")
+    }
     var id: String { slug }
     struct Catalog: Decodable {
         let models: [PlanModel]

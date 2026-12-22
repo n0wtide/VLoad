@@ -31,6 +31,7 @@ enum RecapTests {
         check(try await store.claimGuide(retry: false) == nil, "ignore backfilled older session")
         try await store.scheduleGuide(today)
         try await store.scheduleGuide(today)
+        check(try await store.claimGuide(retry: true, enabledAt: .distantFuture) == nil, "no retroactive consent")
         check(try await store.claimGuide(retry: false) == today, "one scheduled job")
         check(try await store.claimGuide(retry: false) == nil, "no duplicate")
         try await store.failGuide(today, retry: true)
@@ -79,6 +80,11 @@ enum RecapTests {
         check(try await target.recaps().entries.first?.revision == changed.revision, "rollback preserves changes")
         try await target.deleteRecap(changed)
         check(try await target.recaps().entries.isEmpty, "delete and cascade")
+        try await target.scheduleGuide(today)
+        check(try await target.claimGuide(retry: false) == today, "ready to customize")
+        check(try await target.completeGuide(today, questions: RecapGuide.basic, model: "stub"), "publish once")
+        check(try await !target.completeGuide(today, questions: RecapGuide.basic, model: "stub"), "duplicate completion")
+        check(try await target.openGuide(today).model == "stub", "ready content cached for deep link")
         var legacy = archive.body
         legacy.recaps = nil
         let old = try LibraryExport(format: LibraryExport.formatID, schemaVersion: 1, exportId: UUID(),

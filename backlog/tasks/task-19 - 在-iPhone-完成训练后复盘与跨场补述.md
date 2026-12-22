@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:08:43Z'
+updated_date: '2026-12-22T05:11:51Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:08:43.148Z'
+  content: '2026-12-22T05:11:51.498Z'
 labels:
   - phase-2
   - next
@@ -55,6 +55,8 @@ modified_files:
   - watch/Tests/Phone/RecapCategoryTests.swift
   - watch/iOSApp/Domain/RecapClassification.swift
   - watch/iOSApp/RecapCategoriesScreen.swift
+  - watch/Tests/Phone/PhonePreview.swift
+  - watch/iOSApp/ReviewPanels.swift
 priority: high
 type: feature
 ordinal: 300
@@ -100,4 +102,6 @@ workflow_history:
 CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标记的断言差异，已修正。2D 实现先保存再发送、限轮补问、引用核验和人工确认。
 
 2E 新增候选、正式类别及原话回查。按确认后的目标场次去重，支持同义合并、改名、撤销和重算，增加隔离库测试。
+
+2D CI 50978005964 与 2E CI 50978250064 均通过。2F 新增用量二次核对、自动定制启用时间、按目录选择中等推理、清单布局及完成去重测试。
 <!-- SECTION:NOTES:END -->

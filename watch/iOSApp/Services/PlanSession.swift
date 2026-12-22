@@ -31,8 +31,11 @@ private struct PlanVault: Codable {
     var expiry = Date.distantPast
     var confirmed = false
     var verifiedModel: String?
+    var usageChecked: Bool?
+    var medium: Bool?
     var model = ""
     var automatic = false
+    var enabledAt: Date?
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
@@ -90,15 +93,19 @@ final class PlanSession: ObservableObject {
     var accountNumber: Int { (registrations.firstIndex(of: vault?.active ?? "") ?? 0) + 1 }
     var model: String { vault?.model ?? "" }
     var confirmed: Bool { vault?.confirmed == true }
-    var ready: Bool { loggedIn && confirmed && !model.isEmpty && vault?.verifiedModel == model }
+    var tested: Bool { loggedIn && confirmed && !model.isEmpty && vault?.verifiedModel == model }
+    var ready: Bool { tested && vault?.usageChecked == true }
+    var supportsMedium: Bool { models.first(where: { $0.id == model })?.supportsMedium == true }
+    var medium: Bool { supportsMedium && vault?.medium == true }
     var automatic: Bool { ready && vault?.automatic == true }
+    var automaticSince: Date? { automatic ? vault?.enabledAt : nil }
 
     init() { reload() }
 
     func reload() {
         guard !busy else { return }
         do { vault = try PlanVault.load() }
-        catch { status = PlanError.storage.rawValue }
+        catch { vault = nil; models = []; status = PlanError.storage.rawValue }
     }
 
     private func save(_ value: PlanVault) throws {
@@ -106,10 +113,12 @@ final class PlanSession: ObservableObject {
         vault = value
     }
 
-    func settings(model: String? = nil, confirmed: Bool? = nil, automatic: Bool? = nil) {
+    func settings(model: String? = nil, confirmed: Bool? = nil, automatic: Bool? = nil,
+                  usageChecked: Bool? = nil, medium: Bool? = nil) {
         guard var value = vault, !busy else { return }
         if let model, models.contains(where: { $0.slug == model }) {
             value.model = model
+            value.medium = false
             value.verifiedModel = nil
             value.automatic = false
         }
@@ -118,7 +127,16 @@ final class PlanSession: ObservableObject {
             value.verifiedModel = nil
             value.automatic = false
         }
-        if let automatic, ready { value.automatic = automatic }
+        if let automatic, ready {
+            value.automatic = automatic
+            value.enabledAt = automatic ? Date() : nil
+        }
+        if let usageChecked, tested {
+            value.usageChecked = usageChecked
+            if !usageChecked { value.automatic = false }
+        }
+        if let medium, supportsMedium { value.medium = medium }
+        if value.verifiedModel == nil { value.usageChecked = false }
         do { try save(value); status = "" }
         catch { status = PlanError.storage.rawValue }
     }
@@ -187,6 +205,8 @@ final class PlanSession: ObservableObject {
         defer { busy = false }
         let token = value.tokens?.refresh_token
         value.active = nil
+        value.usageChecked = false
+        value.medium = false
         value.tokens = nil
         value.confirmed = false
         value.verifiedModel = nil
@@ -248,6 +268,7 @@ final class PlanSession: ObservableObject {
     private func invalidateModel() throws {
         if var value = vault {
             value.verifiedModel = nil
+            value.usageChecked = false
             value.model = ""
             value.automatic = false
             try save(value)
@@ -278,9 +299,11 @@ final class PlanSession: ObservableObject {
         var request = try await authorized("/responses")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var body: [String: Any] = [
             "model": model, "input": [["role": "user", "content": input]], "store": false, "stream": true
-        ])
+        ]
+        if medium { body["reasoning"] = ["effort": "medium"] }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (bytes, response) = try await network.bytes(for: request)
         defer { bytes.task.cancel() }
         var stream = PlanStream()

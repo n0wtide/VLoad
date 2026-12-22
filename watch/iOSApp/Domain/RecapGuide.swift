@@ -86,16 +86,18 @@ extension PhoneStore {
         }
         let validIDs = Set(available.dropFirst(start).map(\.id))
         var issues = [String]()
+        var resolved = Set<String>()
         for entry in confirmed.sorted(by: { $0.created > $1.created }) {
             let feedback = entry.observations.filter {
                 $0.confirmed && validIDs.contains($0.target ?? "") && ["恢复记录", "身体感受"].contains($0.topic)
             }
-            issues += feedback.filter { $0.recovery == .ongoing }.map { String($0.text.prefix(180)) }
-            if feedback.contains(where: { $0.recovery == .fine || $0.recovery == .resolved }) { break }
+            for item in feedback where item.recovery == .fine || item.recovery == .resolved {
+                if let target = item.target { resolved.insert(target) }
+            }
+            issues += feedback.filter { $0.recovery == .ongoing && !resolved.contains($0.target ?? "") }
+                .map { String($0.text.prefix(180)) }
         }
         return RecapContext(ids: selected.map(\.id), sessions: sessions, recovery: Array(issues.prefix(4)),
-                            categories: library.categories.filter { !$0.hidden && library.count($0) > 0 }.map {
-                                $0.name + (library.isEstablished($0) ? "（正式）" : "（候选）")
-                            })
+                            categories: library.categories.filter { !$0.hidden && library.count($0) > 0 }.map(\.name))
     }
 }

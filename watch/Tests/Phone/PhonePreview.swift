@@ -22,6 +22,12 @@ enum PhonePreview {
                 VStack(spacing: 16) {
                     SessionCard(item: item)
                     ReviewSummary(document: document, overview: analysis.overview)
+                    BlockHeading("训练复盘", "基础五问")
+                    VStack(spacing: 14) {
+                        ForEach(RecapGuide.basic.indices, id: \.self) { i in
+                            RecapQuestionRow(number: i + 1, question: RecapGuide.basic[i])
+                        }
+                    }.phoneCard()
                     BlockHeading("色带战绩", "9 条线路")
                     GradePanel(rows: analysis.gradeBands, selected: .constant(nil))
                     BlockHeading("时间轴", "11 条有效")

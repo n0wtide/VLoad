@@ -10,10 +10,11 @@ extension PhoneStore {
         }
     }
 
-    func claimGuide(retry: Bool) throws -> String? {
+    func claimGuide(retry: Bool, enabledAt: Date = .distantPast) throws -> String? {
         let states = retry ? "('pending','retry','running')" : "('pending')"
         guard let id = try database.query("SELECT session_id FROM recap_preparation WHERE state IN \(states)").first?["session_id"].string,
               try recapSessions().first(where: { !$0.test })?.id == id,
+              try session(id: id).createdAt >= enabledAt,
               try !recaps().entries.contains(where: { $0.session == id }) else { return nil }
         try database.execute("UPDATE recap_preparation SET state = 'running' WHERE session_id = ?", [.text(id)])
         return id

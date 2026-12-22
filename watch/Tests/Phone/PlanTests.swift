@@ -26,6 +26,9 @@ enum PlanTests {
         let catalog = #"{"models":[{"slug":"a","display_name":"A","visibility":"hide"},{"slug":"b","display_name":"B","visibility":"list"}]}"#
         let models = try JSONDecoder().decode(PlanModel.Catalog.self, from: Data(catalog.utf8))
         check(models.visible.map(\.id) == ["b"], "only visible account models")
+        check(!models.visible[0].supportsMedium, "omit unsupported reasoning effort")
+        let future = #"{"slug":"future","display_name":"Future","visibility":"list","supported_reasoning_levels":[{"effort":"medium"}]}"#
+        check(try JSONDecoder().decode(PlanModel.self, from: Data(future.utf8)).supportsMedium, "catalog-driven effort")
         for status in [401, 403, 404, 429, 500] {
             await rejects("non-success status") { try PlanError.check(status) }
         }

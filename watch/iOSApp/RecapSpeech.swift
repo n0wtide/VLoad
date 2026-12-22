@@ -53,10 +53,7 @@ struct GuidePanel: View {
     var body: some View {
         Section {
             ForEach(Array(message.text.components(separatedBy: "\n").enumerated()), id: \.offset) { i, line in
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(i + 1)").monospacedDigit().foregroundStyle(Ink.accent)
-                    Text(line)
-                }
+                RecapQuestionRow(number: i + 1, question: line)
             }
             HStack {
                 Button("听清单") { speech.play(message.text, rate: rate) }

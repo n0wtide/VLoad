@@ -1,5 +1,18 @@
 import SwiftUI
 
+struct RecapQuestionRow: View {
+    let number: Int
+    let question: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(number)").monospacedDigit().fontWeight(.semibold).foregroundStyle(Ink.accent)
+            Text(question).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct ReviewSummary: View {
     let document: SessionDocument
     let overview: SessionOverview
