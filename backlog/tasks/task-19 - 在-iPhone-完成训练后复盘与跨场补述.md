@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:18:42Z'
+updated_date: '2026-12-22T05:28:58Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:18:42.391Z'
+  content: '2026-12-22T05:28:58.917Z'
 labels:
   - phase-2
   - next
@@ -75,6 +75,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T05:16:33Z'
     checked: {ac: [5]}
+  - at: '2026-12-22T05:28:58Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -86,7 +88,7 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 2A 现有自签真机完成 Sign in with ChatGPT、订阅授权及一次完整回复。验证额度来源、模型选择、重启与重签，授权或限额失败不切付费渠道。
-- [ ] #2 2B 离线可存草稿、确认、改写、删除、跳过、改挂场次。重启和备份恢复不丢原话及关联，旧测试记录与真实复盘分开。
+- [x] #2 2B 离线可存草稿、确认、改写、删除、跳过、改挂场次。重启和备份恢复不丢原话及关联，旧测试记录与真实复盘分开。
 - [ ] #3 2C 新场次入库后准备固定五问，完成时一次通知直达并能朗读。重复收件不重复调用，VPN 未连、无后台时间或拒绝通知仍可直接答题。
 - [ ] #4 2D 集中回答后按需补问。事实、自述、推测分开，归属模糊可留草稿，确认后才进入回顾，手表记录和评分不变。
 - [x] #5 2E 三个不同场次确认相似备注后自动新增类别并关联历史。测试样本、同场重复、重试和重复导入不增加场次数。
@@ -117,4 +119,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 4c16327 完整 CI https://github.com/n0wtide/VLoad/actions/runs/50978729611 通过。已校验本地 IPA 摘要和双端程序，检查两种宽度的五问布局。2E 的候选三场提升、原话、别名合并及去重由 RecapCategoryTests 证明，模型是否稳定识别同义词仍须实测。其他 AC 等待自签 iPhone、个人订阅与手表实测，详见 docs/plans/02-device.md。
 
 补强 2A 和 2B。增加 URLProtocol 模拟的刷新、费用开关、断流、撤销和超限测试，明确拒绝时持久停用自动定制。用旧 SQLite 表结构直接验证升级、跳过与续写。
+
+5886569 完整 CI https://github.com/n0wtide/VLoad/actions/runs/50979791347 通过。2B 经 SQLite v1 直接升级、隔离库重开、跳过续写、确认、删除、改挂和 v1/v2 文件回归验证。额外验证了订阅客户端轮换、拒绝、额度及断流。新版包在 build/5886569，已校验 SHA-256 和双端程序。自签真机与个人账号授权仍待证据。
 <!-- SECTION:NOTES:END -->
