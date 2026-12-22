@@ -2,6 +2,7 @@ import Foundation
 
 enum RecapTests {
     static func run() async throws {
+        try await upgrade()
         let first = try PhoneFixtures.directory()
         let second = try PhoneFixtures.directory()
         defer {
@@ -100,6 +101,39 @@ enum RecapTests {
         var bad = saved
         bad.observations[0].target = "unknown"
         await rejects("dangling target") { try bad.validate(sessions: [today]) }
+    }
+
+    private static func upgrade() async throws {
+        let root = try PhoneFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let f = PhoneFixtures.fixture()
+        let old = try SQLiteDatabase(url: PhoneFixtures.url(root))
+        try old.executeScript(SQLiteMigrations.initialSchema)
+        try old.execute("PRAGMA user_version = 1")
+        try LegacyMigration.run(database: old, root: nil, seedGyms: DefaultGyms.all, now: PhoneFixtures.now)
+        try old.write(PhoneFixtures.document(f.previous))
+        old.close()
+
+        let upgraded = try PhoneFixtures.store(root)
+        check(try await upgraded.session(id: f.previous.session.id).payload == f.previous, "preserve existing facts")
+        check(try await upgraded.recaps().tests == [f.previous.session.id], "mark existing v1 data once")
+        _ = try await upgraded.ingest(IncomingWatchSession(payload: f.current))
+        var entry = Recap(session: f.current.session.id)
+        entry.input = "只写了一半"
+        entry.state = .skipped
+        entry = try await upgraded.saveRecap(entry)
+        let reopened = try PhoneFixtures.store(root)
+        let data = try await reopened.recaps()
+        check(data.tests == [f.previous.session.id] && data.personal(entry), "new sessions stay personal after restart")
+        check(data.entries.first?.state == .skipped && data.entries.first?.input == entry.input, "skip keeps text")
+        var resumed = data.entries[0]
+        resumed.state = .draft
+        resumed.input += "，已补完"
+        resumed.confirm()
+        _ = try await reopened.saveRecap(resumed)
+        check(try await reopened.recaps().entries.first?.userMessages.first?.text == "只写了一半，已补完",
+              "resume and confirm after skip")
+        check(try await reopened.recapContext(f.current.session.id).ids == [f.current.session.id], "exclude test history")
     }
 
     private static func review(_ entry: Recap, context: RecapContext) async throws {

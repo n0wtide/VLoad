@@ -9,7 +9,7 @@ enum SQLiteMigrations {
         switch current {
         case 0, 1:
             try database.transaction {
-                if current == 0 { try database.executeScript(schema) }
+                if current == 0 { try database.executeScript(initialSchema) }
                 try database.executeScript(recapSchema)
                 try database.execute("PRAGMA user_version = 2")
             }
@@ -36,7 +36,7 @@ enum SQLiteMigrations {
         );
         """
 
-    private static let schema = """
+    static let initialSchema = """
         CREATE TABLE gyms (
             id TEXT PRIMARY KEY, record_json BLOB NOT NULL, origin TEXT NOT NULL,
             local_revision INTEGER NOT NULL, modified_ms INTEGER NOT NULL, is_archived INTEGER NOT NULL

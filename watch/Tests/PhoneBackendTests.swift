@@ -5,6 +5,7 @@ import Foundation
 struct PhoneBackendTests {
     @MainActor static func main() async throws {
         try await PlanTests.run()
+        try await PlanTransportTests.run()
         try await RecapTests.run()
         try await RecapCategoryTests.run()
         try await PhoneStoreTests.run()

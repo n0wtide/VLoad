@@ -19,7 +19,7 @@ struct PlanTokens: Codable {
     }
 }
 
-private struct PlanVault: Codable {
+struct PlanVault: Codable {
     struct Registration: Codable, Identifiable {
         let id: String
         let subject: String
@@ -86,7 +86,9 @@ final class PlanSession: ObservableObject {
     @Published private(set) var models: [PlanModel] = []
     @Published private(set) var busy = false
     @Published var status = ""
-    private let network = URLSession(configuration: .ephemeral, delegate: NoPlanRedirects(), delegateQueue: nil)
+    private let network: URLSession
+    private let readVault: () throws -> PlanVault
+    private let writeVault: (PlanVault) throws -> Void
     private var operation: Task<Void, Never>?
     var loggedIn: Bool { vault?.tokens != nil }
     var registrations: [String] { vault?.accounts.map(\.id) ?? [] }
@@ -100,16 +102,23 @@ final class PlanSession: ObservableObject {
     var automatic: Bool { ready && vault?.automatic == true }
     var automaticSince: Date? { automatic ? vault?.enabledAt : nil }
 
-    init() { reload() }
+    init(configuration: URLSessionConfiguration = .ephemeral,
+         readVault: @escaping () throws -> PlanVault = PlanVault.load,
+         writeVault: @escaping (PlanVault) throws -> Void = { try $0.save() }) {
+        network = URLSession(configuration: configuration, delegate: NoPlanRedirects(), delegateQueue: nil)
+        self.readVault = readVault
+        self.writeVault = writeVault
+        reload()
+    }
 
     func reload() {
         guard !busy else { return }
-        do { vault = try PlanVault.load() }
+        do { vault = try readVault() }
         catch { vault = nil; models = []; status = PlanError.storage.rawValue }
     }
 
     private func save(_ value: PlanVault) throws {
-        try value.save()
+        try writeVault(value)
         vault = value
     }
 
@@ -252,7 +261,7 @@ final class PlanSession: ObservableObject {
         guard !busy else { throw PlanError.busy }
         busy = true
         defer { busy = false }
-        return try await catalog()
+        return try await guardedRequest { try await self.catalog() }
     }
 
     private func catalog() async throws -> String {
@@ -277,7 +286,7 @@ final class PlanSession: ObservableObject {
     }
 
     func probe() async throws -> String {
-        let result = try await send("请只回复「连接成功」。", probe: true)
+        let result = try await guardedRequest { try await self.send("请只回复「连接成功」。", probe: true) }
         guard var value = vault else { throw PlanError.storage }
         value.verifiedModel = model
         try save(value)
@@ -285,7 +294,26 @@ final class PlanSession: ObservableObject {
     }
 
     func reply(_ input: String) async throws -> String {
-        try await send(input, probe: false)
+        try await guardedRequest { try await self.send(input, probe: false) }
+    }
+
+    // A terminal authorization or allowance failure must stop unattended requests
+    // for later workouts too. A transient transport interruption can be retried.
+    private func guardedRequest(_ work: () async throws -> String) async throws -> String {
+        do { return try await work() }
+        catch let error as PlanError where [.denied, .expired, .quota].contains(error) {
+            if var value = vault {
+                value.automatic = false
+                value.enabledAt = nil
+                value.usageChecked = false
+                value.verifiedModel = nil
+                if error != .quota { value.confirmed = false }
+                do { try save(value) }
+                catch { vault = nil; models = []; throw PlanError.storage }
+            }
+            status = error.rawValue
+            throw error
+        }
     }
 
     private func send(_ input: String, probe: Bool) async throws -> String {

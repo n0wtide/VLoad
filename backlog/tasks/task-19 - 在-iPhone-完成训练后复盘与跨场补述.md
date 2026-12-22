@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:16:33Z'
+updated_date: '2026-12-22T05:18:42Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:16:33.388Z'
+  content: '2026-12-22T05:18:42.391Z'
 labels:
   - phase-2
   - next
@@ -63,6 +63,7 @@ modified_files:
   - docs/ROADMAP.md
   - docs/plans/02-recap.md
   - docs/plans/02-device.md
+  - watch/Tests/Phone/PlanTransportTests.swift
 priority: high
 type: feature
 ordinal: 300
@@ -114,4 +115,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 2D CI 50978005964 与 2E CI 50978250064 均通过。2F 新增用量二次核对、自动定制启用时间、按目录选择中等推理、清单布局及完成去重测试。
 
 4c16327 完整 CI https://github.com/n0wtide/VLoad/actions/runs/50978729611 通过。已校验本地 IPA 摘要和双端程序，检查两种宽度的五问布局。2E 的候选三场提升、原话、别名合并及去重由 RecapCategoryTests 证明，模型是否稳定识别同义词仍须实测。其他 AC 等待自签 iPhone、个人订阅与手表实测，详见 docs/plans/02-device.md。
+
+补强 2A 和 2B。增加 URLProtocol 模拟的刷新、费用开关、断流、撤销和超限测试，明确拒绝时持久停用自动定制。用旧 SQLite 表结构直接验证升级、跳过与续写。
 <!-- SECTION:NOTES:END -->
