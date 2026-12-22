@@ -124,6 +124,7 @@ struct RecapScreen: View {
             }
             if let guide { GuidePanel(message: guide, speech: speech) }
             answers
+            RecapConversation(editor: editor, speech: speech)
             observations
             actions
         }

@@ -40,6 +40,7 @@ enum RecapTests {
         check(try await store.guideState(today) == "opened", "no notification after opening")
         note.session = today
         note.keepInput()
+        try await review(note, context: context)
         note.observations = [
             RecapObservation(topic: "恢复记录", text: "右肩已恢复", source: note.messages[0].id, target: earlier, recovery: .resolved),
             RecapObservation(text: "时间未定", source: note.messages[0].id, target: nil)
@@ -93,5 +94,27 @@ enum RecapTests {
         var bad = saved
         bad.observations[0].target = "unknown"
         await rejects("dangling target") { try bad.validate(sessions: [today]) }
+    }
+
+    private static func review(_ entry: Recap, context: RecapContext) async throws {
+        let question = #"{"question":"还有其他训练吗？","items":[]}"#
+        func apply(_ text: String, _ original: Recap, ask: Bool = true) throws -> Recap {
+            try RecapReview.apply(text, to: original, context: context, model: "stub", allowQuestion: ask)
+        }
+        let one = try apply(question, entry)
+        let two = try apply(question, one)
+        await rejects("no third question") { try apply(question, two) }
+        await rejects("skip respected") { try apply(question, one, ask: false) }
+        let output = #"{"summary":"已恢复","inference":"可能和强度有关","items":[{"source":0,"quote":"右肩","target":1,"topic":"恢复记录","text":"右肩紧，第二天好了","recovery":"已经恢复"}]}"#
+        let draft = try apply(output, one)
+        check(draft.state == .draft && !draft.observations[0].confirmed, "model cannot confirm")
+        check(draft.observations[0].target == context.ids[1] && draft.messages.last?.kind == .inference, "separate inference")
+        check(draft.userMessages == entry.userMessages && draft.messages.last?.model == "stub", "model provenance")
+        for invalid in [output.replacingOccurrences(of: "右肩", with: "左脚"),
+                        output.replacingOccurrences(of: "target\":1", with: "target\":999"),
+                        output.replacingOccurrences(of: "source\":0", with: "source\":-1"),
+                        "DELETE FROM sessions"] {
+            await rejects("invalid advice") { try apply(invalid, entry) }
+        }
     }
 }

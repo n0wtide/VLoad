@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:04:35Z'
+updated_date: '2026-12-22T05:07:04Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:04:35.479Z'
+  content: '2026-12-22T05:07:04.258Z'
 labels:
   - phase-2
   - next
@@ -49,6 +49,9 @@ modified_files:
   - watch/iOSApp/RecapNotifications.swift
   - watch/iOSApp/RecapSpeech.swift
   - watch/iOSApp/Storage/PhoneStore+Preparation.swift
+  - watch/Tests/Phone/RelayBackfillTests.swift
+  - watch/iOSApp/Domain/RecapReview.swift
+  - watch/iOSApp/RecapConversation.swift
 priority: high
 type: feature
 ordinal: 300
@@ -90,4 +93,6 @@ workflow_history:
 2A CI 50976584979 已通过规则测试、订阅协议模拟、布局与 Release IPA 打包，未进行真机调用。2B 增加离线草稿、跨场补述、测试隔离与备份 v2，保留 v1 导入。
 
 2C 在新场次收件后异步定制，加入基础五问、通知、朗读与冻结测试。锁屏、捷径、VPN 和耳机仍待真机核对。
+
+CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标记的断言差异，已修正。2D 实现先保存再发送、限轮补问、引用核验和人工确认。
 <!-- SECTION:NOTES:END -->
