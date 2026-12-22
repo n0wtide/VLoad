@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T05:11:51Z'
+updated_date: '2026-12-22T05:16:33Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T05:11:51.498Z'
+  content: '2026-12-22T05:16:33.388Z'
 labels:
   - phase-2
   - next
@@ -22,6 +22,7 @@ references:
   - watch/iOSApp/Services/LibraryTransferService.swift
 documentation:
   - docs/plans/02-recap.md
+  - docs/plans/02-device.md
 modified_files:
   - .github/workflows/build-unsigned-ipa.yml
   - docs/STATUS.md
@@ -57,6 +58,11 @@ modified_files:
   - watch/iOSApp/RecapCategoriesScreen.swift
   - watch/Tests/Phone/PhonePreview.swift
   - watch/iOSApp/ReviewPanels.swift
+  - README.md
+  - docs/ARCHITECTURE.md
+  - docs/ROADMAP.md
+  - docs/plans/02-recap.md
+  - docs/plans/02-device.md
 priority: high
 type: feature
 ordinal: 300
@@ -66,6 +72,8 @@ workflow_history:
   - at: '2026-12-22T04:53:28Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T05:16:33Z'
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -80,7 +88,7 @@ workflow_history:
 - [ ] #2 2B 离线可存草稿、确认、改写、删除、跳过、改挂场次。重启和备份恢复不丢原话及关联，旧测试记录与真实复盘分开。
 - [ ] #3 2C 新场次入库后准备固定五问，完成时一次通知直达并能朗读。重复收件不重复调用，VPN 未连、无后台时间或拒绝通知仍可直接答题。
 - [ ] #4 2D 集中回答后按需补问。事实、自述、推测分开，归属模糊可留草稿，确认后才进入回顾，手表记录和评分不变。
-- [ ] #5 2E 三个不同场次确认相似备注后自动新增类别并关联历史。测试样本、同场重复、重试和重复导入不增加场次数。
+- [x] #5 2E 三个不同场次确认相似备注后自动新增类别并关联历史。测试样本、同场重复、重试和重复导入不增加场次数。
 - [ ] #6 2F 记录 CI、备份往返、异常恢复与真机全流程证据，核对直接受影响的文档和使用耗时。
 <!-- AC:END -->
 
@@ -104,4 +112,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 2E 新增候选、正式类别及原话回查。按确认后的目标场次去重，支持同义合并、改名、撤销和重算，增加隔离库测试。
 
 2D CI 50978005964 与 2E CI 50978250064 均通过。2F 新增用量二次核对、自动定制启用时间、按目录选择中等推理、清单布局及完成去重测试。
+
+4c16327 完整 CI https://github.com/n0wtide/VLoad/actions/runs/50978729611 通过。已校验本地 IPA 摘要和双端程序，检查两种宽度的五问布局。2E 的候选三场提升、原话、别名合并及去重由 RecapCategoryTests 证明，模型是否稳定识别同义词仍须实测。其他 AC 等待自签 iPhone、个人订阅与手表实测，详见 docs/plans/02-device.md。
 <!-- SECTION:NOTES:END -->
