@@ -125,10 +125,10 @@ struct PlanSettings: View {
             }.disabled(plan.busy)
             if plan.loggedIn {
                 Section {
-                    Link("在 ChatGPT 核对用量", destination: URL(string: "https://chatgpt.com/#settings/Usage")!)
+                    Link("在 ChatGPT 核对用量", destination: URL(string: "https://chatgpt.com/settings/usage")!)
                     Toggle("已关闭超额使用 credits", isOn: Binding(get: { plan.confirmed }, set: { plan.settings(confirmed: $0) }))
                 } footer: {
-                    Text("只用个人订阅内额度。请在 ChatGPT 关闭应用超额使用 credits，并将 VLoad 限额设为低于 100%。本机无法读取该设置，变更后请重新核对。")
+                    Text("只用个人订阅内额度。请在 ChatGPT 关闭应用超额使用 credits。建议将 VLoad 限额设为低于 100%，作为额外保护。本机无法读取该设置，变更后请重新核对。")
                 }.disabled(plan.busy)
                 Section {
                     Picker("模型", selection: Binding(get: { plan.model }, set: { plan.settings(model: $0) })) {
