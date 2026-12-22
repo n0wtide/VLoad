@@ -4,6 +4,7 @@ import Foundation
 @main
 struct PhoneBackendTests {
     @MainActor static func main() async throws {
+        try await PlanTests.run()
         try await PhoneStoreTests.run()
         try await LegacyMigrationTests.run()
         try await RelayBackfillTests.run()

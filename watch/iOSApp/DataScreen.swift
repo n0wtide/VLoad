@@ -30,6 +30,11 @@ struct DataScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("数据与备份").font(.largeTitle.bold()).padding(.bottom, 6)
                 inventory
+                NavigationLink {
+                    PlanSettings()
+                } label: {
+                    Label("复盘与订阅", systemImage: "text.bubble").phoneCard()
+                }
                 BlockHeading("整库备份与恢复", "JSON").padding(.top, 8)
                 files
                 VStack(spacing: 16) {

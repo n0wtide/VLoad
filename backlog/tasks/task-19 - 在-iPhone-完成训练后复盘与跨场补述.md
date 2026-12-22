@@ -1,13 +1,16 @@
 ---
 id: TASK-19
 title: 在 iPhone 完成训练后复盘与跨场补述
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T04:47:46Z'
+updated_date: '2026-12-22T04:57:33Z'
 field_updated_at:
+  status: '2026-12-22T04:53:28.092Z'
+  assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T04:47:46.450Z'
+  content: '2026-12-22T04:57:33.438Z'
 labels:
   - phase-2
   - next
@@ -19,12 +22,24 @@ references:
   - watch/iOSApp/Services/LibraryTransferService.swift
 documentation:
   - docs/plans/02-recap.md
+modified_files:
+  - .github/workflows/build-unsigned-ipa.yml
+  - docs/STATUS.md
+  - watch/Tests/PhoneBackendTests.swift
+  - watch/iOSApp/DataScreen.swift
+  - watch/Tests/Phone/PlanTests.swift
+  - watch/iOSApp/Domain/PlanProtocol.swift
+  - watch/iOSApp/PlanSettings.swift
+  - watch/iOSApp/Services/PlanSession.swift
 priority: high
 type: feature
 ordinal: 300
 workflow_history:
   - at: '2026-12-20T14:05:07Z'
     status: To Do
+  - at: '2026-12-22T04:53:28Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -48,3 +63,9 @@ workflow_history:
 <!-- SECTION:PLAN:BEGIN -->
 先做 2A，只以无个人信息的测试文字验证授权、用量和模型回复。按 docs/plans/02-recap.md 逐项记录证据。若直连受阻，记录原因并继续独立的离线部分，保留在线验收项。
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2A 已加入订阅授权、账户模型选择、用量确认与固定文字测试。Windows 无 Swift/Xcode，WatchBridge 重签 iPhone、真实账号与用量尚未验证。保留 AC1，继续独立离线功能。
+<!-- SECTION:NOTES:END -->

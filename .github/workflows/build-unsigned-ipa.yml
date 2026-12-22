@@ -43,7 +43,7 @@ jobs:
           xcrun swiftc -swift-version 5 -whole-module-optimization \
             watch/Shared/{SyncModels,SyncDisk,RelayLine,WatchSyncProtocol,DefaultGyms}.swift \
             watch/iOSApp/Domain/*.swift watch/iOSApp/Storage/*.swift \
-            watch/iOSApp/{PhoneStyle,ReviewPanels}.swift \
+            watch/iOSApp/{PhoneStyle,ReviewPanels,Services/PlanSession}.swift \
             watch/iOSApp/Services/{SessionValidator,SessionEditor,SessionAnalytics,TimelineEngine,HighlightEngine,PhoneRelayEngine,LibraryTransferService,BackupWorker,WatchRelayBridge,HeartRateProvider}.swift \
             watch/Tests/Phone/*.swift watch/Tests/PhoneBackendTests.swift -lsqlite3 \
             -o "$RUNNER_TEMP/phone-backend-tests"
