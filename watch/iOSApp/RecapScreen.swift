@@ -82,12 +82,31 @@ final class RecapEditor: ObservableObject {
                 while dirty {
                     dirty = false
                     let saved = try await store.saveRecap(entry)
+                    if let id = saved.session, id != clearedSession {
+                        RecapNotifications.shared.clear(id)
+                        clearedSession = id
+                    }
                     entry.revision = saved.revision
                     entry.testOnly = saved.testOnly
                 }
                 error = nil
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    private var clearedSession: String?
+
+    func observeSessions() async {
+        let changes = await store.changes()
+        do {
+            sessions = try await store.recapSessions()
+            for await change in changes {
+                switch change {
+                case .session, .gym, .library: sessions = try await store.recapSessions()
+                case .backup, .relay: break
+                }
+            }
+        } catch { self.error = error.localizedDescription }
     }
 }
 
@@ -110,12 +129,7 @@ struct RecapScreen: View {
         Form {
             Section {
                 sessionPicker("发起场次", selected: Binding(get: { editor.entry.session }, set: { id in
-                    editor.edit { entry in
-                        for i in entry.observations.indices where entry.observations[i].target == entry.session {
-                            entry.observations[i].target = id
-                        }
-                        entry.session = id
-                    }
+                    editor.edit { $0.assignSession(id) }
                 }))
                 if editor.entry.testOnly { Text("测试记录 · 不用于定制或类别统计").font(.caption) }
             } footer: {
@@ -138,15 +152,16 @@ struct RecapScreen: View {
                 Button("收起") { typing = false; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
             }
         }
+        .task { await editor.observeSessions() }
         .task {
             do {
-                editor.sessions = try await editor.store.recapSessions()
                 guard guide == nil else { return }
                 var message = RecapMessage(kind: .checklist, text: RecapGuide.basic.joined(separator: "\n"))
                 if let id = editor.entry.session {
                     message = try await editor.store.openGuide(id)
                     RecapNotifications.shared.clear(id)
                 }
+                try Task.checkCancellation()
                 if let frozen = editor.entry.messages.first(where: { $0.kind == .checklist }) {
                     message = frozen
                 } else {
@@ -156,6 +171,7 @@ struct RecapScreen: View {
                 guide = message
                 if automatic && editor.entry.state != .confirmed { speech.play(message.text, rate: rate) }
             }
+            catch is CancellationError { return }
             catch { editor.error = error.localizedDescription }
         }
         .onDisappear { speech.stop() }

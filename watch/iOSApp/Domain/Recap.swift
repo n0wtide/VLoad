@@ -52,6 +52,17 @@ struct Recap: Codable, Equatable, Identifiable {
         }
     }
 
+    mutating func assignSession(_ id: String?) {
+        // Only observations tied to a known source session can follow a correction.
+        // An empty target is an explicit pending decision, even on an unlinked draft.
+        if let previous = session {
+            for i in observations.indices where observations[i].target == previous {
+                observations[i].target = id
+            }
+        }
+        session = id
+    }
+
     mutating func confirm() {
         keepInput()
         guard session != nil, !userMessages.isEmpty else { return }

@@ -37,6 +37,7 @@ final class RecapNotifications: NSObject, ObservableObject, UNUserNotificationCe
         if foreground { PlanSession.shared.reload() }
         if worker != nil {
             queued = true
+            retry = retry || foreground
             return
         }
         retry = foreground
@@ -48,6 +49,7 @@ final class RecapNotifications: NSObject, ObservableObject, UNUserNotificationCe
             defer {
                 if background != .invalid { app.endBackgroundTask(background) }
                 worker = nil
+                if queued && !Task.isCancelled { resume(store, foreground: retry) }
             }
             repeat {
                 queued = false
@@ -55,11 +57,14 @@ final class RecapNotifications: NSObject, ObservableObject, UNUserNotificationCe
                 if Task.isCancelled { return }
                 if queued { continue }
                 let plan = PlanSession.shared
-                guard let since = plan.automaticSince,
-                      let id = try? await store.claimGuide(retry: retry, enabledAt: since) else { return }
+                let shouldRetry = retry
                 retry = false
+                guard let since = plan.automaticSince,
+                      let id = try? await store.claimGuide(retry: shouldRetry, enabledAt: since) else { return }
                 do {
                     let context = try await store.recapContext(id)
+                    guard try await store.guideState(id) == "running" else { continue }
+                    try Task.checkCancellation()
                     let model = plan.model
                     guard plan.automaticSince == since else { throw PlanError.denied }
                     let questions = try RecapGuide.decode(await plan.reply(context.guidePrompt))

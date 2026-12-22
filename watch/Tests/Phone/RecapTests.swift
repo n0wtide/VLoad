@@ -14,6 +14,7 @@ enum RecapTests {
         let f = PhoneFixtures.fixture()
         let today = f.current.session.id
         let earlier = f.previous.session.id
+        try await lateArrival(today: today, earlier: earlier)
         var note = Recap(session: nil)
         note.input = "周二练完右肩有点紧，第二天好了"
         note = try await store.saveRecap(note)
@@ -101,6 +102,41 @@ enum RecapTests {
         var bad = saved
         bad.observations[0].target = "unknown"
         await rejects("dangling target") { try bad.validate(sessions: [today]) }
+    }
+
+    private static func lateArrival(today: String, earlier: String) async throws {
+        let root = try PhoneFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try PhoneFixtures.store(root)
+        var note = Recap(session: nil)
+        note.input = "上次右肩发紧，不记得具体哪一天。"
+        note.keepInput()
+        let source = note.messages[0].id
+        note.observations = [RecapObservation(text: "右肩发紧", source: source, target: nil)]
+        note = try await store.saveRecap(note)
+        let fixture = PhoneFixtures.fixture()
+        _ = try await store.ingest(IncomingWatchSession(payload: fixture.previous))
+        try await store.scheduleGuide(earlier)
+        check(try await store.claimGuide(retry: false) == earlier, "first receipt starts guide")
+        _ = try await store.ingest(IncomingWatchSession(payload: fixture.current))
+        try await store.scheduleGuide(today)
+        check(try await store.guideState(earlier) == "superseded", "latest receipt wins")
+        check(try await !store.completeGuide(earlier, questions: RecapGuide.basic, model: "stub"), "old result cannot notify")
+        check(try await store.claimGuide(retry: false) == today, "prepare latest receipt")
+        note.assignSession(today)
+        note.confirm()
+        note = try await store.saveRecap(note)
+        check(try await store.guideState(today) == "opened", "linking an existing note freezes the checklist")
+        check(try await !store.completeGuide(today, questions: RecapGuide.basic, model: "stub"), "no reminder after linking")
+        let persisted = try await store.recaps().entries[0]
+        check(persisted.observations[0].target == nil && !persisted.observations[0].confirmed,
+              "attaching a draft does not assign ambiguous observations")
+        note.observations.append(RecapObservation(text: "本场", source: source, target: today))
+        note.assignSession(earlier)
+        check(note.observations.map(\.target) == [nil, earlier], "only known same-session items follow a correction")
+        note.assignSession(nil)
+        note.assignSession(today)
+        check(note.observations.allSatisfy { $0.target == nil }, "detached observations require an explicit decision")
     }
 
     private static func upgrade() async throws {
