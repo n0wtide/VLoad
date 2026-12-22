@@ -4,13 +4,13 @@
 
 ## 进行中 · 02 训练复盘
 
-**[TASK-19 · 2A–2F](plans/02-recap.md) 已有开发包，下一步按[真机检查表](plans/02-device.md)验证。** 本地 `codex/recap`，远端 `feat/recap`。未合并 main。换包前保留旧版整库导出，升级后导出的 v2 文件仅供新版使用。
+**[TASK-19 · 2A–2F](plans/02-recap.md) 真机验证中。** 2026-12-22 用户确认 iPhone 登录成功，模型列表正常。下一步按[真机检查表](plans/02-device.md)核对费用设置并测试一句固定文字。本地 `codex/recap`，远端 `feat/recap`。未合并 main。换包前保留旧版整库导出，升级后导出的 v2 文件仅供新版使用。
 
-**2F 自动化证据**　[5886569 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/50979791347)通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。已查看 320 和 393 点宽度的五问行预览。Windows 已下载 `build/5886569/ClimbProbe-unsigned.ipa`，校验包含双端程序，SHA-256 为 `d2f96e3df62697dabb59ae569ffc306b529af61fedefcefcfd39140397cb9790`。请优先使用这个版本验证授权失效后的自动定制开关。尚无真机签装与操作用时证据。
+**2F 自动化证据**　[5886569 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/50979791347)通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。已查看 320 和 393 点宽度的五问行预览。Windows 已下载 `build/5886569/ClimbProbe-unsigned.ipa`，校验包含双端程序，SHA-256 为 `d2f96e3df62697dabb59ae569ffc306b529af61fedefcefcfd39140397cb9790`。实测包的提交号、签名方式和完整复盘用时待核对。
 
 | 范围 | 当前证据 | 待验证 |
 | --- | --- | --- |
-| 2A 订阅 | 「我的 → 复盘与订阅」。[协议测试](../watch/Tests/Phone/PlanTests.swift)核对回调、授权范围和目录。[模拟请求](../watch/Tests/Phone/PlanTransportTests.swift)验证令牌轮换、用量确认、断流、撤销及超限后停用后续自动请求 | 自签真机浏览器回调、实际模型与回复、用量、重启和重签。未使用个人账户发起请求 |
+| 2A 订阅 | 真机已登录并获取模型列表。[协议测试](../watch/Tests/Phone/PlanTests.swift)核对回调、授权范围和目录。[模拟请求](../watch/Tests/Phone/PlanTransportTests.swift)验证令牌轮换、用量确认、断流、撤销及超限后停用后续自动请求 | 首次完整回复、额度来源、模型切换、重启和重签 |
 | 2B 手记 | 训练页可先记，单场摘要可继续。[隔离库测试](../watch/Tests/Phone/RecapTests.swift)覆盖 SQLite v1 就地升级、草稿重开、跳过续写、改挂、删除、旧档兼容、v2 往返、合并冲突和回滚 | 飞行模式下的输入、跳过、重开与换包流程 |
 | 2C 清单 | 固定五问、按需定制、本地通知与系统朗读。已测同场去重、过期结果、订阅启用时间和备份恢复不触发 | 攀岩结束自动连 VPN、锁屏、通知冷启动、拒绝权限、耳机与音乐中断 |
 | 2D 补问 | 已测补问上限、原文引用、模糊归属与无效输出。模型回复须由本人确认 | 实际模型返回格式、对话体验与耗时 |
