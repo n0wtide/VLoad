@@ -54,6 +54,7 @@ final class iOSSyncCoordinator: ObservableObject {
     func setForeground(_ active: Bool) {
         environment.backup.setForeground(active)
         if active {
+            RecapNotifications.shared.resume(environment.store, foreground: true)
             environment.watch.refreshConnectionState()
             environment.watch.retryPendingPublication()
         }

@@ -95,6 +95,10 @@ final class RecapEditor: ObservableObject {
 struct RecapScreen: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject var editor: RecapEditor
+    @StateObject var speech = RecapSpeech()
+    @AppStorage("recap.voice.rate") var rate = 0.48
+    @AppStorage("recap.voice.auto") var automatic = false
+    @State private var guide: RecapMessage?
     @State private var deleting = false
     @FocusState private var typing: Bool
 
@@ -118,6 +122,7 @@ struct RecapScreen: View {
                 Text(editor.saving ? "正在保存…" : editor.entry.revision == 0 ? "输入后自动保存到本机" :
                         "\(editor.entry.state.rawValue) · \(editor.entry.created.phoneDate("MM/dd HH:mm"))")
             }
+            if let guide { GuidePanel(message: guide, speech: speech) }
             answers
             observations
             actions
@@ -133,9 +138,26 @@ struct RecapScreen: View {
             }
         }
         .task {
-            do { editor.sessions = try await editor.store.recapSessions() }
+            do {
+                editor.sessions = try await editor.store.recapSessions()
+                guard guide == nil else { return }
+                var message = RecapMessage(kind: .checklist, text: RecapGuide.basic.joined(separator: "\n"))
+                if let id = editor.entry.session {
+                    message = try await editor.store.openGuide(id)
+                    RecapNotifications.shared.clear(id)
+                }
+                if let frozen = editor.entry.messages.first(where: { $0.kind == .checklist }) {
+                    message = frozen
+                } else {
+                    editor.entry.messages.insert(message, at: 0)
+                    if editor.entry.revision > 0 { editor.persist() }
+                }
+                guide = message
+                if automatic && editor.entry.state != .confirmed { speech.play(message.text, rate: rate) }
+            }
             catch { editor.error = error.localizedDescription }
         }
+        .onDisappear { speech.stop() }
         .confirmationDialog("删除这份手记及所有跨场补述？", isPresented: $deleting, titleVisibility: .visible) {
             Button("删除复盘", role: .destructive) {
                 Task {

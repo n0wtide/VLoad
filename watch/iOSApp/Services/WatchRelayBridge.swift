@@ -158,6 +158,9 @@ final class WatchRelayBridge: NSObject, ObservableObject, WatchRelayBridging {
         do {
             guard let incoming = try PhoneWatchMessage(message) else { return }
             let result = try await incoming.ingest(in: store)
+            if result == .saved, case .session(let session) = incoming {
+                RecapNotifications.shared.received(session.payload.session.id, store: store)
+            }
             status = result == .quarantined ? "已保留手表冲突数据，待核对" : "已保存手表数据"
         } catch {
             status = "接收手表数据失败：\(error.localizedDescription)"

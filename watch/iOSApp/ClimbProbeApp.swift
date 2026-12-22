@@ -1,9 +1,13 @@
 
 import SwiftUI
+import UserNotifications
 
 @main
 @MainActor
 struct ClimbProbeApp: App {
+    init() {
+        UNUserNotificationCenter.current().delegate = RecapNotifications.shared
+    }
     @State private var sync: iOSSyncCoordinator?
     @State private var recoveryError: String?
     @StateObject private var location = iOSLocationHelper()
@@ -33,6 +37,7 @@ struct ClimbProbeApp: App {
     private func open() async {
         do {
             let environment = try await AppEnvironment.open()
+            RecapNotifications.shared.start(environment.store)
             location.updateGyms(try await environment.store.gyms())
             sync = iOSSyncCoordinator(environment: environment)
             recoveryError = nil

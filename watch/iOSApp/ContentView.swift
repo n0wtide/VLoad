@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var sync: iOSSyncCoordinator
     @ObservedObject var location: iOSLocationHelper
     @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var notifications = RecapNotifications.shared
 
     var body: some View {
         TabView {
@@ -19,6 +20,16 @@ struct ContentView: View {
             }.tabItem { Label("我的", systemImage: "person.fill") }
         }
         .tint(Ink.accent)
+        .sheet(item: $notifications.destination) { destination in
+            NavigationStack {
+                RecapScreen(store: sync.environment.store, entry: destination.entry)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("关闭") { notifications.destination = nil }
+                        }
+                    }
+            }
+        }
         .onAppear { sync.setForeground(scenePhase == .active) }
         .onChange(of: scenePhase) { sync.setForeground($0 == .active) }
         .onChange(of: sync.gyms) { location.updateGyms($0) }

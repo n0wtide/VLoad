@@ -20,6 +20,24 @@ enum RecapTests {
         check(try await reopened.recaps().entries.first?.input == note.input, "unlinked draft survives restart")
         for payload in [f.current, f.previous] { _ = try await store.ingest(IncomingWatchSession(payload: payload)) }
         let unchanged = try await store.session(id: today)
+        let context = try await store.recapContext(today)
+        check(context.ids == [today, earlier] && !context.guidePrompt.contains(today), "relative session references")
+        check(!context.guidePrompt.contains("138") && !context.guidePrompt.contains(PhoneFixtures.gym.name), "no HR or gym")
+        let valid = Dictionary(uniqueKeysWithValues: zip(RecapGuide.topics, RecapGuide.basic))
+        check(try RecapGuide.decode(String(decoding: PayloadCodec.encode(valid), as: UTF8.self)) == RecapGuide.basic,
+              "fixed checklist order")
+        await rejects("wrong topics") { try RecapGuide.decode("{}") }
+        try await store.scheduleGuide(earlier)
+        check(try await store.claimGuide(retry: false) == nil, "ignore backfilled older session")
+        try await store.scheduleGuide(today)
+        try await store.scheduleGuide(today)
+        check(try await store.claimGuide(retry: false) == today, "one scheduled job")
+        check(try await store.claimGuide(retry: false) == nil, "no duplicate")
+        try await store.failGuide(today, retry: true)
+        check(try await store.claimGuide(retry: true) == today, "resume after interrupted background")
+        check(try await store.openGuide(today).model == nil, "available offline")
+        check(try await !store.completeGuide(today, questions: RecapGuide.basic, model: "test"), "late guide ignored")
+        check(try await store.guideState(today) == "opened", "no notification after opening")
         note.session = today
         note.keepInput()
         note.observations = [
@@ -39,6 +57,7 @@ enum RecapTests {
         check(preview.counts.observations == 2 && preview.counts.messages == 1, "preview includes recap")
         _ = try await transfer.restore(bytes, mode: .replace, expectedStoreRevision: preview.storeRevision)
         let revision = try await target.revision()
+        check(try await target.claimGuide(retry: true) == nil, "restore never schedules guide")
         _ = try await transfer.restore(bytes, mode: .merge, expectedStoreRevision: revision)
         check(try await target.revision() == revision, "recap re-import idempotent")
         check(try await target.recaps() == archive.body.recapData, "messages and targets round trip")
@@ -68,6 +87,9 @@ enum RecapTests {
         let prior = try await transfer.inspectImport(v1)
         _ = try await transfer.restore(v1, mode: .replace, expectedStoreRevision: prior.storeRevision)
         check(try await target.recaps().tests == [today, earlier].sorted(), "v1 history remains test-only")
+        await rejects("test data not shared") { try await target.recapContext(today) }
+        try await target.scheduleGuide(today)
+        check(try await target.claimGuide(retry: true) == nil, "test data cannot trigger guide")
         var bad = saved
         bad.observations[0].target = "unknown"
         await rejects("dangling target") { try bad.validate(sessions: [today]) }

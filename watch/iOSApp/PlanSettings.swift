@@ -146,6 +146,16 @@ struct PlanSettings: View {
             if plan.busy {
                 HStack { ProgressView(); Spacer(); Button("取消") { plan.cancel() } }
             }
+            if plan.ready {
+                Section {
+                    Toggle("训练后自动定制五问", isOn: Binding(get: { plan.automatic }, set: { enabled in
+                        plan.settings(automatic: enabled)
+                        if enabled { RecapNotifications.shared.requestPermission() }
+                    }))
+                } footer: {
+                    Text("消耗订阅额度。发送本场和最近三场训练摘要、已确认反馈、待了解的恢复情况及分类名。清单就绪时通知。无网或拒绝通知仍可手动进入复盘。")
+                }.disabled(plan.busy)
+            }
             if !plan.status.isEmpty { Text(plan.status) }
         }
         .navigationTitle("复盘与订阅")
