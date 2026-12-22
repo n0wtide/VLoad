@@ -1,0 +1,50 @@
+---
+id: TASK-19
+title: 在 iPhone 完成训练后复盘与跨场补述
+status: To Do
+assignee: []
+created_date: '2026-12-20T14:05:07Z'
+updated_date: '2026-12-22T04:47:46Z'
+field_updated_at:
+  labels: '2026-12-21T05:24:14.650Z'
+  content: '2026-12-22T04:47:46.450Z'
+labels:
+  - phase-2
+  - next
+dependencies: []
+references:
+  - watch/iOSApp/SessionDetailScreen.swift
+  - watch/iOSApp/Services/WatchRelayBridge.swift
+  - watch/iOSApp/Storage/SQLiteMigrations.swift
+  - watch/iOSApp/Services/LibraryTransferService.swift
+documentation:
+  - docs/plans/02-recap.md
+priority: high
+type: feature
+ordinal: 300
+workflow_history:
+  - at: '2026-12-20T14:05:07Z'
+    status: To Do
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+训练结束后准备一份固定五问清单，轻度定制完成后通知直达。微信输入法或打字集中回答，系统朗读，按需补问，确认后归档。仅用 ChatGPT 订阅内额度，允许选择可用模型。手记可独立离线使用。
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 2A 现有自签真机完成 Sign in with ChatGPT、订阅授权及一次完整回复。验证额度来源、模型选择、重启与重签，授权或限额失败不切付费渠道。
+- [ ] #2 2B 离线可存草稿、确认、改写、删除、跳过、改挂场次。重启和备份恢复不丢原话及关联，旧测试记录与真实复盘分开。
+- [ ] #3 2C 新场次入库后准备固定五问，完成时一次通知直达并能朗读。重复收件不重复调用，VPN 未连、无后台时间或拒绝通知仍可直接答题。
+- [ ] #4 2D 集中回答后按需补问。事实、自述、推测分开，归属模糊可留草稿，确认后才进入回顾，手表记录和评分不变。
+- [ ] #5 2E 三个不同场次确认相似备注后自动新增类别并关联历史。测试样本、同场重复、重试和重复导入不增加场次数。
+- [ ] #6 2F 记录 CI、备份往返、异常恢复与真机全流程证据，核对直接受影响的文档和使用耗时。
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+先做 2A，只以无个人信息的测试文字验证授权、用量和模型回复。按 docs/plans/02-recap.md 逐项记录证据。若直连受阻，记录原因并继续独立的离线部分，保留在线验收项。
+<!-- SECTION:PLAN:END -->
