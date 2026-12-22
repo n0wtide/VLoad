@@ -1,0 +1,75 @@
+import Foundation
+
+enum RecapTests {
+    static func run() async throws {
+        let first = try PhoneFixtures.directory()
+        let second = try PhoneFixtures.directory()
+        defer {
+            try? FileManager.default.removeItem(at: first)
+            try? FileManager.default.removeItem(at: second)
+        }
+        let store = try PhoneFixtures.store(first)
+        let target = try PhoneFixtures.store(second)
+        let f = PhoneFixtures.fixture()
+        let today = f.current.session.id
+        let earlier = f.previous.session.id
+        var note = Recap(session: nil)
+        note.input = "周二练完右肩有点紧，第二天好了"
+        note = try await store.saveRecap(note)
+        let reopened = try PhoneFixtures.store(first)
+        check(try await reopened.recaps().entries.first?.input == note.input, "unlinked draft survives restart")
+        for payload in [f.current, f.previous] { _ = try await store.ingest(IncomingWatchSession(payload: payload)) }
+        let unchanged = try await store.session(id: today)
+        note.session = today
+        note.keepInput()
+        note.observations = [
+            RecapObservation(topic: "恢复记录", text: "右肩已恢复", source: note.messages[0].id, target: earlier, recovery: .resolved),
+            RecapObservation(text: "时间未定", source: note.messages[0].id, target: nil)
+        ]
+        note.confirm()
+        let saved = try await store.saveRecap(note)
+        await rejects("stale edit") { try await store.saveRecap(note) }
+        check(!saved.observations[1].confirmed, "unassigned observation stays draft")
+        check(try await store.recaps().linked(to: earlier).first?.id == saved.id, "linked cross-session")
+        check(try await store.session(id: today) == unchanged, "watch facts unchanged")
+        let archive = try await store.exportLibrary()
+        let bytes = try PayloadCodec.encode(archive)
+        let transfer = LibraryTransferService(store: target)
+        let preview = try await transfer.inspectImport(bytes)
+        check(preview.counts.observations == 2 && preview.counts.messages == 1, "preview includes recap")
+        _ = try await transfer.restore(bytes, mode: .replace, expectedStoreRevision: preview.storeRevision)
+        let revision = try await target.revision()
+        _ = try await transfer.restore(bytes, mode: .merge, expectedStoreRevision: revision)
+        check(try await target.revision() == revision, "recap re-import idempotent")
+        check(try await target.recaps() == archive.body.recapData, "messages and targets round trip")
+        var changed = saved
+        changed.observations[0].target = today
+        changed = try await target.saveRecap(changed)
+        check(try await target.recaps().linked(to: earlier).isEmpty, "old link disappears after edit")
+        let fork = try await transfer.inspectImport(bytes)
+        check(fork.conflictIDs == [saved.id.uuidString], "recap divergence")
+        _ = try await transfer.restore(bytes, mode: .merge, expectedStoreRevision: fork.storeRevision)
+        check(try await target.exportLibrary().body.conflicts.contains { $0.kind == "import-recap" }, "preserves both branches")
+        let before = try await target.revision()
+        await rejects("recap replacement rollback") {
+            try await target.restoreLibrary(archive.body, mode: .replace, expectedRevision: before, verifyReopened: {
+                throw PhoneStoreError.recovery("forced rollback")
+            })
+        }
+        check(try await target.recaps().entries.first?.revision == changed.revision, "rollback preserves changes")
+        try await target.deleteRecap(changed)
+        check(try await target.recaps().entries.isEmpty, "delete and cascade")
+        var legacy = archive.body
+        legacy.recaps = nil
+        let old = try LibraryExport(format: LibraryExport.formatID, schemaVersion: 1, exportId: UUID(),
+                                    exportedAt: archive.exportedAt, appVersion: "0.1.0", counts: LibraryCounts(legacy),
+                                    body: legacy, bodySHA256: PayloadCodec.digest(PayloadCodec.encode(legacy)))
+        let v1 = try PayloadCodec.encode(old)
+        let prior = try await transfer.inspectImport(v1)
+        _ = try await transfer.restore(v1, mode: .replace, expectedStoreRevision: prior.storeRevision)
+        check(try await target.recaps().tests == [today, earlier].sorted(), "v1 history remains test-only")
+        var bad = saved
+        bad.observations[0].target = "unknown"
+        await rejects("dangling target") { try bad.validate(sessions: [today]) }
+    }
+}

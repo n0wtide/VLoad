@@ -42,6 +42,7 @@ private struct TrainingList: View {
                     Spacer()
                     filters
                 }
+                RecapLinks(store: sync.environment.store)
                 if let missing = sync.stats?.missingRatings, missing > 0 || filtered {
                     HStack {
                         if missing > 0 {

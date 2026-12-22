@@ -14,6 +14,10 @@ struct LibraryBody: Codable, Equatable {
     let archives: [ProblemArchive]
     let relaySeeds: [RelaySeed]
     let conflicts: [StoredConflict]
+    var recaps: RecapLibrary? = nil
+
+    // v1 predates personal use. Keep this property computed so its digest stays unchanged.
+    var recapData: RecapLibrary { recaps ?? RecapLibrary(tests: sessions.map(\.id).sorted()) }
 }
 
 struct LibraryCounts: Codable, Equatable {
@@ -22,6 +26,10 @@ struct LibraryCounts: Codable, Equatable {
     let attempts: Int
     let archives: Int
     let relaySeeds: Int
+    let recaps: Int?
+    let messages: Int?
+    let observations: Int?
+    let categories: Int?
 
     init(_ body: LibraryBody) {
         sessions = body.sessions.count
@@ -29,12 +37,16 @@ struct LibraryCounts: Codable, Equatable {
         attempts = body.sessions.reduce(0) { $0 + $1.payload.attempts.count }
         archives = body.archives.count
         relaySeeds = body.relaySeeds.count
+        recaps = body.recaps?.entries.count
+        messages = body.recaps?.entries.reduce(0) { $0 + $1.messages.count }
+        observations = body.recaps?.entries.reduce(0) { $0 + $1.observations.count }
+        categories = body.recaps?.categories.count
     }
 }
 
 struct LibraryExport: Codable {
     static let formatID = "com.ming9od.vload.backup"
-    static let supportedVersion = 1
+    static let supportedVersion = 2
 
     let format: String
     let schemaVersion: Int

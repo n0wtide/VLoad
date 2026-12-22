@@ -2,20 +2,39 @@
 import Foundation
 
 enum SQLiteMigrations {
-    static let version = 1
+    static let version = 2
 
     static func apply(to database: SQLiteDatabase) throws {
         let current = try database.query("PRAGMA user_version").first?["user_version"].int ?? -1
         switch current {
-        case 0:
+        case 0, 1:
             try database.transaction {
-                try database.executeScript(schema)
-                try database.execute("PRAGMA user_version = 1")
+                if current == 0 { try database.executeScript(schema) }
+                try database.executeScript(recapSchema)
+                try database.execute("PRAGMA user_version = 2")
             }
         case Int64(version): break
         default: throw PhoneStoreError.recovery("Unsupported SQLite schema version")
         }
     }
+
+    private static let recapSchema = """
+        CREATE TABLE recaps (id TEXT PRIMARY KEY, record BLOB NOT NULL);
+        CREATE TABLE recap_messages (
+            recap_id TEXT REFERENCES recaps(id) ON DELETE CASCADE, ordinal INTEGER, record BLOB NOT NULL,
+            PRIMARY KEY(recap_id, ordinal)
+        );
+        CREATE TABLE recap_observations (
+            recap_id TEXT REFERENCES recaps(id) ON DELETE CASCADE, ordinal INTEGER, record BLOB NOT NULL,
+            PRIMARY KEY(recap_id, ordinal)
+        );
+        CREATE TABLE recap_categories (id TEXT PRIMARY KEY, record BLOB NOT NULL);
+        CREATE TABLE test_sessions (id TEXT PRIMARY KEY COLLATE NOCASE REFERENCES sessions(id));
+        CREATE TABLE recap_preparation (
+            session_id TEXT PRIMARY KEY COLLATE NOCASE REFERENCES sessions(id), state TEXT NOT NULL,
+            checklist BLOB, model TEXT
+        );
+        """
 
     private static let schema = """
         CREATE TABLE gyms (

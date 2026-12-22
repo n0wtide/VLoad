@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-22T04:57:33Z'
+updated_date: '2026-12-22T05:01:56Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-22T04:57:33.438Z'
+  content: '2026-12-22T05:01:56.906Z'
 labels:
   - phase-2
   - next
@@ -31,6 +31,17 @@ modified_files:
   - watch/iOSApp/Domain/PlanProtocol.swift
   - watch/iOSApp/PlanSettings.swift
   - watch/iOSApp/Services/PlanSession.swift
+  - watch/Tests/Phone/PhoneStoreTests.swift
+  - watch/iOSApp/ContentView.swift
+  - watch/iOSApp/Domain/LibraryTransferModels.swift
+  - watch/iOSApp/Services/LibraryTransferService.swift
+  - watch/iOSApp/SessionDetailScreen.swift
+  - watch/iOSApp/Storage/PhoneStore.swift
+  - watch/iOSApp/Storage/SQLiteMigrations.swift
+  - watch/Tests/Phone/RecapTests.swift
+  - watch/iOSApp/Domain/Recap.swift
+  - watch/iOSApp/RecapScreen.swift
+  - watch/iOSApp/Storage/PhoneStore+Recap.swift
 priority: high
 type: feature
 ordinal: 300
@@ -68,4 +79,6 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 2A 已加入订阅授权、账户模型选择、用量确认与固定文字测试。Windows 无 Swift/Xcode，WatchBridge 重签 iPhone、真实账号与用量尚未验证。保留 AC1，继续独立离线功能。
+
+2A CI 50976584979 已通过规则测试、订阅协议模拟、布局与 Release IPA 打包，未进行真机调用。2B 增加离线草稿、跨场补述、测试隔离与备份 v2，保留 v1 导入。
 <!-- SECTION:NOTES:END -->

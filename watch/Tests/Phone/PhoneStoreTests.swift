@@ -12,7 +12,7 @@ enum PhoneStoreTests {
         check(Set(tables).isSuperset(of: ["sessions", "session_summaries", "problem_refs", "attempt_refs", "gyms",
                                          "problem_archives", "relay_seeds", "backup_jobs", "watch_receipts",
                                          "migration_log", "conflicts", "store_meta"]), "DB-01 tables")
-        check(try db.query("PRAGMA user_version").first?["user_version"].int == 1, "DB-01 schema version")
+        check(try db.query("PRAGMA user_version").first?["user_version"].int == 2, "DB-01 schema version")
         check(try await store.gyms().count == 18, "DB-01 seeds")
         let reopen = try PhoneFixtures.store(root)
         let seeds = try await store.gyms()

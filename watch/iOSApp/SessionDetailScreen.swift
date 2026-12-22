@@ -69,6 +69,7 @@ struct SessionDetailScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ReviewSummary(document: document, overview: analysis.overview)
+                    RecapLinks(store: sync.environment.store, session: id)
                     BlockHeading("今日高光").padding(.top, 12)
                     highlights(analysis, reader: reader)
                     BlockHeading("色带战绩", "\(analysis.overview.distinctProblemCount) 条线路").padding(.top, 12)

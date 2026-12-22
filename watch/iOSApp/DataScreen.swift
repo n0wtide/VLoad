@@ -249,6 +249,9 @@ private struct RestoreScreen: View {
                     BlockHeading("备份内容")
                     MetricStrip(entries: [("\(counts.sessions)", "训练场次"), ("\(counts.gyms)", "岩馆"),
                                           ("\(preview.relayCount)", "待续线路"), ("\(counts.archives)", "归档线路")], size: 24)
+                    Text("复盘 \(counts.recaps ?? 0) 份 · 消息 \(counts.messages ?? 0) 条 · 观察 \(counts.observations ?? 0) 项 · 类别 \(counts.categories ?? 0) 个")
+                        .font(.footnote)
+                    if counts.recaps == nil { Text("旧版备份中的训练将标为测试场次。").font(.footnote) }
                         .phoneCard()
                     BlockHeading("合并预览")
                     VStack(spacing: 13) {
@@ -274,7 +277,7 @@ private struct RestoreScreen: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回") { dismiss() } } }
         }
         .disabled(busy).interactiveDismissDisabled(busy).tint(Ink.accent)
-        .confirmationDialog("将替换本机 \(preview.currentCounts.sessions) 场训练和 \(preview.currentCounts.gyms) 家岩馆。建议先导出整库。", isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog("将替换本机 \(preview.currentCounts.sessions) 场训练、\(preview.currentCounts.recaps ?? 0) 份复盘和 \(preview.currentCounts.gyms) 家岩馆。建议先导出整库。", isPresented: $confirming, titleVisibility: .visible) {
             Button("完整替换", role: .destructive) { restore() }
         }
     }

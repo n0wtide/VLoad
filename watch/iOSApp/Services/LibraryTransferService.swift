@@ -24,11 +24,12 @@ struct LibraryTransferService: LibraryTransferring {
     static func decode(_ data: Data) throws -> LibraryExport {
         struct Header: Decodable { let format: String; let schemaVersion: Int }
         let header = try PayloadCodec.decode(Header.self, from: data)
-        guard header.format == LibraryExport.formatID, header.schemaVersion == LibraryExport.supportedVersion else {
+        guard header.format == LibraryExport.formatID, [1, LibraryExport.supportedVersion].contains(header.schemaVersion) else {
             throw PhoneStoreError.invalid("不支持的备份格式或版本")
         }
         let archive = try PayloadCodec.decode(LibraryExport.self, from: data)
-        guard archive.counts == LibraryCounts(archive.body),
+        guard (archive.body.recaps == nil) == (header.schemaVersion == 1),
+              archive.counts == LibraryCounts(archive.body),
               try PayloadCodec.digest(PayloadCodec.encode(archive.body)) == archive.bodySHA256 else {
             throw PhoneStoreError.invalid("备份数量或 SHA-256 校验失败")
         }
@@ -37,6 +38,7 @@ struct LibraryTransferService: LibraryTransferring {
     }
 
     static func validate(_ body: LibraryBody) throws {
+        try body.recapData.validate(sessions: Set(body.sessions.map(\.id)))
         var gyms = Set<String>()
         var sessions = Set<String>()
         var attempts = Set<String>()
@@ -245,6 +247,25 @@ private struct LibraryMerge {
                 seeds[id] = remaining
             }
         }
+        var recapData = local.recapData
+        let accepted = Set(allSessions.map(\.id))
+        recapData.tests = Set(recapData.tests + incoming.recapData.tests).intersection(accepted).sorted()
+        for entry in incoming.recapData.entries {
+            let current = recapData.entries.first { $0.id == entry.id }
+            if current == entry { continue }
+            if current != nil || (try? entry.validate(sessions: accepted)) == nil {
+                try conflict("import-recap", entry.id.uuidString, entry)
+            } else {
+                recapData.entries.append(entry)
+            }
+        }
+        for category in incoming.recapData.categories where !recapData.categories.contains(category) {
+            if recapData.categories.contains(where: { $0.id == category.id || !$0.keys.isDisjoint(with: category.keys) }) {
+                try conflict("import-recap-category", category.id.uuidString, category)
+            } else {
+                recapData.categories.append(category)
+            }
+        }
         // Quarantine by incoming bytes as SQLite does, retaining the first reason.
         var fingerprints = Set<[String]>()
         let distinctConflicts = conflicts.filter {
@@ -255,7 +276,8 @@ private struct LibraryMerge {
         }
         body = LibraryBody(gyms: gyms.values.sorted { $0.record.id < $1.record.id }, sessions: allSessions,
                            archives: archives.values.sorted { $0.id < $1.id },
-                           relaySeeds: seeds.values.sorted { $0.line.id < $1.line.id }, conflicts: distinctConflicts)
+                           relaySeeds: seeds.values.sorted { $0.line.id < $1.line.id }, conflicts: distinctConflicts,
+                           recaps: recapData.sorted())
         self.added = added
         self.identical = identical
         self.updated = updated
@@ -344,6 +366,7 @@ extension PhoneStore {
             try candidate.bumpRevision()
             try candidate.setMeta("installation_id", installation)
             try candidate.setMeta("legacy_migrated", "1")
+            try candidate.setMeta("recap_baseline", "1")
             if let backupTarget { try candidate.reconcileBackup(backupTarget) }
         }
         try candidate.verifyIntegrity()
@@ -358,7 +381,8 @@ extension PhoneStore {
         candidate.close()
 
         var recoveryCopy: URL?
-        if !current.sessions.isEmpty || !current.archives.isEmpty || !current.relaySeeds.isEmpty ||
+        if !current.recapData.entries.isEmpty || !current.recapData.categories.isEmpty ||
+            !current.sessions.isEmpty || !current.archives.isEmpty || !current.relaySeeds.isEmpty ||
             !current.conflicts.isEmpty || current.gyms.contains(where: { $0.origin != "seed" }) {
             let backup = directory.appendingPathComponent("before-restore-\(id).json")
             let data = try PayloadCodec.encode(makeExport(current))
@@ -426,7 +450,8 @@ private extension LibraryBody {
             }
             return document
         }
-        return Self(gyms: gyms, sessions: normalized, archives: archives, relaySeeds: relaySeeds, conflicts: conflicts)
+        return Self(gyms: gyms, sessions: normalized, archives: archives, relaySeeds: relaySeeds,
+                    conflicts: conflicts, recaps: recapData.sorted())
     }
 
     func sorted() -> Self {
@@ -437,7 +462,7 @@ private extension LibraryBody {
              conflicts: conflicts.sorted {
                  [$0.kind, $0.entityID, PayloadCodec.digest($0.incoming)]
                      .lexicographicallyPrecedes([$1.kind, $1.entityID, PayloadCodec.digest($1.incoming)])
-             })
+             }, recaps: recapData.sorted())
     }
 }
 
@@ -449,7 +474,7 @@ private extension SQLiteDatabase {
                                       reason: row.text("reason"), incoming: bytes)
         }
         return try LibraryBody(gyms: storedGyms(), sessions: documents(), archives: archives(),
-                               relaySeeds: seeds(), conflicts: conflicts)
+                               relaySeeds: seeds(), conflicts: conflicts, recaps: recapLibrary())
     }
 
     func installMerge(_ body: LibraryBody, over current: LibraryBody) throws {
@@ -464,5 +489,6 @@ private extension SQLiteDatabase {
         for seed in current.relaySeeds where !retained.contains(seed.line.id.lowercased()) { try removeSeed(seed) }
         for seed in body.relaySeeds where oldSeeds[seed.line.id] != seed { try writeSeed(seed) }
         for conflict in body.conflicts { try quarantine(conflict) }
+        try installRecaps(body.recapData, over: current.recapData)
     }
 }

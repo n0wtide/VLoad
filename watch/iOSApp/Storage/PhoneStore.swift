@@ -16,6 +16,12 @@ actor PhoneStore: SessionRepository, GymRepository, WatchIngesting, SessionEditi
         let db = try SQLiteDatabase(url: databaseURL)
         try SQLiteMigrations.apply(to: db)
         try LegacyMigration.run(database: db, root: legacyRoot, seedGyms: seedGyms, now: clock())
+        if try db.meta("recap_baseline") == nil {
+            try db.transaction {
+                try db.execute("INSERT OR IGNORE INTO test_sessions SELECT id FROM sessions")
+                try db.setMeta("recap_baseline", "1")
+            }
+        }
         try db.refreshSummaries()
         try db.verifyIntegrity()
         try db.execute("UPDATE backup_jobs SET state = 'pending', lease_id = NULL WHERE lease_id IS NOT NULL")
