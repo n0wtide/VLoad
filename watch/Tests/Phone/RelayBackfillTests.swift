@@ -75,8 +75,10 @@ enum RelayBackfillTests {
                                 relaySeeds: original.relaySeeds, conflicts: [])
         let previous = try library("previous")
         _ = try await previous.restoreLibrary(stale, mode: .replace, expectedRevision: previous.revision())
+        var upgraded = stale
+        upgraded.recaps = RecapLibrary(tests: stale.sessions.map(\.id).sorted())
         check(try await previous.libraryStats().possibleRelayOverlaps == 1, "Flag legacy overlap for review")
-        check(try await previous.exportLibrary().body == stale, "Review is read-only")
+        check(try await previous.exportLibrary().body == upgraded, "Review only adds v1 test membership")
 
         let merged = try library("merge", seeded: true)
         for (store, body) in [(merged, incoming), (batch, original)] {

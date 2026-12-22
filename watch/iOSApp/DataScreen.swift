@@ -243,16 +243,17 @@ private struct RestoreScreen: View {
                         HStack {
                             Label("文件校验通过", systemImage: "checkmark.circle.fill").foregroundStyle(Ink.accent)
                             Spacer()
-                            Text("格式版本 \(LibraryExport.supportedVersion)").foregroundStyle(Ink.muted)
+                            Text("格式版本 \(counts.recaps == nil ? 1 : LibraryExport.supportedVersion)").foregroundStyle(Ink.muted)
                         }.font(.footnote)
                     }.phoneCard()
                     BlockHeading("备份内容")
-                    MetricStrip(entries: [("\(counts.sessions)", "训练场次"), ("\(counts.gyms)", "岩馆"),
-                                          ("\(preview.relayCount)", "待续线路"), ("\(counts.archives)", "归档线路")], size: 24)
-                    Text("复盘 \(counts.recaps ?? 0) 份 · 消息 \(counts.messages ?? 0) 条 · 观察 \(counts.observations ?? 0) 项 · 类别 \(counts.categories ?? 0) 个")
-                        .font(.footnote)
-                    if counts.recaps == nil { Text("旧版备份中的训练将标为测试场次。").font(.footnote) }
-                        .phoneCard()
+                    VStack(spacing: 12) {
+                        MetricStrip(entries: [("\(counts.sessions)", "训练场次"), ("\(counts.gyms)", "岩馆"),
+                                              ("\(preview.relayCount)", "待续线路"), ("\(counts.archives)", "归档线路")], size: 24)
+                        Text("复盘 \(counts.recaps ?? 0) 份 · 消息 \(counts.messages ?? 0) 条 · 观察 \(counts.observations ?? 0) 项 · 类别 \(counts.categories ?? 0) 个")
+                            .font(.footnote)
+                        if counts.recaps == nil { Text("旧版备份中的训练将标为测试场次。").font(.footnote) }
+                    }.phoneCard()
                     BlockHeading("合并预览")
                     VStack(spacing: 13) {
                         LabeledContent("新增训练", value: "\(preview.addedSessions)")
