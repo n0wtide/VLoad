@@ -27,7 +27,7 @@ struct SessionDetailScreen: View {
                 review(document, analysis)
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) {
-                            Button("编辑") { editing = document }.foregroundStyle(Ink.white)
+                            Button("编辑") { editing = document }.foregroundStyle(Ink.text)
                         }
                     }
                     .sheet(item: $correction) { event in
@@ -88,7 +88,7 @@ struct SessionDetailScreen: View {
                         Text("旧场次的直壁可能是默认值。").font(.caption).foregroundStyle(Ink.muted)
                     }
                     pending(analysis)
-                    if let error { Text(error).foregroundStyle(.orange) }
+                    if let error { Text(error).foregroundStyle(Ink.warning) }
                 }.padding(16)
             }
         }

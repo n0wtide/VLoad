@@ -85,7 +85,7 @@ struct RelayScreen: View {
     private func filter(_ title: String, _ id: String?) -> some View {
         Button { model.gymID = id } label: {
             Text(title).font(.subheadline.weight(.medium)).padding(.horizontal, 16).frame(height: 42)
-                .foregroundStyle(model.gymID == id ? Ink.canvas : Ink.secondary)
+                .foregroundStyle(model.gymID == id ? Ink.onAccent : Ink.secondary)
                 .background(model.gymID == id ? Ink.accent : Color.clear, in: Capsule())
         }
     }

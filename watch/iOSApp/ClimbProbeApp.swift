@@ -8,6 +8,7 @@ struct ClimbProbeApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = RecapNotifications.shared
     }
+    @AppStorage("phone.appearance") private var appearance = PhoneAppearance.system
     @State private var sync: iOSSyncCoordinator?
     @State private var recoveryError: String?
     @StateObject private var location = iOSLocationHelper()
@@ -29,7 +30,8 @@ struct ClimbProbeApp: App {
                     ProgressView("正在打开本机训练库")
                 }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.scheme)
+            .tint(Ink.accent)
             .task { if sync == nil && recoveryError == nil { await open() } }
         }
     }

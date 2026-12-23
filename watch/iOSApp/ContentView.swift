@@ -69,7 +69,7 @@ private struct TrainingList: View {
                     }
                     if library.query.missingNotesOnly { Text("仅看无备注场次").font(.footnote).foregroundStyle(Ink.secondary) }
                 }
-                if let error = library.error ?? sync.error { Text(error).font(.footnote).foregroundStyle(.orange) }
+                if let error = library.error ?? sync.error { Text(error).font(.footnote).foregroundStyle(Ink.warning) }
                 if !sync.migrationIssues.isEmpty {
                     DisclosureGroup("旧数据迁移有 \(sync.migrationIssues.count) 项待核对") {
                         ForEach(sync.migrationIssues, id: \.self) { Text($0).font(.footnote) }

@@ -6,8 +6,8 @@ struct RecapQuestionRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(number)").monospacedDigit().fontWeight(.semibold).foregroundStyle(Ink.accent)
-            Text(question).fixedSize(horizontal: false, vertical: true)
+            Text(String(format: "%02d", number)).font(Ink.number(15, .medium)).frame(width: 30, alignment: .leading).foregroundStyle(Ink.accent)
+            Text(question).font(.body.weight(.medium)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -98,7 +98,7 @@ struct ReviewSummary: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.footnote).foregroundStyle(Ink.muted)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(Ink.number(accent ? 16 : 20)).foregroundStyle(accent ? Ink.accent : Ink.white)
+                Text(value).font(Ink.number(accent ? 16 : 20)).foregroundStyle(accent ? Ink.accent : Ink.text)
                 if !unit.isEmpty { Text(unit).font(.caption).foregroundStyle(Ink.secondary) }
             }.lineLimit(1).minimumScaleFactor(0.65)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -133,7 +133,7 @@ private struct Segments: View {
 struct GradePanel: View {
     let rows: [GradeBandStats]
     @Binding var selected: String?
-    private let colors = [Ink.accent, Ink.secondary, Color(vloadHex: "#646D7A")]
+    private let colors = [Ink.accent, Ink.repeatSend, Ink.unfinished]
 
     private func counts(_ row: GradeBandStats) -> [Int] {
         [row.flashCount, row.otherSentCount, row.unfinishedCount]
@@ -253,7 +253,7 @@ struct TimelineRow: View {
                 Text(event.band?.colorName ?? "未知")
                 Text(event.angle.chineseLabel).foregroundStyle(Ink.secondary)
                 Spacer(minLength: 1)
-                Text(result).foregroundStyle(event.badges.contains(.flash) ? Ink.accent : Ink.white)
+                Text(result).foregroundStyle(event.badges.contains(.flash) ? Ink.accent : Ink.text)
                 Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Ink.muted)
             }.lineLimit(1).minimumScaleFactor(0.68).font(.subheadline).frame(minHeight: 26)
             HStack(spacing: 8) {

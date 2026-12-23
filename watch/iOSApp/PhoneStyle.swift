@@ -1,14 +1,55 @@
 import SwiftUI
 
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
+
+enum PhoneAppearance: String, CaseIterable {
+    case system = "跟随系统", light = "浅色", dark = "深色"
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
 enum Ink {
-    static let canvas = Color(vloadHex: "#0B0C0E")
-    static let panel = Color(vloadHex: "#14161A")
-    static let edge = Color(vloadHex: "#292C34")
-    static let control = Color(vloadHex: "#272A30")
-    static let white = Color(vloadHex: "#F4F5F7")
-    static let secondary = Color(vloadHex: "#B8BFCA")
-    static let muted = Color(vloadHex: "#999FAD")
-    static let accent = Color(vloadHex: "#CAF56B")
+    // Resolve at display time so system changes apply to open sheets and tab bars too.
+    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        #if os(iOS)
+        return Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+        #else
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+        #endif
+    }
+
+    static let canvas = pair(0xF5F5EF, 0x0B0C0E)
+    static let panel = pair(0xFFFFFF, 0x191B20)
+    static let edge = pair(0xDEE2D9, 0x2B2D33)
+    static let control = pair(0xE6EAE1, 0x292C32)
+    static let text = pair(0x172720, 0xF4F5F7)
+    static let secondary = pair(0x45574D, 0xB8BFCA)
+    static let muted = pair(0x59695F, 0x9DA5B3)
+    static let accent = pair(0x166044, 0xCAF56B)
+    static let onAccent = pair(0xFFFFFF, 0x101609)
+    static let answer = pair(0xE1EEDE, 0x23262B)
+    static let warning = pair(0x90420D, 0xFFB562)
+    static let danger = pair(0xAE2937, 0xFF828B)
+    static let repeatSend = pair(0x518DA0, 0xB8BFCA)
+    static let unfinished = pair(0xBA8450, 0x646D7A)
+    static let swatchEdge = pair(0x16281F, 0xFFFFFF)
 
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
@@ -25,26 +66,27 @@ extension View {
 
     func phonePage() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .foregroundStyle(Ink.white)
+            .foregroundStyle(Ink.text)
             .background(Ink.canvas.ignoresSafeArea())
     }
 
     func pill(active: Bool = false) -> some View {
-        font(.subheadline.weight(.medium)).foregroundStyle(active ? Ink.accent : Ink.white)
+        font(.subheadline.weight(.medium)).foregroundStyle(active ? Ink.accent : Ink.text)
             .padding(.horizontal, 16).frame(minHeight: 35)
             .background(active ? Ink.accent.opacity(0.12) : Ink.control, in: Capsule())
-            .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.5) : Ink.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.5) : Ink.text.opacity(0.08)))
     }
 }
 
 struct PhoneAction: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     var primary = true
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(primary ? Ink.canvas : Ink.white)
+            .foregroundStyle(primary ? Ink.onAccent : Ink.text)
             .background(primary ? Ink.accent : Ink.control, in: Capsule())
-            .opacity(configuration.isPressed ? 0.65 : 1)
+            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
     }
 }
 
@@ -101,7 +143,7 @@ struct BandDot: View {
 
     var body: some View {
         Circle().fill(band?.swatch ?? Ink.muted).frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(Ink.white.opacity(band?.code == "black" ? 0.5 : 0.08)))
+            .overlay(Circle().strokeBorder(Ink.swatchEdge.opacity(band?.code == "black" ? 0.45 : 0.22)))
             .accessibilityLabel(band?.shortTitle ?? "未知色标")
     }
 }
@@ -114,7 +156,7 @@ struct BandBadge: View {
             .foregroundStyle(Color(vloadHex: band.textColorHex))
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(band.swatch, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.white.opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.swatchEdge.opacity(0.2)))
     }
 }
 

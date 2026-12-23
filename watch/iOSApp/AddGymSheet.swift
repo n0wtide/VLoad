@@ -30,7 +30,7 @@ struct AddGymSheet: View {
                         .font(.footnote)
                 }
                 if let accuracy = location.accuracyText { Text(accuracy).font(.footnote.monospacedDigit()) }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Ink.danger) }
             }
             .navigationTitle("添加新馆")
             .toolbar {

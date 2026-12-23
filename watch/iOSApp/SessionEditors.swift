@@ -13,7 +13,7 @@ private struct EditPanel<Content: View>: View {
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.headline).foregroundStyle(Ink.white)
+                    Image(systemName: "xmark").font(.headline).foregroundStyle(Ink.text)
                         .frame(width: 42, height: 42).background(Ink.control, in: Circle())
                 }.accessibilityLabel("取消")
                 Spacer()
@@ -26,7 +26,7 @@ private struct EditPanel<Content: View>: View {
                         do { try await save(); dismiss() }
                         catch { failure = error.localizedDescription }
                     }
-                }.font(.subheadline.bold()).foregroundStyle(Ink.canvas).padding(.horizontal, 18)
+                }.font(.subheadline.bold()).foregroundStyle(Ink.onAccent).padding(.horizontal, 18)
                     .frame(height: 38).background(Ink.accent, in: Capsule())
             }.padding(.horizontal, 20).padding(.vertical, 14)
             Divider()
@@ -35,7 +35,7 @@ private struct EditPanel<Content: View>: View {
             }.scrollDismissesKeyboard(.interactively)
         }
         .disabled(saving).interactiveDismissDisabled(saving)
-        .background(Ink.panel.ignoresSafeArea()).foregroundStyle(Ink.white)
+        .background(Ink.panel.ignoresSafeArea()).foregroundStyle(Ink.text)
         .presentationDragIndicator(.visible).tint(Ink.accent)
         .alert("未能保存", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("知道了", role: .cancel) {}
@@ -59,7 +59,7 @@ private struct Choices<Value: Hashable>: View {
                         .lineLimit(1).minimumScaleFactor(0.68).frame(maxWidth: .infinity, minHeight: 37)
                         .foregroundStyle(active ? Ink.accent : Ink.secondary)
                         .background(active ? Ink.accent.opacity(0.1) : Ink.control, in: Capsule())
-                        .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.6) : Ink.white.opacity(0.08)))
+                        .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.6) : Ink.text.opacity(0.08)))
                 }.accessibilityAddTraits(active ? .isSelected : [])
             }
         }
@@ -94,7 +94,7 @@ struct PostClimbSheet: View {
                     let selected = model.srpe == value
                     Button { model.srpe = value } label: {
                         Text("\(value)").font(Ink.number(20)).frame(maxWidth: .infinity, minHeight: 48)
-                            .foregroundStyle(selected ? Ink.canvas : Ink.white)
+                            .foregroundStyle(selected ? Ink.onAccent : Ink.text)
                             .background(selected ? Ink.accent : Ink.control, in: Capsule())
                     }.accessibilityAddTraits(selected ? .isSelected : [])
                 }
@@ -144,7 +144,7 @@ struct PostClimbSheet: View {
         } label: {
             HStack {
                 Label(selected?.displayTitle ?? original.displayTitle, systemImage: "mappin.and.ellipse")
-                    .foregroundStyle(Ink.white)
+                    .foregroundStyle(Ink.text)
                 Spacer()
                 Text("更改  ›").foregroundStyle(Ink.accent)
             }.font(.subheadline)
@@ -217,9 +217,9 @@ struct CorrectionSheet: View {
                 fields
                 Divider()
                 Button("撤回这条记录", role: .destructive) { removing = true }
-                    .foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Ink.danger).frame(maxWidth: .infinity, minHeight: 44)
             }
-            if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
+            if let error { Text(error).font(.footnote).foregroundStyle(Ink.warning) }
         }
         .task {
             do { history = try await store.historicalTries(problemID: event.problemID) }
