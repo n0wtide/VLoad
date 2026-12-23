@@ -65,6 +65,18 @@ struct RecapReview: Decodable {
 extension Recap {
     var rounds: Int { messages.filter { $0.kind == .question }.count }
 
+    // The model's inference belongs only to the summary it immediately follows.
+    func inference(after summary: RecapMessage) -> RecapMessage? {
+        guard summary.kind == .summary, let index = messages.firstIndex(where: { $0.id == summary.id }),
+              messages.indices.contains(index + 1), messages[index + 1].kind == .inference else { return nil }
+        return messages[index + 1]
+    }
+
+    func spokenReply(_ message: RecapMessage) -> String {
+        guard let inference = inference(after: message) else { return message.text }
+        return message.text + "\n模型推测，" + inference.text
+    }
+
     func reviewPrompt(_ context: RecapContext, allowQuestion: Bool) throws -> String {
         var index = 0
         let dialogue = messages.compactMap { message -> [String: String]? in

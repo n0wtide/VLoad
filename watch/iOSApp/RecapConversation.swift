@@ -109,7 +109,7 @@ struct RecapConversation: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if message.kind == .summary { Text("建议短记").font(.caption).foregroundStyle(Ink.secondary) }
                     Text(message.text).font(message.kind == .question ? .title2.bold() : .body).lineSpacing(4)
-                    Button { speech.play(message.text, rate: rate) } label: {
+                    Button { speech.play(entry.spokenReply(message), rate: rate) } label: {
                         Image(systemName: "speaker.wave.2.fill").foregroundStyle(Ink.accent).frame(width: 44, height: 44)
                     }.accessibilityLabel("朗读")
                 }
@@ -194,9 +194,8 @@ struct RecapConversation: View {
                 editor.entry = draft
                 editor.persist()
                 editor.reviewing = draft.messages.last?.kind != .question
-                if automatic {
-                    let reply = draft.messages.dropFirst(snapshot.messages.count).map(\.text).joined(separator: "。")
-                    speech.play(reply, rate: rate)
+                if automatic, let reply = draft.messages.dropFirst(snapshot.messages.count).first {
+                    speech.play(draft.spokenReply(reply), rate: rate)
                 }
             } catch is PhoneStoreError {
                 status = "内容已变化，未覆盖当前草稿。"

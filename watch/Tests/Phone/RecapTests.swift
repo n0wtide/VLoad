@@ -185,6 +185,11 @@ enum RecapTests {
         let draft = try apply(output, one)
         check(draft.state == .draft && !draft.observations[0].confirmed, "model cannot confirm")
         check(draft.observations[0].target == context.ids[1] && draft.messages.last?.kind == .inference, "separate inference")
+        let summary = draft.messages[one.messages.count]
+        check(draft.spokenReply(summary) == "已恢复\n模型推测，可能和强度有关", "announce inference on playback")
+        check(draft.spokenReply(one.messages[entry.messages.count]) == "还有其他训练吗？", "play only the question")
+        let updated = try apply(#"{"summary":"今天感觉不错","items":[]}"#, draft)
+        check(updated.spokenReply(updated.messages[draft.messages.count]) == "今天感觉不错", "do not reuse old inference")
         check(draft.userMessages == entry.userMessages && draft.messages.last?.model == "stub", "model provenance")
         for invalid in [output.replacingOccurrences(of: "右肩", with: "左脚"),
                         output.replacingOccurrences(of: "target\":1", with: "target\":999"),

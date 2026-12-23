@@ -37,7 +37,7 @@ struct RecapConfirmation: View {
                     Text("短记").font(.headline)
                     Spacer()
                     if let summary {
-                        Button { speech.play(summary.text, rate: rate) } label: {
+                        Button { speech.play(entry.spokenReply(summary), rate: rate) } label: {
                             Image(systemName: "speaker.wave.2.fill").frame(width: 44, height: 44)
                         }.accessibilityLabel("朗读模型原回复")
                     }
@@ -58,8 +58,7 @@ struct RecapConfirmation: View {
                         .font(.subheadline).foregroundStyle(Ink.secondary)
                 }
             }
-            if let inference = entry.messages.last(where: { $0.kind == .inference }),
-               let summary, inference.created >= summary.created {
+            if let summary, let inference = entry.inference(after: summary) {
                 DisclosureGroup("模型推测") {
                     Text(inference.text).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 }.foregroundStyle(Ink.secondary)
