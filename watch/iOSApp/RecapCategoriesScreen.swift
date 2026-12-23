@@ -11,63 +11,151 @@ struct RecapCategoriesScreen: View {
     @State private var error: String?
     @State private var busy = false
 
+    @State private var merging: RecapCategory?
+    @State private var showingHidden = false
+
+    private var visible: [RecapCategory] {
+        library.categories.filter { !$0.hidden && library.count($0) > 0 }.sorted {
+            let a = library.count($0), b = library.count($1)
+            return a == b ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : a > b
+        }
+    }
+
     var body: some View {
-        List {
-            Section {
-                Text("同类备注在三个不同场次确认后自动成为正式类别。可展开核对原话，或把同义名称合并。").font(.subheadline)
-                if let error { Text(error).foregroundStyle(.orange) }
-                if let prior {
-                    Button("撤销上次操作") { change(undo: true) { $0.categories = prior } }
-                }
-            }
-            if library.categories.isEmpty { Text("还没有候选类别").foregroundStyle(.secondary) }
-            ForEach(library.categories) { category in
-                Section {
-                    DisclosureGroup {
-                        ForEach(library.supporting(category)) { item in
-                            VStack(alignment: .leading) {
-                                Text(sessions.first(where: { $0.id == item.session })?.label ?? "").font(.caption)
-                                Text(item.original)
-                                if !item.meaning.isEmpty { Text(item.meaning).font(.footnote).foregroundStyle(.secondary) }
-                            }
-                        }
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(category.name)
-                            Text("\(category.hidden ? "已撤销" : library.isEstablished(category) ? "正式类别" : "候选") · \(library.count(category)) 场")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let error { Text(error).foregroundStyle(Ink.warning) }
+                if visible.isEmpty { CategoryEmpty().padding(.top, 92) }
+                else {
+                    let formal = visible.filter(library.isEstablished)
+                    let candidates = visible.filter { !library.isEstablished($0) }
+                    rows(formal)
+                    if !candidates.isEmpty {
+                        Text("候选").font(.title3.bold()).padding(.top, formal.isEmpty ? 0 : 22)
+                        if visible.count == 1, let first = candidates.first {
+                            candidate(first)
+                        } else { rows(candidates) }
                     }
-                    Menu("管理类别") {
-                        Button("改名") { name = category.name; renaming = category }
-                        ForEach(library.categories.filter { $0.id != category.id && !$0.hidden }) { other in
-                            Button("合并到「\(other.name)」") { change { try $0.merge(category.id, into: other.id) } }
+                }
+                if library.categories.contains(where: \.hidden) {
+                    DisclosureGroup("已撤销", isExpanded: $showingHidden) {
+                        ForEach(library.categories.filter(\.hidden)) { category in
+                            HStack {
+                                Text(category.name)
+                                Spacer()
+                                Button("恢复") { toggle(category) }
+                            }.frame(minHeight: 48)
                         }
-                        Button(category.hidden ? "恢复类别" : "撤销类别") {
-                            change { data in
-                                if let i = data.categories.firstIndex(where: { $0.id == category.id }) {
-                                    data.categories[i].hidden.toggle()
-                                    data.categories[i].revision += 1
-                                }
-                            }
+                    }.foregroundStyle(Ink.secondary)
+                }
+            }.padding(24)
+        }
+        .disabled(busy).phonePage().navigationTitle("备注类别")
+        .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if let prior {
+                    Button { change(undo: true) { $0.categories = prior } } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }.accessibilityLabel("撤销上次操作").disabled(busy)
+                }
+                if !visible.isEmpty {
+                    Menu("编辑") {
+                        ForEach(visible) { category in
+                            Menu(category.name) { actions(category) }
                         }
                     }
                 }
             }
         }
-        .disabled(busy)
-        .navigationTitle("备注类别")
         .alert("修改类别名", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                presenting: renaming) { category in
             TextField("类别名称", text: $name)
             Button("保存") { change { try $0.rename(category.id, to: name) } }
             Button("取消", role: .cancel) {}
         }
+        .sheet(item: $merging) { source in
+            MergeCategory(source: source, choices: visible.filter { $0.id != source.id }, library: library) { target in
+                change { try $0.merge(source.id, into: target) }
+            }
+        }
         .task {
             do {
                 library = try await store.recaps()
                 sessions = try await store.recapSessions()
             } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ category: RecapCategory) -> some View {
+        Button("改名") { name = category.name; renaming = category }
+        if visible.count > 1 { Button("合并类别") { merging = category } }
+        Button("撤销类别", role: .destructive) { toggle(category) }
+    }
+
+    private func toggle(_ category: RecapCategory) {
+        change { updated in
+            guard let i = updated.categories.firstIndex(where: { $0.id == category.id }) else { return }
+            updated.categories[i].hidden.toggle()
+            updated.categories[i].revision += 1
+        }
+    }
+
+    private func rows(_ categories: [RecapCategory]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(categories) { category in
+                if category.id != categories.first?.id { Divider() }
+                NavigationLink {
+                    ScrollView {
+                        evidence(category).padding(24)
+                    }
+                    .phonePage().navigationTitle(category.name)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Text("\(library.count(category)) 场").font(.subheadline).foregroundStyle(Ink.muted)
+                        }
+                    }
+                } label: {
+                    CategoryRow(name: category.name, count: library.count(category))
+                }.buttonStyle(.plain).contextMenu { actions(category) }
+            }
+        }
+    }
+
+    private func candidate(_ category: RecapCategory) -> some View {
+        let count = library.count(category)
+        return VStack(spacing: 16) {
+            HStack {
+                Text(category.name).font(.title3.bold())
+                Spacer()
+                Text("还差 \(3 - count) 场").font(.footnote).foregroundStyle(Ink.secondary)
+                Menu { actions(category) } label: { Image(systemName: "ellipsis").frame(width: 36, height: 44) }
+            }
+            CategoryProgress(count: count)
+            evidence(category)
+        }.phoneCard()
+    }
+
+    private func evidence(_ category: RecapCategory) -> some View {
+        let items = library.supporting(category)
+        return LazyVStack(alignment: .leading, spacing: 16) {
+            ForEach(sessions.filter { session in items.contains { $0.session == session.id } }) { session in
+                let notes = items.filter { $0.session == session.id }
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(session.date.phoneDate("MM/dd")).font(Ink.number(14))
+                        Text(session.gym).font(.caption).lineLimit(2)
+                    }.frame(width: 66, alignment: .leading).foregroundStyle(Ink.secondary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(notes) { item in
+                            Text(item.original).lineSpacing(4).textSelection(.enabled)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.vertical, 6)
+                Divider().padding(.leading, 80)
+            }
         }
     }
 
@@ -85,5 +173,57 @@ struct RecapCategoriesScreen: View {
                 error = nil
             } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+private struct MergeCategory: View {
+    let source: RecapCategory
+    let choices: [RecapCategory]
+    let library: RecapLibrary
+    let merge: (UUID) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: UUID?
+
+    var body: some View {
+        let target = choices.first { $0.id == selection }
+        VStack(alignment: .leading, spacing: 24) {
+            HStack {
+                Text("合并类别").font(.title2.bold())
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                    .accessibilityLabel("取消")
+            }
+            SettingGroup {
+                HStack {
+                    Image(systemName: "circle").foregroundStyle(Ink.muted)
+                    Text(source.name)
+                    Spacer()
+                    Text("\(library.count(source)) 场").foregroundStyle(Ink.secondary)
+                }.frame(minHeight: 65)
+                Divider()
+                HStack {
+                    Image(systemName: "arrow.down").foregroundStyle(Ink.accent)
+                    Picker("合并到", selection: $selection) {
+                        Text("选择类别").tag(nil as UUID?)
+                        ForEach(choices) { Text($0.name).tag(Optional($0.id)) }
+                    }.labelsHidden()
+                    Spacer()
+                    if let target { Text("\(library.count(target)) 场").foregroundStyle(Ink.secondary) }
+                }.frame(minHeight: 65)
+            }
+            if let target {
+                let a = Set(library.supporting(source).map(\.session))
+                let b = Set(library.supporting(target).map(\.session))
+                HStack {
+                    Text("重合 \(a.intersection(b).count) 场").foregroundStyle(Ink.secondary)
+                    Spacer()
+                    Text("合并后 \(a.union(b).count) 场")
+                }
+            }
+            Spacer(minLength: 0)
+            Button(target.map { "合并到「\($0.name)」" } ?? "合并") {
+                if let target { dismiss(); merge(target.id) }
+            }.buttonStyle(PhoneAction()).disabled(target == nil)
+        }.padding(22).phonePage().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

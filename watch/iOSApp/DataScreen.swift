@@ -12,6 +12,8 @@ private struct RestoreFile: Identifiable {
 
 @MainActor
 struct DataScreen: View {
+    @AppStorage("phone.appearance") private var appearance = PhoneAppearance.system
+    @ObservedObject private var plan = PlanSession.shared
     @ObservedObject var sync: iOSSyncCoordinator
     @ObservedObject var location: iOSLocationHelper
     @ObservedObject var backup: BackupSettingsViewModel
@@ -27,31 +29,72 @@ struct DataScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("数据与备份").font(.largeTitle.bold()).padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    Text("我的").font(.largeTitle.bold())
+                    Spacer()
+                    Menu {
+                        Picker("外观", selection: $appearance) {
+                            ForEach(PhoneAppearance.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: {
+                        Image(systemName: "circle.lefthalf.filled").font(.title2)
+                            .foregroundStyle(Ink.text).frame(width: 44, height: 44)
+                    }.accessibilityLabel("外观").accessibilityValue(appearance.rawValue)
+                }
                 inventory
-                NavigationLink {
-                    PlanSettings()
-                } label: {
-                    Label("复盘与订阅", systemImage: "text.bubble").phoneCard()
+                SettingGroup {
+                    NavigationLink { PlanSettings() } label: {
+                        SettingRow(title: "复盘与订阅", icon: "text.bubble.fill",
+                                   value: plan.model.isEmpty ? nil : plan.model, emphasized: true)
+                    }
+                    Divider().padding(.leading, 37)
+                    NavigationLink { RecapCategoriesScreen(store: sync.environment.store) } label: {
+                        SettingRow(title: "备注类别", icon: "tag.fill", emphasized: true)
+                    }
                 }
-                NavigationLink {
-                    RecapCategoriesScreen(store: sync.environment.store)
-                } label: {
-                    Label("备注类别", systemImage: "tag").phoneCard()
+                SettingGroup {
+                    NavigationLink { GymDirectoryView(sync: sync, location: location) } label: {
+                        SettingRow(title: "岩馆管理", icon: "mappin.and.ellipse")
+                    }
+                    Divider().padding(.leading, 37)
+                    NavigationLink {
+                        backupPage
+                    } label: {
+                        SettingRow(title: "整库备份与恢复", icon: "folder", value: sync.stats?.verifiedAt?.phoneDate("MM/dd"))
+                    }
                 }
-                BlockHeading("整库备份与恢复", "JSON").padding(.top, 8)
-                files
-                VStack(spacing: 16) {
-                    watch
-                    Divider()
-                    windows
-                }.phoneCard()
-                permissions
-            }.padding(16)
+                SettingGroup {
+                    NavigationLink { toolPage("Apple Watch") { watch.phoneCard() } } label: {
+                        SettingRow(title: "Apple Watch", icon: "applewatch", value: sync.watchPaired ? "已配对" : "未配对")
+                    }
+                    Divider().padding(.leading, 37)
+                    NavigationLink {
+                        toolPage("Windows 备份") {
+                            VStack(spacing: 16) { windows }.phoneCard()
+                            if let status { Text(status).font(.footnote) }
+                        }.onAppear { address = backup.address; status = nil }
+                    } label: {
+                        SettingRow(title: "Windows 备份", icon: "desktopcomputer", value: backup.mode == .disabled ? "已关闭" : "已开启")
+                    }
+                    Divider().padding(.leading, 37)
+                    NavigationLink { toolPage("健康与定位") { permissions } } label: {
+                        SettingRow(title: "健康与定位", icon: "heart")
+                    }
+                }
+            }.buttonStyle(.plain).padding(20)
         }
         .phonePage().toolbar(.hidden, for: .navigationBar)
-        .onAppear { address = backup.address }
+    }
+
+    private func toolPage<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        ScrollView { VStack(spacing: 14) { content() }.padding(16) }
+            .phonePage().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
+    }
+
+    private var backupPage: some View {
+        toolPage("整库备份与恢复") { files }
         .fileExporter(isPresented: $exporting, document: exported, contentType: .json,
                       defaultFilename: "VLoad-Backup-" + Date().phoneDate("yyyyMMdd-HHmmss")) { result in
             guard let expected = exported?.data else { return }
@@ -83,27 +126,17 @@ struct DataScreen: View {
 
     private var inventory: some View {
         VStack(spacing: 16) {
-            NavigationLink {
-                GymDirectoryView(sync: sync, location: location)
-            } label: {
-                HStack {
-                    Text("本机训练库").font(.headline)
-                    Spacer()
-                    Text("岩馆管理  ›").font(.subheadline).foregroundStyle(Ink.secondary)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Divider()
             if let stats = sync.stats {
                 MetricStrip(entries: [("\(stats.sessions)", "场训练"), ("\(stats.records)", "条有效记录"), ("\(stats.gyms)", "家岩馆")])
                 if stats.possibleRelayOverlaps > 0 {
                     Text("有 \(stats.possibleRelayOverlaps) 条线路的旧累计可能与补传明细重复。已保留原数，请导出整库核对。")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(Ink.warning)
                 }
                 if stats.conflicts > 0 {
-                    Text("\(stats.conflicts) 项记录待核对，冲突证据随整库文件导出。").font(.footnote).foregroundStyle(.orange)
+                    Text("\(stats.conflicts) 项记录待核对，冲突证据随整库文件导出。").font(.footnote).foregroundStyle(Ink.warning)
                 }
             } else { ProgressView() }
-        }.phoneCard()
+        }.padding(.vertical, 10)
     }
 
     private var files: some View {
@@ -186,7 +219,6 @@ struct DataScreen: View {
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("健康与定位").font(.headline)
             Button("请求健康授权") {
                 guard HKHealthStore.isHealthDataAvailable() else { healthMessage = "设备不支持健康数据"; return }
                 let workout = HKObjectType.workoutType()
@@ -274,7 +306,7 @@ private struct RestoreScreen: View {
                     BlockHeading("恢复方式")
                     option(false, "合并到当前训练库", "保留本机数据")
                     option(true, "完整替换当前训练库", "覆盖本机数据")
-                    if let issue { Text(issue).foregroundStyle(.orange) }
+                    if let issue { Text(issue).foregroundStyle(Ink.warning) }
                     Button(busy ? "正在恢复…" : "确认恢复") {
                         if replace { confirming = true } else { restore() }
                     }.buttonStyle(PhoneAction())
