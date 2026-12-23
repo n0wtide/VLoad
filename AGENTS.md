@@ -5,7 +5,7 @@
 - **技术栈**：采集端 `SwiftUI + HealthKit + WatchConnectivity + CoreLocation`（Watch + Companion iOS）；本机后端与核对页 `TypeScript + Node.js 24 + Hono + node:sqlite + Zod + Vitest`（已启用）。
 
 ## 工程治理分工（不重复干活）
-- **GitHub CI**：自动化构建未签名 IPA、运行单测/类型检查。提交后每 5 分钟查看一次运行状态。
+- **GitHub CI**：自动化构建未签名 IPA、运行单测/类型检查。触发 CI 后每 150 秒查看一次运行状态，结束即停。
 - **`/neat`（neat-freak）**：按第 4 条开展交付收尾，核对顶层文档（`README`/`AGENTS.md`/specs）、运行态与会话残留。
 - **项目导航**：需要跨模块定位时运行 `node tools/project.mjs view`。已知文件直接读源码。地图是本地派生产物，不手写、不提交、不要求每次会话读取。
 

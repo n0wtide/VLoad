@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-23T08:35:25Z'
+updated_date: '2026-12-23T09:45:48Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-23T08:35:25.090Z'
+  content: '2026-12-23T09:45:48.319Z'
 labels:
   - phase-2
   - next
@@ -64,6 +64,13 @@ modified_files:
   - docs/plans/02-recap.md
   - docs/plans/02-device.md
   - watch/Tests/Phone/PlanTransportTests.swift
+  - watch/iOSApp/PhoneStyle.swift
+  - AGENTS.md
+  - watch/iOSApp/SessionEditors.swift
+  - watch/iOSApp/RecapComponents.swift
+  - watch/iOSApp/RecapConfirmation.swift
+  - watch/iOSApp/AddGymSheet.swift
+  - watch/iOSApp/RelayScreen.swift
 priority: high
 type: feature
 ordinal: 300
@@ -101,6 +108,8 @@ workflow_history:
 先做 2A，只以无个人信息的测试文字验证授权、用量和模型回复。按 docs/plans/02-recap.md 逐项记录证据。若直连受阻，记录原因并继续独立的离线部分，保留在线验收项。
 
 2A 与 2F 补测。用内存凭证和拦截请求模拟目录新增、换模型、重建客户端、模型下线和退出。验证实际请求模型，确认切换后重新核对用量，模型消失或退出后停止自动请求。只改测试和验收记录，不访问真实账号，不代替真机重签。
+
+依照 docs/plans/02-recap.md 的界面规格实现新版 iPhone 复盘与订阅、备注、五问和亮色主题。用两种外观的真实 SwiftUI 组件渲染检查排版，重跑 Release，保留真机验收。
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -133,4 +142,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 211e85a 已通过 https://github.com/n0wtide/VLoad/actions/runs/51020487304 ，本地已核对三个构建附件摘要、IPA 的 SHA-256 和双端程序。晚到场次与待定补述已通过隔离库回归。
 
 2026-12-23 补测 1ff3345 已通过 https://github.com/n0wtide/VLoad/actions/runs/51287039505 。拦截网络验证模型切换与推理参数、重建客户端后保留用量门槛、下线后不回退及退出后禁发。未访问真实账号。App 源码与 211e85a 相同，真机按 docs/plans/02-device.md 分开记录普通重开与覆盖重签。
+
+按 Figma 备用页搭建我的、订阅验证、备注管理、五问朗读和确认界面，默认跟随系统，持久化手动外观。加入两种主题与 320/393 点布局预览。
 <!-- SECTION:NOTES:END -->
