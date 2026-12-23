@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-23T08:29:00Z'
+updated_date: '2026-12-23T08:35:25Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-23T08:29:00.319Z'
+  content: '2026-12-23T08:35:25.090Z'
 labels:
   - phase-2
   - next
@@ -131,4 +131,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 真机验证期间复查 2B 至 2D。修复未关联手记选场时误填待定补述，训练晚到时就地刷新场次，关联手记后清理提醒。新增连续补传、晚到清单和模糊归属测试。用量链接同步至官方当前页面。
 
 211e85a 已通过 https://github.com/n0wtide/VLoad/actions/runs/51020487304 ，本地已核对三个构建附件摘要、IPA 的 SHA-256 和双端程序。晚到场次与待定补述已通过隔离库回归。
+
+2026-12-23 补测 1ff3345 已通过 https://github.com/n0wtide/VLoad/actions/runs/51287039505 。拦截网络验证模型切换与推理参数、重建客户端后保留用量门槛、下线后不回退及退出后禁发。未访问真实账号。App 源码与 211e85a 相同，真机按 docs/plans/02-device.md 分开记录普通重开与覆盖重签。
 <!-- SECTION:NOTES:END -->
