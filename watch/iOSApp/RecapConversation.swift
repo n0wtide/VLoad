@@ -4,91 +4,175 @@ import SwiftUI
 struct RecapConversation: View {
     @ObservedObject var editor: RecapEditor
     @ObservedObject var speech: RecapSpeech
+    let guide: RecapMessage
     @ObservedObject private var plan = PlanSession.shared
     @AppStorage("recap.voice.rate") private var rate = 0.48
     @AppStorage("recap.voice.auto") private var automatic = false
     @State private var request: Task<Void, Never>?
-    @State private var context: RecapContext?
     @State private var extra: String?
     @State private var status = ""
+    @State private var expanded = false
+    @State private var pendingConsent = false
+    @State private var askAfterConsent = false
+    @State private var consented = false
+    @FocusState private var typing: Bool
 
     private var entry: Recap { editor.entry }
-    private var replies: [RecapMessage] {
-        entry.messages.filter { [.question, .summary, .inference].contains($0.kind) }
+    private var hasText: Bool {
+        !entry.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !entry.userMessages.isEmpty
+    }
+    private var personal: Bool {
+        !entry.testOnly && editor.sessions.contains { $0.id == entry.session && !$0.test }
+    }
+    private var online: Bool { personal && plan.ready }
+    private var canAsk: Bool { entry.rounds < 2 }
+    private var earlier: [RecapSession] {
+        let available = editor.sessions.filter { !$0.test }
+        guard let i = available.firstIndex(where: { $0.id == entry.session }) else { return [] }
+        return Array(available.dropFirst(i + 4))
     }
 
     var body: some View {
-        if let facts = context?.sessions.first?.facts {
-            Section("本场记录 · 由手机核对") {
-                Text(facts.joined(separator: " · ")).font(.subheadline)
+        VStack(alignment: .leading, spacing: 20) {
+            if entry.userMessages.isEmpty {
+                if entry.session == nil {
+                    Text("手记").font(.largeTitle.bold())
+                } else {
+                    questions
+                }
+            } else {
+                DisclosureGroup("回看五问", isExpanded: $expanded) { questions }
+                dialogue
             }
-        }
-        if !replies.isEmpty {
-            Section("模型回复 · 保存前请核对") {
-                ForEach(replies) { reply in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(title(reply)).font(.caption).foregroundStyle(.secondary)
-                        Text(reply.text)
-                        Button("朗读") { speech.play(reply.text, rate: rate) }.buttonStyle(.borderless)
-                    }
+            if !status.isEmpty { Text(status).font(.callout).foregroundStyle(Ink.warning) }
+            if request != nil {
+                HStack {
+                    ProgressView("整理中")
+                    Spacer()
+                    Button("取消") { request?.cancel() }
+                }
+            }
+            composer
+            if online && !earlier.isEmpty {
+                Picker("附加更早场次", selection: $extra) {
+                    Text("不附加").tag(nil as String?)
+                    ForEach(earlier) { Text($0.label).tag(Optional($0.id)) }
+                }.pickerStyle(.menu).font(.footnote)
+            }
+            if personal && !plan.ready {
+                NavigationLink { PlanSettings() } label: {
+                    SettingRow(title: "复盘与订阅", icon: "text.bubble")
                 }
             }
         }
-        Section {
-            if request != nil {
-                ProgressView("正在整理…")
-                Button("取消") { request?.cancel() }
-            } else if entry.state == .confirmed {
-                Text("已保存。修改原话或补述后请重新确认。")
-            } else if let context, plan.ready {
-                controls(context)
-            } else if !entry.testOnly && entry.session != nil && context != nil {
-                NavigationLink("登录并验证订阅后可补问") { PlanSettings() }
-            } else {
-                Text("可直接保存文字。仅已关联的个人训练可在线整理。")
-            }
-            if !status.isEmpty { Text(status).font(.footnote) }
-        } footer: {
-            if plan.ready && context != nil && entry.state != .confirmed {
-                Text("点击发送会使用订阅额度，发送本次对话、本场及最近三场摘要、已确认反馈、恢复情况和相关分类。可跳过，直接确认。")
+        .sheet(isPresented: $pendingConsent) {
+            RecapConsent(automatic: false) {
+                consented = true
+                submit(ask: askAfterConsent)
             }
         }
-        .task(id: entry.session) {
-            context = nil
+        .onChange(of: entry.session) { _ in
             extra = nil
-            if let id = entry.session, !entry.testOnly {
-                context = try? await editor.store.recapContext(id)
-            }
+            consented = false
+            request?.cancel()
         }
+        .onChange(of: plan.ready) { _ in consented = false }
         .onDisappear { request?.cancel() }
     }
 
-    private func controls(_ context: RecapContext) -> some View {
-        Group {
-            let older = editor.sessions.filter { !$0.test && !context.ids.contains($0.id) &&
-                $0.date < (editor.sessions.first { $0.id == entry.session }?.date ?? Date.distantPast) }
-            if !older.isEmpty {
-                Picker("另附更早的一场摘要", selection: $extra) {
-                    Text("不附加").tag(nil as String?)
-                    ForEach(older) { Text($0.label).tag(Optional($0.id)) }
+    private var questions: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("训练复盘").font(.title.bold())
+                Spacer()
+                Button { speech.play(guide.text, rate: rate) } label: {
+                    Label("听五问", systemImage: "play.fill").font(.subheadline.bold())
+                        .padding(.horizontal, 16).frame(minHeight: 44).foregroundStyle(Ink.onAccent)
+                        .background(Ink.accent, in: Capsule())
                 }
             }
-            if entry.rounds < 2 {
-                Button(entry.rounds == 0 ? "发送回答，按需补问" : "再检查一次遗漏") {
-                    submit(ask: true)
-                }
-            }
-            Button(entry.rounds > 0 ? "结束补问，直接整理" : "发送并直接整理") { submit(ask: false) }
-        }.disabled(editor.saving || plan.busy || (entry.input.isEmpty && entry.userMessages.isEmpty))
+            RecapQuestions(questions: guide.text.components(separatedBy: .newlines))
+        }
     }
 
-    private func title(_ reply: RecapMessage) -> String {
-        let label = reply.kind == .question ? "补问" : reply.kind == .inference ? "推测 · 不作为事实" : "建议短记"
-        return label + " · " + (reply.model ?? "")
+    private var dialogue: some View {
+        ForEach(entry.messages) { message in
+            switch message.kind {
+            case .checklist, .inference: EmptyView()
+            case .user:
+                Button { editor.editingOriginals = true } label: {
+                    Text(message.text).lineSpacing(5).multilineTextAlignment(.leading)
+                        .padding(16).background(Ink.answer, in: RoundedRectangle(cornerRadius: 22))
+                        .padding(.leading, 36).frame(maxWidth: .infinity, alignment: .trailing)
+                }.buttonStyle(.plain).accessibilityHint("修改原话或添加补述")
+            case .question, .summary:
+                VStack(alignment: .leading, spacing: 8) {
+                    if message.kind == .summary { Text("建议短记").font(.caption).foregroundStyle(Ink.secondary) }
+                    Text(message.text).font(message.kind == .question ? .title2.bold() : .body).lineSpacing(4)
+                    Button { speech.play(message.text, rate: rate) } label: {
+                        Image(systemName: "speaker.wave.2.fill").foregroundStyle(Ink.accent).frame(width: 44, height: 44)
+                    }.accessibilityLabel("朗读")
+                }
+            }
+        }
+    }
+
+    private var composer: some View {
+        VStack(spacing: 10) {
+            VStack(spacing: 4) {
+                TextField(entry.userMessages.isEmpty ? "写下今天的感受…" : "补充回答…",
+                          text: editor.binding(\.input), axis: .vertical)
+                    .lineLimit(3...10).focused($typing)
+                HStack {
+                    Spacer()
+                    if online {
+                        Button { send(ask: canAsk) } label: {
+                            Image(systemName: "arrow.up").font(.headline.bold())
+                                .foregroundStyle(Ink.onAccent).frame(width: 44, height: 44)
+                                .background(Ink.accent, in: Circle())
+                        }.accessibilityLabel(canAsk ? "发送并按需补问" : "发送并直接整理")
+                            .disabled(!hasText || plan.busy || request != nil)
+                            .opacity(hasText && !plan.busy && request == nil ? 1 : 0.38)
+                    } else if !entry.input.isEmpty {
+                        Button("保留这段原文") { editor.edit { $0.keepInput() } }
+                            .font(.subheadline).frame(minHeight: 44)
+                    }
+                }
+            }.phoneCard()
+            if entry.session != nil {
+                HStack {
+                    Button(online ? "只存手记" : "核对手记") { reviewLocally() }
+                    Spacer()
+                    if online && canAsk {
+                        Button(entry.rounds > 0 ? "跳过，直接整理" : "直接整理") { send(ask: false) }
+                            .disabled(plan.busy)
+                    }
+                }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                    .disabled(!hasText || request != nil)
+            } else if !entry.userMessages.isEmpty {
+                Button("从原话添加补述") { editor.editingOriginals = true }
+                    .font(.subheadline).frame(minHeight: 44)
+            }
+        }
+    }
+
+    private func reviewLocally() {
+        typing = false
+        if !entry.input.isEmpty { editor.edit { $0.keepInput() } }
+        editor.reviewing = true
+    }
+
+    private func send(ask: Bool) {
+        typing = false
+        guard online else { return }
+        if !consented {
+            askAfterConsent = ask
+            pendingConsent = true
+        } else { submit(ask: ask) }
     }
 
     private func submit(ask: Bool) {
-        guard let id = entry.session, !editor.saving, !entry.testOnly, request == nil else { return }
+        guard let id = entry.session, online, !entry.testOnly, request == nil else { return }
         status = ""
         editor.edit { $0.keepInput() }
         let intended = entry.messages
@@ -109,6 +193,7 @@ struct RecapConversation: View {
                 let draft = try RecapReview.apply(output, to: snapshot, context: material, model: model, allowQuestion: ask)
                 editor.entry = draft
                 editor.persist()
+                editor.reviewing = draft.messages.last?.kind != .question
                 if automatic {
                     let reply = draft.messages.dropFirst(snapshot.messages.count).map(\.text).joined(separator: "。")
                     speech.play(reply, rate: rate)

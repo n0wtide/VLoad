@@ -12,38 +12,46 @@ struct RecapLinks: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             let entries = session.map { library.linked(to: $0) } ?? library.entries.filter { $0.session == nil }
-            let own = entries.filter { $0.session == session }
-            if let session, library.tests.contains(session) {
-                Text("测试场次 · 仅本地复盘").font(.caption).foregroundStyle(Ink.secondary)
-            }
-            if own.isEmpty || session == nil {
+            if session == nil || !entries.contains(where: { $0.session == session }) {
                 NavigationLink {
                     RecapScreen(store: store, entry: Recap(session: session))
                 } label: {
-                    Label(session == nil ? "先写手记，稍后关联训练" : "开始复盘", systemImage: "square.and.pencil")
+                    HStack {
+                        Label(session == nil ? "写手记" : "开始复盘", systemImage: "square.and.pencil")
+                            .foregroundStyle(Ink.accent).font(.headline)
+                        Spacer()
+                        if let session, library.tests.contains(session) {
+                            Text("测试场次").font(.footnote).foregroundStyle(Ink.muted)
+                        }
+                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
+                    }.frame(minHeight: 44).contentShape(Rectangle())
                 }
             }
             ForEach(entries) { entry in
                 NavigationLink {
                     RecapScreen(store: store, entry: entry)
                 } label: {
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 6) {
                         if entry.session != session {
-                            Text("跨场补述 · \(entry.created.phoneDate("MM/dd"))").font(.caption)
+                            Text("跨场补述 · \(entry.created.phoneDate("MM/dd"))").font(.caption).foregroundStyle(Ink.muted)
                             ForEach(entry.observations.filter { $0.confirmed && $0.target == session }) { item in
                                 Text(item.text).lineLimit(2)
                             }
                         } else {
-                            Text(entry.state == .confirmed ? "查看复盘" : "继续复盘 · \(entry.state.rawValue)")
+                            HStack {
+                                Text(entry.state == .confirmed ? "查看复盘" : "继续复盘").foregroundStyle(Ink.accent)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
+                            }
                             Text(entry.title).lineLimit(2).foregroundStyle(Ink.secondary)
                         }
-                    }.font(.subheadline)
+                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
             }
-            if let error { Text(error).foregroundStyle(.orange) }
-        }.phoneCard()
+            if let error { Text(error).foregroundStyle(Ink.warning) }
+        }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 8).phoneCard(0)
         .task {
             do { library = try await store.recaps() }
             catch { self.error = error.localizedDescription }
@@ -58,11 +66,14 @@ final class RecapEditor: ObservableObject {
     @Published var sessions = [RecapSession]()
     @Published var error: String?
     @Published var saving = false
+    @Published var reviewing: Bool
+    @Published var editingOriginals = false
     private var dirty = false
 
     init(store: PhoneStore, entry: Recap) {
         self.store = store
         self.entry = entry
+        reviewing = entry.state == .confirmed || entry.messages.last?.kind == .summary || entry.messages.last?.kind == .inference
     }
 
     func edit(_ change: (inout Recap) -> Void) {
@@ -72,12 +83,25 @@ final class RecapEditor: ObservableObject {
         persist()
     }
 
-    func persist() {
+    func binding<Value>(_ path: WritableKeyPath<Recap, Value>) -> Binding<Value> {
+        Binding(get: { self.entry[keyPath: path] }, set: { value in self.edit { $0[keyPath: path] = value } })
+    }
+
+    func sessionLabel(_ id: String?) -> String {
+        guard let id else { return "关联训练" }
+        guard let session = sessions.first(where: { $0.id == id }) else { return "选择场次" }
+        return session.date.phoneDate("MM/dd") + " · " + session.gym + (session.test ? " · 测试" : "")
+    }
+
+    private var afterSave: (() -> Void)?
+
+    func persist(completion: (() -> Void)? = nil) {
+        if let completion { afterSave = completion }
         dirty = true
         guard !saving else { return }
         saving = true
         Task {
-            defer { saving = false }
+            defer { saving = false; afterSave = nil }
             do {
                 while dirty {
                     dirty = false
@@ -90,6 +114,7 @@ final class RecapEditor: ObservableObject {
                     entry.testOnly = saved.testOnly
                 }
                 error = nil
+                afterSave?()
             } catch { self.error = error.localizedDescription }
         }
     }
@@ -113,167 +138,157 @@ final class RecapEditor: ObservableObject {
 @MainActor
 struct RecapScreen: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject var editor: RecapEditor
-    @StateObject var speech = RecapSpeech()
-    @AppStorage("recap.voice.rate") var rate = 0.48
-    @AppStorage("recap.voice.auto") var automatic = false
+    @StateObject private var editor: RecapEditor
+    @StateObject private var speech = RecapSpeech()
+    @AppStorage("recap.voice.rate") private var rate = 0.48
+    @AppStorage("recap.voice.auto") private var automatic = false
     @State private var guide: RecapMessage?
     @State private var deleting = false
-    @FocusState private var typing: Bool
+    @State private var choosingSession = false
 
     init(store: PhoneStore, entry: Recap) {
         _editor = StateObject(wrappedValue: RecapEditor(store: store, entry: entry))
     }
 
+    private var entry: Recap { editor.entry }
+    private var sessionTitle: String { editor.sessionLabel(entry.session) }
+
     var body: some View {
-        Form {
-            Section {
-                sessionPicker("发起场次", selected: Binding(get: { editor.entry.session }, set: { id in
-                    editor.edit { $0.assignSession(id) }
-                }))
-                if editor.entry.testOnly { Text("测试记录 · 不用于定制或类别统计").font(.caption) }
-            } footer: {
-                Text(editor.saving ? "正在保存…" : editor.entry.revision == 0 ? "输入后自动保存到本机" :
-                        "\(editor.entry.state.rawValue) · \(editor.entry.created.phoneDate("MM/dd HH:mm"))")
-            }
-            if let guide { GuidePanel(message: guide, speech: speech) }
-            answers
-            RecapConversation(editor: editor, speech: speech)
-            observations
-            actions
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let error = editor.error {
+                    Text(error).foregroundStyle(Ink.warning)
+                    Button("重试保存") { editor.persist() }
+                }
+                if editor.reviewing {
+                    RecapConfirmation(editor: editor, speech: speech) {
+                        editor.entry.confirm()
+                        editor.persist { dismiss() }
+                    }
+                } else if let guide {
+                    RecapConversation(editor: editor, speech: speech, guide: guide)
+                } else if editor.error == nil { ProgressView() }
+            }.padding(20)
         }
-        .navigationTitle("训练复盘")
+        .phonePage().scrollDismissesKeyboard(.interactively)
+        .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .scrollDismissesKeyboard(.interactively)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Button { choosingSession = true } label: {
+                    HStack(spacing: 4) {
+                        Text(sessionTitle).font(.subheadline.weight(.medium)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.caption)
+                    }.foregroundStyle(Ink.text)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { options }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("收起") { typing = false; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                Button("收起") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
             }
         }
+        .sheet(isPresented: $choosingSession) { RecapSessionSheet(editor: editor) }
+        .sheet(isPresented: $editor.editingOriginals) { OriginalMessages(editor: editor) }
+        .sheet(isPresented: $speech.presenting) { RecapPlayer(speech: speech, title: sessionTitle) }
         .task { await editor.observeSessions() }
-        .task {
-            do {
-                guard guide == nil else { return }
-                var message = RecapMessage(kind: .checklist, text: RecapGuide.basic.joined(separator: "\n"))
-                if let id = editor.entry.session {
-                    message = try await editor.store.openGuide(id)
-                    RecapNotifications.shared.clear(id)
-                }
-                try Task.checkCancellation()
-                if let frozen = editor.entry.messages.first(where: { $0.kind == .checklist }) {
-                    message = frozen
-                } else {
-                    editor.entry.messages.insert(message, at: 0)
-                    if editor.entry.revision > 0 { editor.persist() }
-                }
-                guide = message
-                if automatic && editor.entry.state != .confirmed { speech.play(message.text, rate: rate) }
-            }
-            catch is CancellationError { return }
-            catch { editor.error = error.localizedDescription }
-        }
-        .onDisappear { speech.stop() }
+        .task { await openGuide() }
+        .onDisappear { if !speech.presenting { speech.stop() } }
         .confirmationDialog("删除这份手记及所有跨场补述？", isPresented: $deleting, titleVisibility: .visible) {
             Button("删除复盘", role: .destructive) {
                 Task {
-                    do { try await editor.store.deleteRecap(editor.entry); dismiss() }
+                    do { try await editor.store.deleteRecap(entry); dismiss() }
                     catch { editor.error = error.localizedDescription }
                 }
             }
         }
     }
 
-    private func sessionPicker(_ label: String, selected: Binding<String?>) -> some View {
-        Picker(label, selection: selected) {
-            Text("暂不关联").tag(nil as String?)
-            ForEach(editor.sessions) { Text($0.label).tag(Optional($0.id)) }
-        }
-    }
-
-    private var answers: some View {
-        Section("我的原话") {
-            ForEach(editor.entry.userMessages) { message in
-                TextField("原话", text: Binding(get: { message.text }, set: { text in
-                    editor.edit { entry in
-                        if let i = entry.messages.firstIndex(where: { $0.id == message.id }) { entry.messages[i].text = text }
-                    }
-                }), axis: .vertical)
-                Button("从这段原话添加补述") {
-                    editor.edit { entry in
-                        entry.observations.append(RecapObservation(text: message.text, source: message.id, target: entry.session))
-                    }
-                }
+    private var options: some View {
+        Menu {
+            if !entry.userMessages.isEmpty {
+                Button("查看与修改原话") { editor.editingOriginals = true }
             }
-            TextField("可以一次说完，也可以只写一句", text: Binding(get: { editor.entry.input }, set: { text in
-                editor.edit { $0.input = text }
-            }), axis: .vertical).lineLimit(4...12).focused($typing)
-            if !editor.entry.input.isEmpty {
-                Button("保留这段原文") { editor.edit { $0.keepInput() } }
+            if editor.reviewing {
+                Button("继续补充") { editor.reviewing = false }
             }
-            TextField("短记（可选）", text: Binding(get: { editor.entry.summary }, set: { text in
-                editor.edit { $0.summary = text }
-            }), axis: .vertical)
-        }
-    }
-
-    private func field<T>(_ item: RecapObservation, _ path: WritableKeyPath<RecapObservation, T>) -> Binding<T> {
-        Binding(get: { item[keyPath: path] }, set: { value in
-            editor.edit { entry in
-                guard let i = entry.observations.firstIndex(where: { $0.id == item.id }) else { return }
-                entry.observations[i][keyPath: path] = value
-            }
-        })
-    }
-
-    private var observations: some View {
-        ForEach(editor.entry.observations) { item in
-            Section(item.confirmed ? "已确认" : "待核对 · 未关联的补述保留为草稿") {
-                Picker("类别", selection: field(item, \.topic)) {
-                    ForEach(RecapObservation.topics, id: \.self) { Text($0) }
-                }
-                TextField("补述", text: field(item, \.text), axis: .vertical)
-                if let source = editor.entry.messages.first(where: { $0.id == item.source }) {
-                    Text("原话 · " + source.text).font(.footnote).foregroundStyle(.secondary)
-                }
-                sessionPicker("描述的场次", selected: field(item, \.target))
-                if item.topic == "恢复记录" || item.topic == "身体感受" {
-                    Picker("恢复", selection: field(item, \.recovery)) {
-                        ForEach(RecapObservation.Recovery.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                }
-                if item.topic == "备注" {
-                    TextField("候选类别（可选）", text: field(item, \.candidate))
-                    TextField("类别含义", text: field(item, \.meaning), axis: .vertical)
-                }
-                Button("移除此项", role: .destructive) {
-                    editor.edit { $0.observations.removeAll { $0.id == item.id } }
-                }
-            }
-        }
-    }
-
-    private var actions: some View {
-        Section {
-            if let error = editor.error {
-                Text(error).foregroundStyle(.orange)
-                Button("重试保存") { editor.persist() }
-            }
-            Button("确认复盘") {
-                editor.entry.confirm()
-                editor.persist()
-            }.disabled(editor.entry.session == nil || (editor.entry.userMessages.isEmpty &&
-                editor.entry.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-            if editor.entry.state != .confirmed {
+            Button("关联训练") { choosingSession = true }
+            if entry.state != .confirmed {
                 Button("跳过，稍后继续") {
                     editor.entry.state = .skipped
-                    editor.persist()
+                    editor.persist { dismiss() }
                 }
             }
-            if editor.entry.revision > 0 {
+            if entry.revision > 0 {
                 Button("删除复盘", role: .destructive) { deleting = true }.disabled(editor.saving)
             }
-        }
+        } label: { Image(systemName: "ellipsis") }.accessibilityLabel("更多操作")
+    }
+
+    private func openGuide() async {
+        do {
+            guard guide == nil else { return }
+            var message = RecapMessage(kind: .checklist, text: RecapGuide.basic.joined(separator: "\n"))
+            if let id = entry.session {
+                message = try await editor.store.openGuide(id)
+                RecapNotifications.shared.clear(id)
+            }
+            try Task.checkCancellation()
+            if let frozen = entry.messages.first(where: { $0.kind == .checklist }) {
+                message = frozen
+            } else {
+                editor.entry.messages.insert(message, at: 0)
+                if entry.revision > 0 { editor.persist() }
+            }
+            guide = message
+            if automatic && !editor.reviewing && entry.session != nil && entry.userMessages.isEmpty && entry.input.isEmpty {
+                speech.play(message.text, rate: rate)
+            }
+        } catch is CancellationError { return }
+        catch { editor.error = error.localizedDescription }
+    }
+}
+
+@MainActor
+private struct RecapSessionSheet: View {
+    @ObservedObject var editor: RecapEditor
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: String?
+
+    var body: some View {
+        VStack(spacing: 18) {
+            HStack {
+                Text("关联训练").font(.title2.bold())
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                    .accessibilityLabel("取消")
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    row(nil)
+                    ForEach(editor.sessions) { session in Divider(); row(session) }
+                }
+            }
+            Button(selected == nil ? "暂不关联" : "关联本场") {
+                if editor.entry.session != selected { editor.edit { $0.assignSession(selected) } }
+                dismiss()
+            }.buttonStyle(PhoneAction())
+        }.padding(22).phonePage().presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible).onAppear { selected = editor.entry.session }
+    }
+
+    private func row(_ session: RecapSession?) -> some View {
+        Button { selected = session?.id } label: {
+            HStack(spacing: 14) {
+                if let session {
+                    Text(session.date.phoneDate("MM/dd")).font(Ink.number(14)).foregroundStyle(Ink.secondary)
+                    Text(session.gym + (session.test ? " · 测试" : "")).lineLimit(2)
+                    Spacer()
+                    Text(session.date.phoneDate("HH:mm")).font(Ink.number(13, .medium)).foregroundStyle(Ink.muted)
+                } else { Text("暂不关联"); Spacer() }
+                Image(systemName: selected == session?.id ? "largecircle.fill.circle" : "circle")
+            }.foregroundStyle(selected == session?.id ? Ink.accent : Ink.text)
+                .frame(minHeight: 60).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }

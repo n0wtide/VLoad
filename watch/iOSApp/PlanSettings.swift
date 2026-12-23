@@ -106,79 +106,255 @@ private final class LoginCallback: ObservableObject {
 struct PlanSettings: View {
     @StateObject private var callback = LoginCallback()
     @ObservedObject private var plan = PlanSession.shared
+    @State private var choosingModel = false
+    @State private var confirmAutomatic = false
+    @State private var usageChecked = false
+    @State private var showVerification = false
 
     var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
                 if plan.loggedIn {
-                    Text("ChatGPT 账号 \(plan.accountNumber) · 已授权订阅")
-                    Button("退出登录", role: .destructive) { plan.perform { try await plan.logout() } }
+                    if !plan.ready || showVerification { verification }
+                    else { connected }
                 } else {
-                    ForEach(Array(plan.registrations.enumerated()), id: \.element) { index, client in
-                        Button("继续使用账号 \(index + 1)") { login(client) }
-                    }
-                    Button("Continue with ChatGPT") { login(nil) }
-                        .buttonStyle(.borderedProminent)
+                    signIn
                 }
-            } footer: {
-                Text("个人项目验证。通过 Safari 登录，凭证只存在本机钥匙串。退出后可切换账号。")
-            }.disabled(plan.busy)
-            if plan.loggedIn {
-                Section {
-                    Link("在 ChatGPT 核对用量", destination: URL(string: "https://chatgpt.com/settings/usage")!)
-                    Toggle("已关闭超额使用 credits", isOn: Binding(get: { plan.confirmed }, set: { plan.settings(confirmed: $0) }))
-                } footer: {
-                    Text("只用个人订阅内额度。请在 ChatGPT 关闭应用超额使用 credits。建议将 VLoad 限额设为低于 100%，作为额外保护。本机无法读取该设置，变更后请重新核对。")
-                }.disabled(plan.busy)
-                Section {
-                    Picker("模型", selection: Binding(get: { plan.model }, set: { plan.settings(model: $0) })) {
-                        Text("请选择").tag("")
-                        if !plan.model.isEmpty && plan.models.isEmpty { Text(plan.model).tag(plan.model) }
-                        ForEach(plan.models) { Text($0.display_name).tag($0.slug) }
+                if plan.busy {
+                    HStack {
+                        ProgressView()
+                        Spacer()
+                        Button("取消") { plan.cancel() }
                     }
-                    Button("刷新可用模型") { plan.perform { try await plan.refresh() } }
-                    if plan.supportsMedium {
-                        Toggle("中等推理强度", isOn: Binding(get: { plan.medium }, set: { plan.settings(medium: $0) }))
-                    }
-                    Button("发送一句测试文字") { plan.perform { try await plan.probe() } }
-                        .disabled(!plan.confirmed || plan.model.isEmpty)
-                } footer: {
-                    Text("仅发送「请只回复『连接成功』。」切换模型后请重新测试。")
-                }.disabled(plan.busy)
-            }
-            if plan.busy {
-                HStack { ProgressView(); Spacer(); Button("取消") { plan.cancel() } }
-            }
-            if plan.tested {
-                Section {
-                    Toggle("已核对测试只使用订阅内额度", isOn: Binding(get: { plan.ready }, set: {
-                        plan.settings(usageChecked: $0)
-                    }))
-                } footer: {
-                    Text("请在 ChatGPT 用量页确认后再启用训练复盘。若用量来源不明确，请继续使用离线手记。")
-                }.disabled(plan.busy)
-            }
-            if plan.ready {
-                Section {
-                    Toggle("训练后自动定制五问", isOn: Binding(get: { plan.automatic }, set: { enabled in
-                        plan.settings(automatic: enabled)
-                        if enabled { RecapNotifications.shared.requestPermission() }
-                    }))
-                } footer: {
-                    Text("消耗订阅额度。发送本场和最近三场训练摘要、已确认反馈、待了解的恢复情况及分类名。清单就绪时通知。无网或拒绝通知仍可手动进入复盘。")
-                }.disabled(plan.busy)
-            }
-            if !plan.status.isEmpty { Text(plan.status) }
+                } else if !plan.status.isEmpty && (!plan.loggedIn || (plan.ready && !showVerification)) {
+                    Text(plan.status).font(.callout).textSelection(.enabled)
+                }
+                VoiceSettings().padding(.top, 14)
+            }.padding(20)
         }
-        .navigationTitle("复盘与订阅")
-        .sheet(item: $callback.browser, onDismiss: { callback.cancel() }) { $0 }
+        .phonePage().tint(Ink.accent)
+        .navigationTitle(plan.loggedIn && (!plan.ready || showVerification) ? "核对订阅用量" : "复盘与订阅")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if plan.loggedIn {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("刷新可用模型") { refresh() }
+                        if plan.ready {
+                            Button(showVerification ? "返回设置" : "重新核对用量") {
+                                showVerification.toggle()
+                                usageChecked = false
+                            }
+                        }
+                        Button("退出登录", role: .destructive) {
+                            showVerification = false
+                            plan.perform { try await plan.logout() }
+                        }
+                    } label: { Image(systemName: "ellipsis") }.disabled(plan.busy)
+                }
+            }
+        }
+        .sheet(item: $callback.browser, onDismiss: { callback.cancel() }) { browser in
+            browser.ignoresSafeArea()
+        }
+        .sheet(isPresented: $choosingModel) {
+            ModelSheet(plan: plan).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $confirmAutomatic) {
+            RecapConsent(automatic: true) {
+                plan.settings(automatic: true)
+                if plan.automatic { RecapNotifications.shared.requestPermission() }
+            }
+        }
+        .onChange(of: plan.model) { _ in usageChecked = false }
+        .onChange(of: plan.tested) { _ in usageChecked = false }
         .onAppear {
             plan.reload()
-            if plan.loggedIn && plan.models.isEmpty { plan.perform { try await plan.refresh() } }
+            if plan.loggedIn && plan.models.isEmpty { refresh() }
         }
     }
 
+    private var signIn: some View {
+        VStack(spacing: 14) {
+            ForEach(Array(plan.registrations.enumerated()), id: \.element) { index, client in
+                Button("继续使用账号 \(index + 1)") { login(client) }.buttonStyle(PhoneAction(primary: false))
+            }
+            Button { login(nil) } label: {
+                Text("Continue with ChatGPT").font(.headline)
+                    .foregroundStyle(Ink.canvas).frame(maxWidth: .infinity, minHeight: 54)
+                    .background(Ink.text, in: Capsule())
+            }
+            Text("仅使用 ChatGPT 订阅额度").font(.footnote).foregroundStyle(Ink.muted)
+        }.disabled(plan.busy)
+    }
+
+    private var modelButton: some View {
+        Button { choosingModel = true } label: {
+            SettingRow(title: "模型", value: plan.model.isEmpty ? "请选择" : plan.model)
+        }.buttonStyle(.plain)
+    }
+
+    private var usageLink: some View {
+        Link(destination: URL(string: "https://chatgpt.com/settings/usage")!) {
+            HStack {
+                Text("ChatGPT").font(.headline).foregroundStyle(Ink.text)
+                if plan.ready { Image(systemName: "checkmark.circle.fill").font(.footnote) }
+                Spacer()
+                Text(plan.ready ? "查看用量" : "用量设置").font(.subheadline)
+                Image(systemName: "arrow.up.right.square")
+            }.frame(minHeight: 58).contentShape(Rectangle())
+        }
+    }
+
+    private var connected: some View {
+        Group {
+            SettingGroup {
+                usageLink
+                Divider()
+                modelButton
+                if plan.supportsMedium {
+                    Divider()
+                    Toggle("中等推理强度", isOn: Binding(get: { plan.medium }, set: { plan.settings(medium: $0) }))
+                        .frame(minHeight: 58)
+                }
+            }
+            SettingGroup {
+                Toggle("训练后自动定制五问", isOn: Binding(get: { plan.automatic }, set: { value in
+                    if value { confirmAutomatic = true } else { plan.settings(automatic: false) }
+                })).frame(minHeight: 58)
+            }
+        }.disabled(plan.busy)
+    }
+
+    private var verification: some View {
+        Group {
+            SettingGroup {
+                usageLink
+                Divider()
+                check("已关闭超额使用 credits", selected: plan.confirmed) {
+                    plan.settings(confirmed: !plan.confirmed)
+                }
+            }
+            SettingGroup {
+                modelButton
+                Divider()
+                HStack {
+                    if plan.tested { Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.accent) }
+                    Button(plan.tested ? "重新测试" : "发送测试文字") {
+                        usageChecked = false
+                        plan.perform { try await plan.probe() }
+                    }.disabled(!plan.confirmed || plan.model.isEmpty)
+                    Spacer()
+                }.frame(minHeight: 58)
+                if !plan.tested {
+                    Text("仅发送「请只回复『连接成功』。」").font(.footnote)
+                        .foregroundStyle(Ink.muted).padding(.bottom, 16)
+                }
+            }
+            if !plan.busy && !plan.status.isEmpty {
+                Text(plan.status).font(.callout).textSelection(.enabled)
+            }
+            if plan.tested {
+                check("已核对测试只使用订阅内额度", selected: usageChecked) { usageChecked.toggle() }
+                Button("完成") {
+                    plan.settings(usageChecked: true)
+                    showVerification = false
+                    usageChecked = false
+                }.buttonStyle(PhoneAction()).disabled(!usageChecked)
+            }
+        }.disabled(plan.busy)
+    }
+
+    private func check(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(selected ? Ink.accent : Ink.muted)
+                Text(title).foregroundStyle(Ink.text).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }.frame(minHeight: 58).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityValue(selected ? "已确认" : "待确认")
+    }
+
+    private func refresh() {
+        plan.perform { _ = try await plan.refresh(); return "" }
+    }
+
     private func login(_ client: String?) {
-        plan.perform { try await plan.login(client: client, browser: callback.open) }
+        plan.perform { _ = try await plan.login(client: client, browser: callback.open); return "" }
+    }
+}
+
+@MainActor
+private struct ModelSheet: View {
+    @ObservedObject var plan: PlanSession
+    @State private var selection = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text("选择模型").font(.title2.bold())
+                Spacer()
+                Button {
+                    plan.perform { _ = try await plan.refresh(); return "" }
+                } label: { Image(systemName: "arrow.clockwise").frame(width: 44, height: 44) }
+                .accessibilityLabel("刷新可用模型")
+            }
+            if plan.busy { ProgressView() }
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(plan.models) { model in
+                        Button {
+                            selection = model.id
+                        } label: {
+                            HStack {
+                                Text(model.display_name).multilineTextAlignment(.leading)
+                                Spacer()
+                                if selection == model.id { Image(systemName: "checkmark") }
+                                else if model.id == plan.model { Text("当前").font(.footnote).foregroundStyle(Ink.muted) }
+                            }.frame(minHeight: 58).contentShape(Rectangle())
+                                .foregroundStyle(selection == model.id ? Ink.accent : Ink.text)
+                        }.buttonStyle(.plain)
+                        Divider()
+                    }
+                    if plan.models.isEmpty && !plan.busy {
+                        Text(plan.status.isEmpty ? "暂无可用模型" : plan.status).foregroundStyle(Ink.secondary)
+                    }
+                }
+            }
+            Button(plan.model.isEmpty ? "选择" : "切换并核对用量") {
+                if selection != plan.model { plan.settings(model: selection) }
+                dismiss()
+            }.buttonStyle(PhoneAction())
+                .disabled(plan.busy || !plan.models.contains { $0.id == selection } || plan.model == selection)
+        }
+        .padding(22).phonePage().onAppear { selection = plan.model }
+    }
+}
+
+struct RecapConsent: View {
+    let automatic: Bool
+    let accept: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text(automatic ? "开启自动定制五问？" : "发送给 ChatGPT？").font(.title2.bold())
+                    Spacer()
+                    Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                        .accessibilityLabel("取消")
+                }
+                Text(automatic ? "训练同步后，自动使用 ChatGPT 订阅额度生成五问。" : "使用订阅额度整理这份复盘。")
+                Text(automatic ? "发送本场和最近三场的训练摘要、已确认的反馈、恢复情况和备注类别名。" :
+                     "发送本次对话、本场和最近三场的摘要、选附的早期场次、已确认的反馈、恢复情况和类别名。")
+                    .foregroundStyle(Ink.secondary)
+                Button(automatic ? "允许并开启" : "发送") { dismiss(); accept() }
+                    .buttonStyle(PhoneAction()).padding(.top)
+            }.padding(22)
+        }.phonePage().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 }
