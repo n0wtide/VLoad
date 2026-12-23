@@ -6,13 +6,11 @@
 
 **[TASK-19 · 2A–2F](plans/02-recap.md) 真机验证中。** 2026-12-22 用户确认 iPhone 登录成功、模型列表正常，已收到完整测试回复。已核对 VLoad 订阅用量设置。下一步按[真机检查表](plans/02-device.md)验证模型切换、重启与重签，并用新场次走一遍训练复盘。本地 `codex/recap`，远端 `feat/recap`。未合并 main。换包前保留旧版整库导出，升级后导出的 v2 文件仅供新版使用。
 
-**新版待验证**　[b8bf174 双端构建](https://github.com/n0wtide/VLoad/actions/runs/51307213634)重排「我的」、订阅验证、备注类别、五问与确认页，新增跟随系统和手动外观。自动播放和手动重播均分段提示模型推测。此前 GitHub 未能分配 macOS 构建机。[备用构建 e7525d0](https://github.com/n0wtide/VLoad/actions/runs/51308841417)仅切换到标准 macOS 26，应用源码相同。等待双端测试、320 和 393 点浅深色预览及新 IPA 校验。
+**待签装版本**　[b8bf174 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51307213634)已通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。新版重排「我的」、订阅验证、备注类别、五问与确认页，可跟随系统或固定浅色、深色。已核对 320 和 393 点的浅深色 SwiftUI 组件预览，五问均可完整显示。自动播放与手动重播分段提示模型推测，实际听感和外观切换待真机验证。
 
-**上一份已验证的包**　[211e85a 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51020487304)通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。此版更新用量页链接，并修复手表晚到时关联手记会误填待定补述的问题。此包仍用旧界面。
+Windows 上的 `build/b8bf174/ClimbProbe-unsigned.ipa` 包含 iPhone 和 Watch 程序。已核对三个附件的摘要，签装前 IPA 的 SHA-256 与 CI 一致，为 `211f0326ca76bb839bd220b009cce9d3b8e9bcec2d31e1458f60ee35ff885091`。同目录的 `recap-layout.png` 为组件预览。此前真机测试使用的提交号、签名方式和完整复盘用时待核对。
 
-Windows 上的 `build/211e85a/ClimbProbe-unsigned.ipa` 包含 iPhone 和 Watch 程序，签装前 SHA-256 与 CI 一致，为 `7443d1362795dbc381ba0ee3ee5f199f5fb5bb9a379ea58f18f02bd2801bd4d1`。此前真机测试使用的提交号、签名方式和完整复盘用时待核对。
-
-**2A 补测**　[1ff3345 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51287039505)通过。与 `211e85a` 相比只改测试和任务卡，沿用上面的签装包。模拟目录新增和切换模型后，已核对请求中的模型及推理参数。重建客户端仍须完成新模型的用量确认，自动定制需另行开启。模型下线不会改用其他模型，退出后重开不再发送请求。
+**2A 补测**　[1ff3345 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51287039505)通过。相关测试已纳入当前构建。模拟目录新增和切换模型后，已核对请求中的模型及推理参数。重建客户端仍须完成新模型的用量确认，自动定制需另行开启。模型下线不会改用其他模型，退出后重开不再发送请求。
 
 | 范围 | 当前证据 | 待验证 |
 | --- | --- | --- |

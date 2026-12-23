@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-20T14:05:07Z'
-updated_date: '2026-12-23T09:45:48Z'
+updated_date: '2026-12-23T15:29:46Z'
 field_updated_at:
   status: '2026-12-22T04:53:28.092Z'
   assignee: '2026-12-22T04:53:28.092Z'
   labels: '2026-12-21T05:24:14.650Z'
-  content: '2026-12-23T09:45:48.319Z'
+  content: '2026-12-23T15:29:46.002Z'
 labels:
   - phase-2
   - next
@@ -144,4 +144,6 @@ CI 50977626407 暴露备份预览修饰符挂错与 v1 升级后测试样本标�
 2026-12-23 补测 1ff3345 已通过 https://github.com/n0wtide/VLoad/actions/runs/51287039505 。拦截网络验证模型切换与推理参数、重建客户端后保留用量门槛、下线后不回退及退出后禁发。未访问真实账号。App 源码与 211e85a 相同，真机按 docs/plans/02-device.md 分开记录普通重开与覆盖重签。
 
 按 Figma 备用页搭建我的、订阅验证、备注管理、五问朗读和确认界面，默认跟随系统，持久化手动外观。加入两种主题与 320/393 点布局预览。
+
+2026-12-23 新界面 b8bf174 双端 CI https://github.com/n0wtide/VLoad/actions/runs/51307213634 第三次运行通过。已核对三个附件 SHA-256、IPA 与构建日志一致及双端程序。已查看 320 和 393 点宽度的浅深色组件预览。自动与手动朗读的推测分段已有回归测试。签装、实际听感和外观持久化待真机核对。
 <!-- SECTION:NOTES:END -->
