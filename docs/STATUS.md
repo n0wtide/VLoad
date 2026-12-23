@@ -6,7 +6,9 @@
 
 **[TASK-19 · 2A–2F](plans/02-recap.md) 真机验证中。** 2026-12-22 用户确认 iPhone 登录成功、模型列表正常，已收到完整测试回复。已核对 VLoad 订阅用量设置。下一步按[真机检查表](plans/02-device.md)验证模型切换、重启与重签，并用新场次走一遍训练复盘。本地 `codex/recap`，远端 `feat/recap`。未合并 main。换包前保留旧版整库导出，升级后导出的 v2 文件仅供新版使用。
 
-**待签装版本**　[211e85a 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51020487304)通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。此版更新用量页链接，并修复手表晚到时关联手记会误填待定补述的问题。已核对 320 和 393 点宽度的五问预览与上一版一致。
+**新版待验证**　[b8bf174 双端构建](https://github.com/n0wtide/VLoad/actions/runs/51307213634)重排「我的」、订阅验证、备注类别、五问与确认页，新增跟随系统和手动外观。自动播放和手动重播均分段提示模型推测。此前 GitHub 未能分配 macOS 构建机。[备用构建 e7525d0](https://github.com/n0wtide/VLoad/actions/runs/51308841417)仅切换到标准 macOS 26，应用源码相同。等待双端测试、320 和 393 点浅深色预览及新 IPA 校验。
+
+**上一份已验证的包**　[211e85a 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51020487304)通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。此版更新用量页链接，并修复手表晚到时关联手记会误填待定补述的问题。此包仍用旧界面。
 
 Windows 上的 `build/211e85a/ClimbProbe-unsigned.ipa` 包含 iPhone 和 Watch 程序，签装前 SHA-256 与 CI 一致，为 `7443d1362795dbc381ba0ee3ee5f199f5fb5bb9a379ea58f18f02bd2801bd4d1`。此前真机测试使用的提交号、签名方式和完整复盘用时待核对。
 
