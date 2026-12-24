@@ -1,12 +1,20 @@
 # VLoad 项目状态
 
-更新于 2026-12-24。打开 `D:\Pi\watch-app`，续做 02 沿用本地 `codex/recap`，对应远端 `feat/recap`。02 尚未合并到 `main`。[开发路线图](ROADMAP.md)说明顺序和原因。
+更新于 2026-12-24。打开 `D:\Pi\watch-app`，本次 iPhone 改版在 `feat/ios-journal`，从 02 的 `codex/recap`（远端 `feat/recap`）分出。两个分支都未合并到 `main`。[开发路线图](ROADMAP.md)说明顺序和原因。
+
+## TASK-26 · iPhone 界面重构
+
+训练页首场可直接复盘或补评分，其余场次按月排列。点单场进入表现、时间轴和体能。待续页按岩馆筛选，可左滑归档。复盘输入和确认操作固定在底部。外观仍默认跟随系统，在「我的」切换。手表采集、手机数据结构和传输协议保持原样。
+
+**待签装版本**　[86f3c7e 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51598486871) 已通过手表规则、手机隔离库、模拟请求、布局渲染与 Release 打包。已核对本机 `build/86f3c7e/ClimbProbe-unsigned.ipa` 内的 iPhone 和 Watch 程序及配置。签装前 IPA 的 SHA-256 与 CI 一致，为 `87538972083f3cbec21d0af53e7872667bdfb199e96883688565079338ff3bbd`。
+
+本机 `build/86f3c7e/preview.html` 可切换浅色、深色和 320、393 点两种宽度。已核对三组 macOS SwiftUI 组件预览，使用隔离样本。[真机检查表](plans/02-device.md#界面和外观)中的键盘、导航跳转、系统字号、触控和朗读仍需在 iPhone 验证。
 
 ## 进行中 · 02 训练复盘
 
 **[TASK-19 · 2A–2F](plans/02-recap.md) 真机验证中。** 2B 离线手记、2E 类别计数已通过隔离库验收。2A、2C、2D、2F 仍需设备证据。按[真机检查表](plans/02-device.md)先导出并回读旧库，再覆盖签装。先核对登录和历史是否保留，再切换模型，用新场次完成一次复盘。
 
-**待签装版本**　[b8bf174 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51307213634)已通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。三个本地包 `79b7f01`、`211e85a`、`b8bf174` 都显示 `0.1.0 (1)`。签装时按提交号选目录，并在重签前核对摘要。
+**改版前的参考版本**　[b8bf174 双端 CI](https://github.com/n0wtide/VLoad/actions/runs/51307213634)已通过手表规则、手机隔离库与模拟请求、布局渲染及 Release 打包。三个本地包 `79b7f01`、`211e85a`、`b8bf174` 都显示 `0.1.0 (1)`。签装时按提交号选目录，并在重签前核对摘要。
 
 Windows 上的 `build/b8bf174/ClimbProbe-unsigned.ipa` 包含 iPhone 和 Watch 程序。已核对三个附件的摘要，签装前 IPA 的 SHA-256 与 CI 一致，为 `211f0326ca76bb839bd220b009cce9d3b8e9bcec2d31e1458f60ee35ff885091`。同目录的 `recap-layout.png` 为 SwiftUI 组件预览。
 
