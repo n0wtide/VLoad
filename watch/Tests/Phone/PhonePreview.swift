@@ -50,7 +50,7 @@ enum PhonePreview {
                 Label("写手记", systemImage: "square.and.pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.accent)
             }
             VStack(alignment: .leading, spacing: 14) {
-                SessionHeader(gym: item.gymSnapshot.displayTitle, start: item.startedAt, overview: item.overview)
+                SessionHeader(gym: item.gymSnapshot, start: item.startedAt, overview: item.overview)
                 Divider()
                 HStack {
                     Label("开始复盘", systemImage: "square.and.pencil").font(.headline).foregroundStyle(Ink.accent)

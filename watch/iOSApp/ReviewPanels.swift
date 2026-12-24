@@ -7,7 +7,7 @@ struct ReviewSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let start = VLoadDateCodec.date(document.payload.session.startedAt) {
-                SessionHeader(gym: document.gymSnapshot.displayTitle, start: start, overview: overview, detail: true)
+                SessionHeader(gym: document.gymSnapshot, start: start, overview: overview, detail: true)
             }
             Divider()
             let rate = overview.sendRate.map { String(format: "%.1f%%", $0 * 100) } ?? "—"
@@ -29,12 +29,20 @@ struct TrainingTimes: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            LabeledContent("总时长", value: SessionOverview.duration(overview.elapsedSec))
-            LabeledContent("暂停", value: SessionOverview.duration(overview.pauseSec))
-            LabeledContent("热身", value: SessionOverview.duration(overview.warmupSec))
-            LabeledContent("主训练", value: SessionOverview.duration(overview.mainTrainingSec))
-            LabeledContent("活动热量", value: overview.activeKcal.map { String(format: "%.0f kcal", $0) } ?? "—")
+            row("总时长", SessionOverview.duration(overview.elapsedSec))
+            row("暂停", SessionOverview.duration(overview.pauseSec))
+            row("热身", SessionOverview.duration(overview.warmupSec))
+            row("主训练", SessionOverview.duration(overview.mainTrainingSec))
+            row("活动热量", overview.activeKcal.map { String(format: "%.0f kcal", $0) } ?? "—")
         }.monospacedDigit().phoneCard()
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Ink.secondary)
+            Spacer()
+            Text(value)
+        }
     }
 }
 
@@ -49,19 +57,21 @@ struct GradePanel: View {
                 HStack(spacing: 0) {
                     Text("色带").frame(maxWidth: .infinity, alignment: .leading)
                     cells(["Flash", "多次", "未过", "均把"])
+                    Color.clear.frame(width: 16, height: 1)
                 }.font(.caption).foregroundStyle(Ink.secondary).padding(.bottom, 10)
             }
             ForEach(rows) { row in
                 let values = [String(row.flashCount), String(row.otherSentCount), String(row.unfinishedCount),
                               row.averageTriesPerProblem.map { String(format: "%.1f", $0) } ?? "—"]
                 Divider()
-                Button { selected = selected == row.band.code ? nil : row.band.code } label: {
+                Button { selected = row.band.code } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 0) {
                             BandDot(band: row.band, size: 11).padding(.trailing, 8)
                             Text(row.band.shortTitle).frame(maxWidth: .infinity, alignment: .leading)
                                 .multilineTextAlignment(.leading)
                             if !typeSize.isAccessibilitySize { cells(values) }
+                            RowChevron().frame(width: 16, alignment: .trailing)
                         }.font(.subheadline.monospacedDigit())
                         if typeSize.isAccessibilitySize { Text(description(values)).font(.footnote) }
                     }.padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
@@ -82,7 +92,7 @@ struct GradePanel: View {
     private func cells(_ values: [String]) -> some View {
         ForEach(values.indices, id: \.self) { index in
             Text(values[index]).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(width: index == 3 ? 43 : 41, alignment: .trailing)
+                .frame(width: index == 3 ? 41 : 39, alignment: .trailing)
         }
     }
 }
@@ -102,7 +112,12 @@ struct ProfilePanel: View {
                             .frame(minWidth: 54, alignment: .trailing)
                     }
                     if let rate = row.sendRate {
-                        ProgressView(value: rate).tint(Ink.accent).accessibilityHidden(true)
+                        GeometryReader { proxy in
+                            Capsule().fill(Ink.edge)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(Ink.accent).frame(width: proxy.size.width * CGFloat(rate))
+                                }
+                        }.frame(height: 5).accessibilityHidden(true)
                     }
                 }.accessibilityElement(children: .combine)
             }

@@ -41,7 +41,7 @@ enum Ink {
     static let edge = pair(0xDCE1DF, 0x384142)
     static let text = pair(0x192322, 0xF3F5F3)
     static let secondary = pair(0x4A5858, 0xC2CBC9)
-    static let muted = pair(0x626F6E, 0xA2AEAC)
+    static let muted = pair(0x5F6B69, 0xA2AEAC)
     static let accent = pair(0x11605D, 0x91D4CB)
     static let onAccent = pair(0xFFFFFF, 0x0D2B29)
     static let answer = pair(0xE6F1EE, 0x1C3231)
@@ -202,6 +202,7 @@ struct MetricStrip: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [(String, String)]
     var size: CGFloat = 26
+    var firstUnit: String = ""
 
     var body: some View {
         let stacked = typeSize.isAccessibilitySize
@@ -210,10 +211,13 @@ struct MetricStrip: View {
             ForEach(entries.indices, id: \.self) { index in
                 let entry = entries[index]
                 if stacked {
-                    LabeledContent(entry.1, value: entry.0)
+                    LabeledContent(entry.1, value: entry.0 + (index == 0 ? firstUnit : ""))
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.0).font(Ink.number(size)).lineLimit(1).minimumScaleFactor(0.62)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(entry.0).font(Ink.number(size))
+                            if index == 0 && !firstUnit.isEmpty { Text(firstUnit).font(.caption) }
+                        }.lineLimit(1).minimumScaleFactor(0.62)
                         Text(entry.1).font(.footnote).foregroundStyle(Ink.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
                 }
@@ -265,7 +269,7 @@ struct SendRing: View {
 }
 
 struct SessionHeader: View {
-    let gym: String
+    let gym: GymRecord
     let start: Date
     let overview: SessionOverview
     var detail = false
@@ -284,7 +288,12 @@ struct SessionHeader: View {
                 : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(gym).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(gym.name).font(.title2.weight(.semibold))
+                        if let branch = gym.branchName, !branch.isEmpty, !gym.name.contains(branch) {
+                            Text(branch).font(.subheadline).foregroundStyle(Ink.secondary)
+                        }
+                    }.fixedSize(horizontal: false, vertical: true)
                     if let band = overview.highestSentBand {
                         HStack(spacing: 6) {
                             BandDot(band: band, size: 10)
@@ -294,8 +303,11 @@ struct SessionHeader: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 SendRing(overview: overview)
             }
-            MetricStrip(entries: [(SessionOverview.duration(overview.activeSec), "有效时长"),
-                                  (overview.totalTries.display, "把数"), ("\(overview.flashCount)", "Flash")], size: 22)
+            let seconds = overview.activeSec
+            let duration = seconds.map { String($0 < 60 ? $0 : $0 / 60) } ?? "—"
+            MetricStrip(entries: [(duration, "有效时长"), (overview.totalTries.display, "把数"),
+                                  ("\(overview.flashCount)", "Flash")],
+                        size: 22, firstUnit: seconds.map { $0 < 60 ? "秒" : "分钟" } ?? "")
         }.multilineTextAlignment(.leading).contentShape(Rectangle())
     }
 }
@@ -335,13 +347,13 @@ struct JournalRow: View {
             }.frame(minWidth: 32)
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.gymSnapshot.displayTitle).font(.body.weight(.medium)).lineLimit(2)
-                Text([item.startedAt.phoneDate("HH:mm"), SessionOverview.duration(stats.activeSec),
-                      stats.totalTries.description].joined(separator: " · "))
+                Text([item.startedAt.phoneDate("HH:mm"), stats.activeSec.map { SessionOverview.duration($0) },
+                      stats.totalTries.description].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote.monospacedDigit()).foregroundStyle(Ink.secondary)
-                SessionStatus(item: item)
+                if item.hasNotes || item.backup != .disabled { SessionStatus(item: item) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 5) {
-                Text("\(stats.sentCount)/\(stats.distinctProblemCount)").font(Ink.number(18))
+                Text(stats.distinctProblemCount > 0 ? "\(stats.sentCount)/\(stats.distinctProblemCount)" : "—").font(Ink.number(18))
                     .accessibilityLabel("完攀 \(stats.sentCount) 条，共 \(stats.distinctProblemCount) 条")
                 Text(stats.srpe.map { "sRPE \($0)" } ?? "待评分")
                     .font(.caption).foregroundStyle(stats.srpe == nil ? Ink.accent : Ink.muted)

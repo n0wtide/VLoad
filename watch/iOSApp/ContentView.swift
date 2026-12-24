@@ -158,7 +158,7 @@ private struct TrainingList: View {
             NavigationLink {
                 SessionDetailScreen(sync: sync, id: item.id)
             } label: {
-                SessionHeader(gym: item.gymSnapshot.displayTitle, start: item.startedAt, overview: item.overview)
+                SessionHeader(gym: item.gymSnapshot, start: item.startedAt, overview: item.overview)
             }.buttonStyle(.plain)
             Divider()
             HStack {
