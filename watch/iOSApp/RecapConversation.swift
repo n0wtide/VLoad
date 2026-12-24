@@ -33,38 +33,43 @@ struct RecapConversation: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            if entry.userMessages.isEmpty {
-                if entry.session == nil {
-                    Text("手记").font(.largeTitle.bold())
-                } else {
-                    questions
-                }
-            } else {
-                DisclosureGroup("回看五问", isExpanded: $expanded) { questions }
-                dialogue
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if entry.userMessages.isEmpty {
+                        if entry.session == nil {
+                            Text("手记").pageTitle()
+                        } else {
+                            questions
+                        }
+                    } else {
+                        if entry.session != nil {
+                            DisclosureGroup("回看五问", isExpanded: $expanded) { questions.padding(.top, 12) }
+                        }
+                        dialogue
+                    }
+                    if personal && !plan.ready {
+                        NavigationLink { PlanSettings() } label: {
+                            SettingRow(title: "复盘与订阅", icon: "text.bubble")
+                        }.buttonStyle(.plain)
+                    }
+                    if online && !earlier.isEmpty {
+                        Picker("附加更早场次", selection: $extra) {
+                            Text("不附加").tag(nil as String?)
+                            ForEach(earlier) { Text($0.label).tag(Optional($0.id)) }
+                        }.pickerStyle(.menu).font(.subheadline)
+                    }
+                    if !status.isEmpty { Text(status).font(.callout).foregroundStyle(Ink.warning) }
+                    Color.clear.frame(height: 1).id("lastMessage")
+                }.padding(.horizontal, 20).padding(.top, 16)
             }
-            if !status.isEmpty { Text(status).font(.callout).foregroundStyle(Ink.warning) }
-            if request != nil {
-                HStack {
-                    ProgressView("整理中")
-                    Spacer()
-                    Button("取消") { request?.cancel() }
-                }
+            .onChange(of: entry.messages.last?.id) { _ in
+                if !entry.userMessages.isEmpty { reader.scrollTo("lastMessage", anchor: .bottom) }
             }
-            composer
-            if online && !earlier.isEmpty {
-                Picker("附加更早场次", selection: $extra) {
-                    Text("不附加").tag(nil as String?)
-                    ForEach(earlier) { Text($0.label).tag(Optional($0.id)) }
-                }.pickerStyle(.menu).font(.footnote)
-            }
-            if personal && !plan.ready {
-                NavigationLink { PlanSettings() } label: {
-                    SettingRow(title: "复盘与订阅", icon: "text.bubble")
-                }
-            }
+            .onChange(of: status) { _ in reader.scrollTo("lastMessage", anchor: .bottom) }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .onAppear { if entry.session == nil && entry.input.isEmpty && entry.userMessages.isEmpty { typing = true } }
         .sheet(isPresented: $pendingConsent) {
             RecapConsent(automatic: false) {
                 consented = true
@@ -81,14 +86,12 @@ struct RecapConversation: View {
     }
 
     private var questions: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 22) {
             HStack {
                 Text("训练复盘").font(.title.bold())
                 Spacer()
                 Button { speech.play(guide.text, rate: rate) } label: {
-                    Label("听五问", systemImage: "play.fill").font(.subheadline.bold())
-                        .padding(.horizontal, 16).frame(minHeight: 44).foregroundStyle(Ink.onAccent)
-                        .background(Ink.accent, in: Capsule())
+                    Label("听五问", systemImage: "play.fill").pill(active: true)
                 }
             }
             RecapQuestions(questions: guide.text.components(separatedBy: .newlines))
@@ -101,9 +104,7 @@ struct RecapConversation: View {
             case .checklist, .inference: EmptyView()
             case .user:
                 Button { editor.editingOriginals = true } label: {
-                    Text(message.text).lineSpacing(5).multilineTextAlignment(.leading)
-                        .padding(16).background(Ink.answer, in: RoundedRectangle(cornerRadius: 22))
-                        .padding(.leading, 36).frame(maxWidth: .infinity, alignment: .trailing)
+                    RecapAnswer(text: message.text)
                 }.buttonStyle(.plain).accessibilityHint("修改原话或添加补述")
             case .question, .summary:
                 VStack(alignment: .leading, spacing: 8) {
@@ -118,42 +119,49 @@ struct RecapConversation: View {
     }
 
     private var composer: some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 4) {
+        VStack(spacing: 4) {
+            if request != nil {
+                HStack {
+                    ProgressView("整理中")
+                    Spacer()
+                    Button("取消") { request?.cancel() }.frame(minHeight: 44)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 10) {
                 TextField(entry.userMessages.isEmpty ? "写下今天的感受…" : "补充回答…",
                           text: editor.binding(\.input), axis: .vertical)
-                    .lineLimit(3...10).focused($typing)
-                HStack {
-                    Spacer()
-                    if online {
-                        Button { send(ask: canAsk) } label: {
-                            Image(systemName: "arrow.up").font(.headline.bold())
-                                .foregroundStyle(Ink.onAccent).frame(width: 44, height: 44)
-                                .background(Ink.accent, in: Circle())
-                        }.accessibilityLabel(canAsk ? "发送并按需补问" : "发送并直接整理")
-                            .disabled(!hasText || plan.busy || request != nil)
-                            .opacity(hasText && !plan.busy && request == nil ? 1 : 0.38)
-                    } else if !entry.input.isEmpty {
-                        Button("保留这段原文") { editor.edit { $0.keepInput() } }
-                            .font(.subheadline).frame(minHeight: 44)
-                    }
+                    .lineLimit(1...5).focused($typing).padding(.vertical, 11).padding(.leading, 8)
+                if online {
+                    Button { send(ask: canAsk) } label: {
+                        Image(systemName: "arrow.up").font(.headline.bold())
+                            .foregroundStyle(Ink.onAccent).frame(width: 44, height: 44)
+                            .background(Ink.accent, in: Circle())
+                    }.accessibilityLabel(canAsk ? "发送并按需补问" : "发送并直接整理")
+                        .disabled(!hasText || plan.busy || request != nil)
+                        .opacity(hasText && !plan.busy && request == nil ? 1 : 0.38)
+                } else if !entry.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("保留原文") { editor.edit { $0.keepInput() } }
+                        .font(.subheadline.weight(.medium)).frame(minHeight: 44).padding(.trailing, 8)
                 }
-            }.phoneCard()
+            }.phoneCard(8)
             if entry.session != nil {
-                HStack {
-                    Button(online ? "只存手记" : "核对手记") { reviewLocally() }
-                    Spacer()
-                    if online && canAsk {
-                        Button(entry.rounds > 0 ? "跳过，直接整理" : "直接整理") { send(ask: false) }
-                            .disabled(plan.busy)
-                    }
-                }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                    .disabled(!hasText || request != nil)
+                if online {
+                    HStack {
+                        Button("只存手记") { reviewLocally() }.frame(minHeight: 44)
+                        Spacer()
+                        if canAsk {
+                            Button(entry.rounds > 0 ? "跳过，直接整理" : "直接整理") { send(ask: false) }
+                                .frame(minHeight: 44).disabled(plan.busy)
+                        }
+                    }.font(.subheadline.weight(.medium)).disabled(!hasText || request != nil)
+                } else if hasText {
+                    Button("核对手记") { reviewLocally() }.buttonStyle(PhoneAction()).padding(.top, 6)
+                }
             } else if !entry.userMessages.isEmpty {
                 Button("从原话添加补述") { editor.editingOriginals = true }
                     .font(.subheadline).frame(minHeight: 44)
             }
-        }
+        }.padding(.horizontal, 20).padding(.vertical, 10).background(.regularMaterial)
     }
 
     private func reviewLocally() {

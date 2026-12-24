@@ -184,21 +184,22 @@ struct RecapScreen: View {
     private var sessionTitle: String { editor.sessionLabel(entry.session) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let error = editor.error {
-                    Text(error).foregroundStyle(Ink.warning)
-                    Button("重试保存") { editor.persist() }
+        VStack(spacing: 0) {
+            if let error = editor.error {
+                HStack {
+                    Text(error).font(.footnote).foregroundStyle(Ink.warning)
+                    Spacer()
+                    Button("重试保存") { editor.persist() }.frame(minHeight: 44)
+                }.padding(.horizontal, 20)
+            }
+            if editor.reviewing {
+                RecapConfirmation(editor: editor, speech: speech) {
+                    editor.entry.confirm()
+                    editor.persist { dismiss() }
                 }
-                if editor.reviewing {
-                    RecapConfirmation(editor: editor, speech: speech) {
-                        editor.entry.confirm()
-                        editor.persist { dismiss() }
-                    }
-                } else if let guide {
-                    RecapConversation(editor: editor, speech: speech, guide: guide)
-                } else if editor.error == nil { ProgressView() }
-            }.padding(20)
+            } else if let guide {
+                RecapConversation(editor: editor, speech: speech, guide: guide)
+            } else if editor.error == nil { ProgressView() }
         }
         .phonePage().scrollDismissesKeyboard(.interactively)
         .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
@@ -209,8 +210,8 @@ struct RecapScreen: View {
                     HStack(spacing: 4) {
                         Text(sessionTitle).font(.subheadline.weight(.medium)).lineLimit(1)
                         Image(systemName: "chevron.down").font(.caption)
-                    }.foregroundStyle(Ink.text)
-                }
+                    }.foregroundStyle(Ink.text).frame(minHeight: 44)
+                }.accessibilityHint("选择关联训练")
             }
             ToolbarItem(placement: .primaryAction) { options }
             ToolbarItemGroup(placement: .keyboard) {

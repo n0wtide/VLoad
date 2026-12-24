@@ -129,7 +129,7 @@ struct PlanSettings: View {
                 } else if !plan.status.isEmpty && (!plan.loggedIn || (plan.ready && !showVerification)) {
                     Text(plan.status).font(.callout).textSelection(.enabled)
                 }
-                VoiceSettings().padding(.top, 14)
+                VoiceSettings().padding(.top, 6)
             }.padding(20)
         }
         .phonePage().tint(Ink.accent)
@@ -151,7 +151,7 @@ struct PlanSettings: View {
                             showVerification = false
                             plan.perform { try await plan.logout() }
                         }
-                    } label: { Image(systemName: "ellipsis") }.disabled(plan.busy)
+                    } label: { Image(systemName: "ellipsis") }.accessibilityLabel("订阅操作").disabled(plan.busy)
                 }
             }
         }
@@ -181,10 +181,8 @@ struct PlanSettings: View {
                 Button("继续使用账号 \(index + 1)") { login(client) }.buttonStyle(PhoneAction(primary: false))
             }
             Button { login(nil) } label: {
-                Text("Continue with ChatGPT").font(.headline)
-                    .foregroundStyle(Ink.canvas).frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Ink.text, in: Capsule())
-            }
+                Text("使用 ChatGPT 登录")
+            }.buttonStyle(PhoneAction())
             Text("仅使用 ChatGPT 订阅额度").font(.footnote).foregroundStyle(Ink.muted)
         }.disabled(plan.busy)
     }
@@ -203,7 +201,7 @@ struct PlanSettings: View {
                 Spacer()
                 Text(plan.ready ? "查看用量" : "用量设置").font(.subheadline)
                 Image(systemName: "arrow.up.right.square")
-            }.frame(minHeight: 58).contentShape(Rectangle())
+            }.frame(minHeight: 56).contentShape(Rectangle())
         }
     }
 
@@ -216,13 +214,13 @@ struct PlanSettings: View {
                 if plan.supportsMedium {
                     Divider()
                     Toggle("中等推理强度", isOn: Binding(get: { plan.medium }, set: { plan.settings(medium: $0) }))
-                        .frame(minHeight: 58)
+                        .frame(minHeight: 56)
                 }
             }
             SettingGroup {
                 Toggle("训练后自动定制五问", isOn: Binding(get: { plan.automatic }, set: { value in
                     if value { confirmAutomatic = true } else { plan.settings(automatic: false) }
-                })).frame(minHeight: 58)
+                })).frame(minHeight: 56)
             }
         }.disabled(plan.busy)
     }
@@ -246,7 +244,7 @@ struct PlanSettings: View {
                         plan.perform { try await plan.probe() }
                     }.disabled(!plan.confirmed || plan.model.isEmpty)
                     Spacer()
-                }.frame(minHeight: 58)
+                }.frame(minHeight: 56)
                 if !plan.tested {
                     Text("仅发送「请只回复『连接成功』。」").font(.footnote)
                         .foregroundStyle(Ink.muted).padding(.bottom, 16)
@@ -273,7 +271,7 @@ struct PlanSettings: View {
                     .font(.title3).foregroundStyle(selected ? Ink.accent : Ink.muted)
                 Text(title).foregroundStyle(Ink.text).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-            }.frame(minHeight: 58).contentShape(Rectangle())
+            }.frame(minHeight: 56).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityValue(selected ? "已确认" : "待确认")
     }
 
@@ -314,9 +312,9 @@ private struct ModelSheet: View {
                                 Spacer()
                                 if selection == model.id { Image(systemName: "checkmark") }
                                 else if model.id == plan.model { Text("当前").font(.footnote).foregroundStyle(Ink.muted) }
-                            }.frame(minHeight: 58).contentShape(Rectangle())
+                            }.frame(minHeight: 56).contentShape(Rectangle())
                                 .foregroundStyle(selection == model.id ? Ink.accent : Ink.text)
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityAddTraits(selection == model.id ? .isSelected : [])
                         Divider()
                     }
                     if plan.models.isEmpty && !plan.busy {
@@ -330,7 +328,7 @@ private struct ModelSheet: View {
             }.buttonStyle(PhoneAction())
                 .disabled(plan.busy || !plan.models.contains { $0.id == selection } || plan.model == selection)
         }
-        .padding(22).phonePage().onAppear { selection = plan.model }
+        .padding(20).phonePage().onAppear { selection = plan.model }
     }
 }
 
@@ -351,10 +349,10 @@ struct RecapConsent: View {
                 Text(automatic ? "训练同步后，自动使用 ChatGPT 订阅额度生成五问。" : "使用订阅额度整理这份复盘。")
                 Text(automatic ? "发送本场和最近三场的训练摘要、已确认的反馈、恢复情况和备注类别名。" :
                      "发送本次对话、本场和最近三场的摘要、选附的早期场次、已确认的反馈、恢复情况和类别名。")
-                    .foregroundStyle(Ink.secondary)
+                    .lineSpacing(4).foregroundStyle(Ink.secondary)
                 Button(automatic ? "允许并开启" : "发送") { dismiss(); accept() }
                     .buttonStyle(PhoneAction()).padding(.top)
-            }.padding(22)
+            }.padding(20)
         }.phonePage().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

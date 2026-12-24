@@ -14,25 +14,30 @@ struct AddGymSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextField("岩馆名称", text: $name)
-                Picker("色标模板", selection: $template) {
-                    ForEach(GymColorTemplate.allCases) { choice in
-                        Text(choice.displayName).tag(choice)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    TextField("岩馆名称", text: $name).phoneCard()
+                    SettingGroup {
+                        Picker("色标模板", selection: $template) {
+                            ForEach(GymColorTemplate.allCases) { choice in
+                                Text(choice.displayName).tag(choice)
+                            }
+                        }.frame(minHeight: 56)
+                        Divider()
+                        GymBandPreview(bands: template.gradeBands).padding(.vertical, 16)
                     }
-                }
-                GymBandPreview(bands: template.gradeBands)
-                if let coordinate = location.lastCoordinate {
-                    Text(String(format: "WGS-84: %.6f, %.6f", coordinate.latitude, coordinate.longitude))
-                        .font(.footnote.monospacedDigit())
-                } else {
-                    Text(location.state == .locating ? "正在获取当前位置…" : "暂无足够新鲜且准确的坐标")
-                        .font(.footnote)
-                }
-                if let accuracy = location.accuracyText { Text(accuracy).font(.footnote.monospacedDigit()) }
-                if let error { Text(error).foregroundStyle(Ink.danger) }
+                    if let coordinate = location.lastCoordinate {
+                        Label(String(format: "%.6f, %.6f", coordinate.latitude, coordinate.longitude), systemImage: "location")
+                            .font(.subheadline.monospacedDigit())
+                    } else {
+                        Text(location.state == .locating ? "正在定位…" : "暂无准确位置").font(.subheadline)
+                    }
+                    if let accuracy = location.accuracyText { Text(accuracy).font(.footnote.monospacedDigit()) }
+                    if let error { Text(error).foregroundStyle(Ink.danger) }
+                }.padding(20)
             }
-            .navigationTitle("添加新馆")
+            .scrollDismissesKeyboard(.interactively).phonePage()
+            .navigationTitle("添加新馆").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -61,16 +66,12 @@ struct GymBandPreview: View {
     let bands: [GradeBand]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(bands) { band in
-                    Text(band.label)
-                        .font(.caption2.bold())
-                        .foregroundStyle(Color(vloadHex: band.textColorHex))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                        .background(Color(vloadHex: band.colorHex), in: RoundedRectangle(cornerRadius: 4))
-                }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], alignment: .leading, spacing: 12) {
+            ForEach(bands) { band in
+                HStack(spacing: 6) {
+                    BandDot(band: band, size: 11).accessibilityHidden(true)
+                    Text(band.shortTitle).font(.caption).foregroundStyle(Ink.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -95,19 +96,22 @@ struct GymDirectoryView: View {
                 Label(match.gym.displayTitle, systemImage: "location.fill").foregroundStyle(Ink.accent)
             }
             ForEach(sync.gyms.filter(\.isWorkoutGym)) { gym in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(gym.displayTitle).font(.headline)
-                    Text(gym.coordinateText).font(.footnote.monospacedDigit())
-                    GymBandPreview(bands: gym.sortedGradeBands)
-                    Button("用当前定位校准坐标") {
-                        calibratingID = gym.id
-                        location.locateOnce(gyms: sync.gyms)
-                    }
-                    .disabled(!location.isAuthorized || calibratingID != nil)
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 16) {
+                        GymBandPreview(bands: gym.sortedGradeBands)
+                        Text(gym.coordinateText).font(.footnote.monospacedDigit()).foregroundStyle(Ink.secondary)
+                        Button("用当前位置校准") {
+                            calibratingID = gym.id
+                            location.locateOnce(gyms: sync.gyms)
+                        }.frame(minHeight: 44)
+                            .disabled(!location.isAuthorized || calibratingID != nil)
+                    }.padding(.top, 12)
+                } label: {
+                    Text(gym.displayTitle).frame(minHeight: 44)
                 }
-                .padding(.vertical, 4)
+                .listRowBackground(Ink.panel)
                 .swipeActions(allowsFullSwipe: false) {
-                    Button("停用") { pendingArchive = gym }.tint(.orange)
+                    Button("停用") { pendingArchive = gym }.tint(Ink.warning)
                 }
             }
             let active = Set(sync.gyms.map(\.id))
@@ -124,6 +128,7 @@ struct GymDirectoryView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden).phonePage()
         .navigationTitle("岩馆管理").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)

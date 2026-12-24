@@ -20,14 +20,12 @@ struct ClimbProbeApp: App {
                     ContentView(sync: sync, location: location)
                         .task { await sync.start() }
                 } else if let recoveryError {
-                    VStack(spacing: 12) {
-                        Text("本机训练库需要恢复").font(.headline)
-                        Text(recoveryError).font(.footnote)
-                        Button("重新打开") { Task { await open() } }
-                    }
-                    .padding()
+                    VStack(spacing: 16) {
+                        EmptyPanel(symbol: "externaldrive.badge.exclamationmark", title: "本机训练库需要恢复", message: recoveryError)
+                        Button("重新打开") { Task { await open() } }.buttonStyle(PhoneAction())
+                    }.padding(20).phonePage()
                 } else {
-                    ProgressView("正在打开本机训练库")
+                    ProgressView("正在打开本机训练库").phonePage()
                 }
             }
             .preferredColorScheme(appearance.scheme)

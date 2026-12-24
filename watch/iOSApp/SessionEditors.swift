@@ -10,32 +10,29 @@ private struct EditPanel<Content: View>: View {
     @State private var failure: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.headline).foregroundStyle(Ink.text)
-                        .frame(width: 42, height: 42).background(Ink.control, in: Circle())
-                }.accessibilityLabel("取消")
-                Spacer()
-                Text(title).font(.headline)
-                Spacer()
-                Button(action) {
-                    saving = true
-                    Task {
-                        defer { saving = false }
-                        do { try await save(); dismiss() }
-                        catch { failure = error.localizedDescription }
-                    }
-                }.font(.subheadline.bold()).foregroundStyle(Ink.onAccent).padding(.horizontal, 18)
-                    .frame(height: 38).background(Ink.accent, in: Capsule())
-            }.padding(.horizontal, 20).padding(.vertical, 14)
-            Divider()
+        NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) { content() }.padding(20)
-            }.scrollDismissesKeyboard(.interactively)
+                VStack(alignment: .leading, spacing: 18) { content() }.padding(20)
+            }
+            .scrollDismissesKeyboard(.interactively).phonePage()
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action) {
+                        saving = true
+                        Task {
+                            defer { saving = false }
+                            do { try await save(); dismiss() }
+                            catch { failure = error.localizedDescription }
+                        }
+                    }
+                }
+            }
         }
         .disabled(saving).interactiveDismissDisabled(saving)
-        .background(Ink.panel.ignoresSafeArea()).foregroundStyle(Ink.text)
         .presentationDragIndicator(.visible).tint(Ink.accent)
         .alert("未能保存", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("知道了", role: .cancel) {}
@@ -45,21 +42,21 @@ private struct EditPanel<Content: View>: View {
 
 private struct Choices<Value: Hashable>: View {
     let options: [Value]
-    let columns: Int
+    let minimum: CGFloat
+    @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
     let label: (Value) -> String
     let selected: (Value) -> Bool
     let pick: (Value) -> Void
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 9) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum * scale), spacing: 8)], spacing: 8) {
             ForEach(options, id: \.self) { value in
                 let active = selected(value)
                 Button { pick(value) } label: {
-                    Text(label(value)).font(.system(size: 13, weight: .medium))
-                        .lineLimit(1).minimumScaleFactor(0.68).frame(maxWidth: .infinity, minHeight: 37)
-                        .foregroundStyle(active ? Ink.accent : Ink.secondary)
-                        .background(active ? Ink.accent.opacity(0.1) : Ink.control, in: Capsule())
-                        .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.6) : Ink.text.opacity(0.08)))
+                    Text(label(value)).font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(active ? Ink.onAccent : Ink.text)
+                        .background(active ? Ink.accent : Ink.panel, in: RoundedRectangle(cornerRadius: 12))
                 }.accessibilityAddTraits(active ? .isSelected : [])
             }
         }
@@ -95,14 +92,16 @@ struct PostClimbSheet: View {
                     Button { model.srpe = value } label: {
                         Text("\(value)").font(Ink.number(20)).frame(maxWidth: .infinity, minHeight: 48)
                             .foregroundStyle(selected ? Ink.onAccent : Ink.text)
-                            .background(selected ? Ink.accent : Ink.control, in: Capsule())
+                            .background(selected ? Ink.accent : Ink.panel, in: RoundedRectangle(cornerRadius: 13))
                     }.accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            Button("清除评分") { model.srpe = nil }.font(.subheadline).foregroundStyle(Ink.accent)
+            if model.srpe != nil {
+                Button("清除评分") { model.srpe = nil }.font(.subheadline).frame(minHeight: 44)
+            }
             Divider()
-            HStack { Text("身体感受").bold(); Spacer(); Text("选填 · 写入备注").font(.caption).foregroundStyle(Ink.muted) }
-            Choices(options: feelings, columns: 3, label: { $0 }, selected: { value in
+            Text("身体感受").font(.headline)
+            Choices(options: feelings, minimum: 102, label: { $0 }, selected: { value in
                 model.notes.components(separatedBy: "\n").contains(value)
             }) { value in
                 var lines = model.notes.components(separatedBy: "\n")
@@ -113,11 +112,9 @@ struct PostClimbSheet: View {
                     model.notes += (model.notes.isEmpty || model.notes.hasSuffix("\n") ? "" : "\n") + value
                 }
             }
-            Text("备注").bold()
             TextField("记录感受或下次想试的动作", text: $model.notes, axis: .vertical)
-                .lineLimit(3...8).font(.subheadline).padding(14)
-                .background(Ink.canvas, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.edge))
+                .lineLimit(3...8).phoneCard()
+                .accessibilityLabel("备注")
             gymPicker
         }.onChange(of: target) { _ in mapping.removeAll() }
     }
@@ -146,8 +143,8 @@ struct PostClimbSheet: View {
                 Label(selected?.displayTitle ?? original.displayTitle, systemImage: "mappin.and.ellipse")
                     .foregroundStyle(Ink.text)
                 Spacer()
-                Text("更改  ›").foregroundStyle(Ink.accent)
-            }.font(.subheadline)
+                Image(systemName: "chevron.up.chevron.down").foregroundStyle(Ink.accent)
+            }.font(.subheadline).frame(minHeight: 44)
         }
         if let selected {
             let codes = Set(model.document.payload.problems.map(\.gradeCode)).sorted()
@@ -236,15 +233,19 @@ struct CorrectionSheet: View {
     }
 
     @ViewBuilder private var fields: some View {
-        Text("色带").bold()
         let bands = model.document.gymSnapshot.sortedGradeBands
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: bands.count > 8 ? 5 : max(1, bands.count))) {
+        HStack {
+            Text("色带").font(.headline)
+            Spacer()
+            Text(bands.first { $0.code == grade }?.shortTitle ?? "未知").foregroundStyle(Ink.secondary)
+        }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: bands.count > 8 ? 5 : 4)) {
             ForEach(bands) { band in
                 Button { grade = band.code } label: {
-                    BandDot(band: band, size: 28).frame(width: 36, height: 42)
+                    BandDot(band: band, size: 28).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                         .overlay {
                             if grade == band.code {
-                                Circle().strokeBorder(band.swatch, lineWidth: 2).frame(width: 36, height: 36)
+                                Circle().strokeBorder(Ink.text, lineWidth: 1.5).frame(width: 36, height: 36)
                                 Image(systemName: "checkmark").foregroundStyle(Color(vloadHex: band.textColorHex))
                             }
                         }
@@ -267,7 +268,7 @@ struct CorrectionSheet: View {
                     .frame(minWidth: 46).lineLimit(1).minimumScaleFactor(0.6)
                 Button { count = value + 1 } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
                     .disabled(value >= Int.max)
-            }.foregroundStyle(Ink.accent).background(Ink.control, in: RoundedRectangle(cornerRadius: 13))
+            }.foregroundStyle(Ink.accent).background(Ink.panel, in: RoundedRectangle(cornerRadius: 13))
         }
         if !event.attempts.isExact && count == nil {
             Button("指定为 \(max(1, event.attempts.knownCount)) 把") { count = max(1, event.attempts.knownCount) }
@@ -277,12 +278,12 @@ struct CorrectionSheet: View {
         }
         Divider()
         Text("仰角").bold()
-        Choices(options: WallAngle.allCases, columns: 5, label: { $0.chineseLabel }, selected: { $0 == angle }) { angle = $0 }
+        Choices(options: WallAngle.allCases, minimum: 60, label: { $0.chineseLabel }, selected: { $0 == angle }) { angle = $0 }
         tagHeader("风格")
-        Choices(options: ClimbStyle.allCases, columns: 5, label: SessionAnalytics.styleLabel,
+        Choices(options: ClimbStyle.allCases, minimum: 49, label: SessionAnalytics.styleLabel,
                 selected: { styles.contains($0) }) { styles = toggle($0, in: styles) }
         tagHeader("技术")
-        Choices(options: ClimbTechnique.allCases, columns: 5, label: SessionAnalytics.techniqueLabel,
+        Choices(options: ClimbTechnique.allCases, minimum: 76, label: SessionAnalytics.techniqueLabel,
                 selected: { techniques.contains($0) }) { techniques = toggle($0, in: techniques) }
         Text("色带、仰角与标签会同时更新本场同线记录。跨场或已归档线路不能单场改色带和仰角。")
             .font(.footnote).foregroundStyle(Ink.muted)

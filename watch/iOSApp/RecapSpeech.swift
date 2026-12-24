@@ -94,23 +94,23 @@ struct VoiceSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("朗读").font(.title3.bold()).padding(.leading, 4)
+            BlockHeading("朗读")
             SettingGroup {
-                Toggle("自动朗读清单和回复", isOn: $automatic).frame(minHeight: 58)
+                Toggle("自动朗读清单和回复", isOn: $automatic).frame(minHeight: 56)
                 Divider()
                 HStack(spacing: 16) {
                     Text("语速")
                     Slider(value: $rate, in: 0.32...0.63).accessibilityLabel("语速")
                     Text(String(format: "%.1f×", rate / 0.48)).font(Ink.number(14, .medium))
                         .foregroundStyle(Ink.secondary)
-                }.frame(minHeight: 58)
+                }.frame(minHeight: 56)
                 Divider()
                 Button {
                     if speech.speaking { speech.stop() }
                     else { speech.play(RecapGuide.basic[0], rate: rate, present: false) }
                 } label: {
                     Label(speech.speaking ? "停止" : "试听", systemImage: speech.speaking ? "stop.fill" : "play.fill")
-                        .foregroundStyle(Ink.accent).frame(minHeight: 58)
+                        .foregroundStyle(Ink.accent).frame(minHeight: 56)
                 }
             }
         }.onDisappear { speech.stop() }
@@ -122,7 +122,6 @@ struct RecapPlayer: View {
     @ObservedObject var speech: RecapSpeech
     let title: String
     @Environment(\.dismiss) private var dismiss
-    private let heights: [CGFloat] = [9,18,11,30,43,28,10,32,59,73,48,32,21,14,19,36,55,32,67,91,57,46,23,13,18,39,50,71,43,32,21,13,24,30,15,9]
 
     var body: some View {
         VStack(spacing: 16) {
@@ -133,7 +132,6 @@ struct RecapPlayer: View {
                 Text(title).font(.headline).lineLimit(1).frame(maxWidth: .infinity)
                 Color.clear.frame(width: 44, height: 44)
             }
-            Spacer()
             if speech.lines.indices.contains(speech.index) {
                 if speech.lines.count > 1 {
                     HStack {
@@ -147,13 +145,11 @@ struct RecapPlayer: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.id(speech.index)
             }
-            HStack(spacing: 4) {
-                ForEach(heights.indices, id: \.self) { i in
-                    Capsule().fill(Double(i) < speech.progress * Double(heights.count) ? Ink.accent : Ink.muted.opacity(0.33))
-                        .frame(height: heights[i])
-                }
-            }.accessibilityHidden(true)
-            Spacer()
+            if !speech.lines.isEmpty {
+                let fraction = (Double(speech.index) + speech.progress) / Double(speech.lines.count)
+                ProgressView(value: min(1, fraction)).tint(Ink.accent)
+                    .accessibilityLabel("朗读进度")
+            }
             HStack {
                 Button { speech.replay() } label: {
                     Image(systemName: "arrow.counterclockwise").frame(width: 52, height: 52)
@@ -161,19 +157,17 @@ struct RecapPlayer: View {
                 Spacer()
                 Button { speech.toggle() } label: {
                     Image(systemName: speech.speaking && !speech.paused ? "pause.fill" : "play.fill")
-                        .foregroundStyle(Ink.onAccent).frame(width: 88, height: 88)
+                        .foregroundStyle(Ink.onAccent).frame(width: 76, height: 76)
                         .background(Ink.accent, in: Circle())
                 }.accessibilityLabel(speech.speaking && !speech.paused ? "暂停" : "播放")
                 Spacer()
                 Button { speech.stop() } label: {
                     Image(systemName: "stop.fill").frame(width: 52, height: 52)
                 }.accessibilityLabel("停止")
-            }.font(.title).padding(.horizontal, 30)
-            Spacer()
+            }.font(.title).padding(.horizontal, 12)
             Button { dismiss() } label: {
-                Label("返回复盘", systemImage: "pencil").font(.headline)
-                    .padding(.horizontal, 32).frame(minHeight: 52).background(Ink.panel, in: Capsule())
-            }
+                Text("返回复盘")
+            }.buttonStyle(PhoneAction(primary: false))
         }.buttonStyle(.plain).padding(24).phonePage().onDisappear { speech.stop() }
     }
 }

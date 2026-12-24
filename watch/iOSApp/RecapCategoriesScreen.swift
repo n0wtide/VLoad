@@ -25,13 +25,13 @@ struct RecapCategoriesScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let error { Text(error).foregroundStyle(Ink.warning) }
-                if visible.isEmpty { CategoryEmpty().padding(.top, 92) }
+                if visible.isEmpty { CategoryEmpty() }
                 else {
                     let formal = visible.filter(library.isEstablished)
                     let candidates = visible.filter { !library.isEstablished($0) }
-                    rows(formal)
+                    if !formal.isEmpty { rows(formal) }
                     if !candidates.isEmpty {
-                        Text("候选").font(.title3.bold()).padding(.top, formal.isEmpty ? 0 : 22)
+                        BlockHeading("候选").padding(.top, formal.isEmpty ? 0 : 10)
                         if visible.count == 1, let first = candidates.first {
                             candidate(first)
                         } else { rows(candidates) }
@@ -48,7 +48,7 @@ struct RecapCategoriesScreen: View {
                         }
                     }.foregroundStyle(Ink.secondary)
                 }
-            }.padding(24)
+            }.padding(20)
         }
         .disabled(busy).phonePage().navigationTitle("备注类别")
         .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
@@ -104,12 +104,12 @@ struct RecapCategoriesScreen: View {
     }
 
     private func rows(_ categories: [RecapCategory]) -> some View {
-        VStack(spacing: 0) {
+        SettingGroup {
             ForEach(categories) { category in
                 if category.id != categories.first?.id { Divider() }
                 NavigationLink {
                     ScrollView {
-                        evidence(category).padding(24)
+                        evidence(category).padding(20)
                     }
                     .phonePage().navigationTitle(category.name)
                     .toolbar {
@@ -131,7 +131,8 @@ struct RecapCategoriesScreen: View {
                 Text(category.name).font(.title3.bold())
                 Spacer()
                 Text("还差 \(3 - count) 场").font(.footnote).foregroundStyle(Ink.secondary)
-                Menu { actions(category) } label: { Image(systemName: "ellipsis").frame(width: 36, height: 44) }
+                Menu { actions(category) } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                    .accessibilityLabel("编辑类别")
             }
             CategoryProgress(count: count)
             evidence(category)
@@ -224,6 +225,6 @@ private struct MergeCategory: View {
             Button(target.map { "合并到「\($0.name)」" } ?? "合并") {
                 if let target { dismiss(); merge(target.id) }
             }.buttonStyle(PhoneAction()).disabled(target == nil)
-        }.padding(22).phonePage().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }.padding(20).phonePage().presentationDetents([.large]).presentationDragIndicator(.visible)
     }
 }

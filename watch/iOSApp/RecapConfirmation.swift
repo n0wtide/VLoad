@@ -16,71 +16,81 @@ struct RecapConfirmation: View {
     private var summary: RecapMessage? { entry.messages.last { $0.kind == .summary } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack {
-                Text(accepted ? "训练复盘" : "确认复盘").font(.title.bold())
-                Spacer()
-                Button("原话") { editor.editingOriginals = true }.frame(minHeight: 44)
-            }
-            if !facts.isEmpty {
-                DisclosureGroup {
-                    ForEach(Array(facts.dropFirst(3).enumerated()), id: \.offset) { _, fact in
-                        Text(fact).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                } label: {
-                    Text(facts.prefix(3).joined(separator: "   ·   "))
-                }.font(.subheadline.monospacedDigit()).foregroundStyle(Ink.secondary)
-            }
-            Divider()
-            VStack(alignment: .leading, spacing: 10) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
                 HStack {
-                    Text("短记").font(.headline)
+                    Text(accepted ? "训练复盘" : "确认复盘").font(.title.bold())
                     Spacer()
-                    if let summary {
-                        Button { speech.play(entry.spokenReply(summary), rate: rate) } label: {
-                            Image(systemName: "speaker.wave.2.fill").frame(width: 44, height: 44)
-                        }.accessibilityLabel("朗读模型原回复")
+                    Button("原话") { editor.editingOriginals = true }.frame(minHeight: 44)
+                }
+                if facts.count > 3 {
+                    DisclosureGroup {
+                        ForEach(Array(facts.dropFirst(3).enumerated()), id: \.offset) { _, fact in
+                            Text(fact).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } label: {
+                        Text(facts.prefix(3).joined(separator: "   ·   "))
+                    }.font(.subheadline.monospacedDigit()).foregroundStyle(Ink.secondary)
+                }
+                if !facts.isEmpty && facts.count <= 3 {
+                    Text(facts.joined(separator: "   ·   ")).font(.subheadline.monospacedDigit()).foregroundStyle(Ink.secondary)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("短记").font(.headline)
+                        Spacer()
+                        if let summary {
+                            Button { speech.play(entry.spokenReply(summary), rate: rate) } label: {
+                                Image(systemName: "speaker.wave.2.fill").frame(width: 44, height: 44)
+                            }.accessibilityLabel("朗读模型原回复")
+                        }
+                        Button { focused = true } label: {
+                            Image(systemName: "pencil").frame(width: 44, height: 44)
+                        }.accessibilityLabel("编辑短记")
                     }
-                    Button { focused = true } label: {
-                        Image(systemName: "pencil").frame(width: 44, height: 44)
-                    }.accessibilityLabel("编辑短记")
+                    if entry.summary.isEmpty && !focused {
+                        ForEach(entry.userMessages) { message in
+                            Text(message.text).lineSpacing(5).textSelection(.enabled)
+                        }
+                    }
+                    TextField("添加短记", text: editor.binding(\.summary), axis: .vertical)
+                        .lineLimit(1...12).focused($focused)
+                        .lineSpacing(5)
+                    if let summary, summary.text != entry.summary {
+                        DisclosureGroup("模型原回复", isExpanded: $showingSummary) { Text(summary.text) }
+                            .font(.subheadline).foregroundStyle(Ink.secondary)
+                    }
+                }.phoneCard()
+                if let summary, let inference = entry.inference(after: summary) {
+                    DisclosureGroup("模型推测") {
+                        Text(inference.text).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                    }.foregroundStyle(Ink.secondary)
                 }
-                if entry.summary.isEmpty && !focused {
-                    ForEach(entry.userMessages) { message in
-                        Text(message.text).lineSpacing(5).textSelection(.enabled)
+                if !entry.observations.isEmpty {
+                    SettingGroup {
+                        ForEach(entry.observations) { item in
+                            if item.id != entry.observations.first?.id { Divider() }
+                            Button { editing = item } label: { row(item) }.buttonStyle(.plain)
+                        }
                     }
                 }
-                TextField("添加短记", text: editor.binding(\.summary), axis: .vertical)
-                    .lineLimit(1...12).focused($focused)
-                    .foregroundStyle(Ink.secondary)
-                if let summary, summary.text != entry.summary {
-                    DisclosureGroup("模型原回复", isExpanded: $showingSummary) { Text(summary.text) }
-                        .font(.subheadline).foregroundStyle(Ink.secondary)
+                Button { editor.editingOriginals = true } label: {
+                    Label("从原话添加补述", systemImage: "plus").font(.subheadline).frame(minHeight: 44)
                 }
-            }
-            if let summary, let inference = entry.inference(after: summary) {
-                DisclosureGroup("模型推测") {
-                    Text(inference.text).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                }.foregroundStyle(Ink.secondary)
-            }
-            if !entry.observations.isEmpty {
-                SettingGroup {
-                    ForEach(entry.observations) { item in
-                        if item.id != entry.observations.first?.id { Divider() }
-                        Button { editing = item } label: { row(item) }.buttonStyle(.plain)
-                    }
+                if entry.session == nil { Text("请先关联训练").foregroundStyle(Ink.secondary) }
+            }.padding(20)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 4) {
+                if !accepted {
+                    Button("确认保存", action: confirm)
+                        .buttonStyle(PhoneAction())
+                        .disabled(editor.saving || entry.session == nil || entry.userMessages.isEmpty || editor.error != nil)
+                    Button("继续补充") { editor.reviewing = false }.frame(minHeight: 44)
+                } else {
+                    Button("继续补充") { editor.reviewing = false }.buttonStyle(PhoneAction(primary: false))
                 }
-            }
-            Button { editor.editingOriginals = true } label: {
-                Label("从原话添加补述", systemImage: "plus").font(.subheadline).frame(minHeight: 44)
-            }
-            if entry.session == nil { Text("请先关联训练").foregroundStyle(Ink.secondary) }
-            if !accepted {
-                Button("确认保存", action: confirm)
-                    .buttonStyle(PhoneAction())
-                    .disabled(editor.saving || entry.session == nil || entry.userMessages.isEmpty || editor.error != nil)
-            }
-            Button("继续补充") { editor.reviewing = false }.buttonStyle(PhoneAction(primary: false))
+            }.padding(.horizontal, 20).padding(.vertical, 10).background(.regularMaterial)
         }
         .sheet(item: $editing) { item in ObservationSheet(editor: editor, initial: item) }
         .task(id: entry.session) {
@@ -104,7 +114,7 @@ struct RecapConfirmation: View {
             Text(own ? "本场" : date ?? "待定")
                 .font(.subheadline.monospacedDigit()).fixedSize()
                 .foregroundStyle(item.target == nil ? Ink.warning : own ? Ink.secondary : Ink.accent)
-            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
+            RowChevron()
         }.padding(.vertical, 14).contentShape(Rectangle())
     }
 }
@@ -171,22 +181,22 @@ private struct ObservationSheet: View {
                         Picker("描述的场次", selection: $item.target) {
                             Text("暂不关联").tag(nil as String?)
                             ForEach(editor.sessions) { Text($0.label).tag(Optional($0.id)) }
-                        }.frame(minHeight: 58)
+                        }.frame(minHeight: 56)
                         Divider()
                         Picker("类别", selection: $item.topic) {
                             ForEach(RecapObservation.topics, id: \.self) { Text($0) }
-                        }.frame(minHeight: 58)
+                        }.frame(minHeight: 56)
                         if ["恢复记录", "身体感受"].contains(item.topic) {
                             Divider()
                             Picker("恢复", selection: $item.recovery) {
                                 ForEach(RecapObservation.Recovery.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                            }.frame(minHeight: 58)
+                            }.frame(minHeight: 56)
                         }
                         if item.topic == "备注" {
                             Divider()
-                            TextField("候选类别", text: $item.candidate).frame(minHeight: 58)
+                            TextField("候选类别", text: $item.candidate).frame(minHeight: 56)
                             Divider()
-                            TextField("类别含义", text: $item.meaning, axis: .vertical).frame(minHeight: 58)
+                            TextField("类别含义", text: $item.meaning, axis: .vertical).frame(minHeight: 56)
                         }
                     }
                     Button("移除此项", role: .destructive) {
