@@ -31,7 +31,7 @@ struct DataScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
-                    Text("我的").font(.largeTitle.bold())
+                    Text("我的").pageTitle()
                     Spacer()
                     Menu {
                         Picker("外观", selection: $appearance) {
@@ -45,12 +45,12 @@ struct DataScreen: View {
                 inventory
                 SettingGroup {
                     NavigationLink { PlanSettings() } label: {
-                        SettingRow(title: "复盘与订阅", icon: "text.bubble.fill",
-                                   value: plan.model.isEmpty ? nil : plan.model, emphasized: true)
+                        SettingRow(title: "复盘与订阅", icon: "text.bubble",
+                                   value: plan.model.isEmpty ? nil : plan.model)
                     }
                     Divider().padding(.leading, 37)
                     NavigationLink { RecapCategoriesScreen(store: sync.environment.store) } label: {
-                        SettingRow(title: "备注类别", icon: "tag.fill", emphasized: true)
+                        SettingRow(title: "备注类别", icon: "tag")
                     }
                 }
                 SettingGroup {
@@ -58,15 +58,17 @@ struct DataScreen: View {
                         SettingRow(title: "岩馆管理", icon: "mappin.and.ellipse")
                     }
                     Divider().padding(.leading, 37)
-                    NavigationLink {
-                        backupPage
-                    } label: {
-                        SettingRow(title: "整库备份与恢复", icon: "folder", value: sync.stats?.verifiedAt?.phoneDate("MM/dd"))
+                    NavigationLink { toolPage("Apple Watch") { watch.phoneCard() } } label: {
+                        SettingRow(title: "Apple Watch", icon: "applewatch", value: sync.watchPaired ? "已配对" : "未配对")
+                    }
+                    Divider().padding(.leading, 37)
+                    NavigationLink { toolPage("健康与定位") { permissions } } label: {
+                        SettingRow(title: "健康与定位", icon: "heart")
                     }
                 }
                 SettingGroup {
-                    NavigationLink { toolPage("Apple Watch") { watch.phoneCard() } } label: {
-                        SettingRow(title: "Apple Watch", icon: "applewatch", value: sync.watchPaired ? "已配对" : "未配对")
+                    NavigationLink { backupPage } label: {
+                        SettingRow(title: "整库备份与恢复", icon: "folder", value: sync.stats?.verifiedAt?.phoneDate("MM/dd"))
                     }
                     Divider().padding(.leading, 37)
                     NavigationLink {
@@ -77,10 +79,6 @@ struct DataScreen: View {
                     } label: {
                         SettingRow(title: "Windows 备份", icon: "desktopcomputer", value: backup.mode == .disabled ? "已关闭" : "已开启")
                     }
-                    Divider().padding(.leading, 37)
-                    NavigationLink { toolPage("健康与定位") { permissions } } label: {
-                        SettingRow(title: "健康与定位", icon: "heart")
-                    }
                 }
             }.buttonStyle(.plain).padding(20)
         }
@@ -88,7 +86,7 @@ struct DataScreen: View {
     }
 
     private func toolPage<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        ScrollView { VStack(spacing: 14) { content() }.padding(16) }
+        ScrollView { VStack(spacing: 20) { content() }.padding(20) }
             .phonePage().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
     }
@@ -127,7 +125,7 @@ struct DataScreen: View {
     private var inventory: some View {
         VStack(spacing: 16) {
             if let stats = sync.stats {
-                MetricStrip(entries: [("\(stats.sessions)", "场训练"), ("\(stats.records)", "条有效记录"), ("\(stats.gyms)", "家岩馆")])
+                MetricStrip(entries: [("\(stats.sessions)", "训练场次"), ("\(stats.records)", "有效记录"), ("\(stats.gyms)", "岩馆")])
                 if stats.possibleRelayOverlaps > 0 {
                     Text("有 \(stats.possibleRelayOverlaps) 条线路的旧累计可能与补传明细重复。已保留原数，请导出整库核对。")
                         .font(.footnote).foregroundStyle(Ink.warning)
@@ -136,7 +134,7 @@ struct DataScreen: View {
                     Text("\(stats.conflicts) 项记录待核对，冲突证据随整库文件导出。").font(.footnote).foregroundStyle(Ink.warning)
                 }
             } else { ProgressView() }
-        }.padding(.vertical, 10)
+        }.padding(.vertical, 8)
     }
 
     private var files: some View {
@@ -148,7 +146,9 @@ struct DataScreen: View {
                     Spacer()
                     Text(date.phoneDate("M月d日 HH:mm")).monospacedDigit().foregroundStyle(Ink.secondary)
                 }.font(.subheadline)
-                Text("此后新增 \(sync.stats?.addedSinceExport ?? 0) 场训练").font(.footnote).foregroundStyle(Ink.secondary)
+                if let count = sync.stats?.addedSinceExport, count > 0 {
+                    Text("此后新增 \(count) 场训练").font(.footnote).foregroundStyle(Ink.secondary)
+                }
             } else {
                 Text("尚无已验证的导出文件").font(.subheadline)
                 Text("换机或卸载前，请将备份存到应用外。").font(.footnote).foregroundStyle(Ink.secondary)
@@ -189,15 +189,12 @@ struct DataScreen: View {
         Toggle(isOn: Binding(get: { backup.mode != .disabled }, set: { backup.mode = $0 ? .manual : .disabled })) {
             HStack(spacing: 14) {
                 Image(systemName: "desktopcomputer").font(.title3).foregroundStyle(Ink.secondary)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Windows 备份").font(.headline)
-                    Text("可选，将训练副本保存到电脑").font(.caption).foregroundStyle(Ink.muted)
-                }
+                Text("备份到电脑").font(.headline)
             }
         }
         if backup.mode != .disabled {
             TextField("http://192.168.x.x:8787", text: $address).keyboardType(.URL)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Ink.canvas, in: RoundedRectangle(cornerRadius: 12))
             Button("保存地址并测试连接") {
                 perform {
                     let selected = address.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -328,8 +325,7 @@ private struct RestoreScreen: View {
                 Text(title).font(.subheadline.bold())
                 Spacer()
                 Text(hint).font(.caption).foregroundStyle(selected ? Ink.accent : Ink.muted)
-            }.padding(14).background(selected ? Ink.accent.opacity(0.1) : Ink.panel, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Ink.accent.opacity(0.65) : Ink.edge))
+            }.padding(14).background(selected ? Ink.answer : Ink.panel, in: RoundedRectangle(cornerRadius: 14))
         }.buttonStyle(.plain)
     }
 

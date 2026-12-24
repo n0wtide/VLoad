@@ -54,6 +54,7 @@ jobs:
         with:
           name: Phone-layout-preview
           path: |
+            ${{ runner.temp }}/journal-layout.png
             ${{ runner.temp }}/phone-layout.png
             ${{ runner.temp }}/recap-layout.png
           retention-days: 7

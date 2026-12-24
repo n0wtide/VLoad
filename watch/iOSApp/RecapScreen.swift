@@ -5,57 +5,87 @@ extension RecapSession {
 }
 
 @MainActor
-struct RecapLinks: View {
+struct QuickRecapLink: View {
     let store: PhoneStore
-    var session: String?
-    @State private var library = RecapLibrary()
-    @State private var error: String?
+    let session: String
+    let entry: Recap?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            let entries = session.map { library.linked(to: $0) } ?? library.entries.filter { $0.session == nil }
-            if session == nil || !entries.contains(where: { $0.session == session }) {
-                NavigationLink {
-                    RecapScreen(store: store, entry: Recap(session: session))
-                } label: {
-                    HStack {
-                        Label(session == nil ? "写手记" : "开始复盘", systemImage: "square.and.pencil")
-                            .foregroundStyle(Ink.accent).font(.headline)
-                        Spacer()
-                        if let session, library.tests.contains(session) {
-                            Text("测试场次").font(.footnote).foregroundStyle(Ink.muted)
+        NavigationLink {
+            RecapScreen(store: store, entry: entry ?? Recap(session: session))
+        } label: {
+            Label(entry == nil ? "开始复盘" : entry?.state == .confirmed ? "查看复盘" : "继续复盘",
+                  systemImage: entry?.state == .confirmed ? "book" : "square.and.pencil")
+                .font(.headline).foregroundStyle(Ink.accent).frame(minHeight: 44)
+        }.buttonStyle(.plain)
+    }
+}
+
+@MainActor
+struct RecapEntryLink: View {
+    let store: PhoneStore
+    let entry: Recap
+    let session: String?
+
+    var body: some View {
+        NavigationLink {
+            RecapScreen(store: store, entry: entry)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    if entry.session != session {
+                        Text("跨场补述 · \(entry.created.journalDate)").font(.caption).foregroundStyle(Ink.muted)
+                        ForEach(entry.observations.filter { $0.confirmed && $0.target == session }) { item in
+                            Text(item.text).lineLimit(2)
                         }
-                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }
-            }
-            ForEach(entries) { entry in
-                NavigationLink {
-                    RecapScreen(store: store, entry: entry)
-                } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if entry.session != session {
-                            Text("跨场补述 · \(entry.created.phoneDate("MM/dd"))").font(.caption).foregroundStyle(Ink.muted)
-                            ForEach(entry.observations.filter { $0.confirmed && $0.target == session }) { item in
-                                Text(item.text).lineLimit(2)
-                            }
+                    } else {
+                        if session != nil {
+                            Text(entry.state == .confirmed ? "查看复盘" : "继续复盘").foregroundStyle(Ink.accent).font(.headline)
                         } else {
-                            HStack {
-                                Text(entry.state == .confirmed ? "查看复盘" : "继续复盘").foregroundStyle(Ink.accent)
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
-                            }
-                            Text(entry.title).lineLimit(2).foregroundStyle(Ink.secondary)
+                            Text(entry.created.journalDate + "   " + entry.created.phoneDate("HH:mm"))
+                                .font(.caption).foregroundStyle(Ink.muted)
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        Text(entry.title).lineLimit(2)
+                    }
+                }.multilineTextAlignment(.leading)
+                Spacer()
+                RowChevron()
+            }.padding(.vertical, 10).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+@MainActor
+struct RecapLinks: View {
+    let store: PhoneStore
+    let session: String
+    @State private var library: RecapLibrary?
+    @State private var error: String?
+    @ObservedObject private var notifications = RecapNotifications.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let library {
+                let entries = library.linked(to: session)
+                if !entries.contains(where: { $0.session == session }) {
+                    QuickRecapLink(store: store, session: session, entry: nil)
                 }
-            }
+                if library.tests.contains(session) {
+                    Text("测试场次").font(.footnote).foregroundStyle(Ink.muted)
+                }
+                ForEach(entries) { entry in
+                    RecapEntryLink(store: store, entry: entry, session: session)
+                }
+            } else if error == nil { ProgressView() }
             if let error { Text(error).foregroundStyle(Ink.warning) }
-        }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 8).phoneCard(0)
-        .task {
-            do { library = try await store.recaps() }
-            catch { self.error = error.localizedDescription }
-        }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Ink.answer, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .task(id: notifications.destination == nil) {
+                guard notifications.destination == nil else { return }
+                do { library = try await store.recaps(); error = nil }
+                catch { self.error = error.localizedDescription }
+            }
     }
 }
 

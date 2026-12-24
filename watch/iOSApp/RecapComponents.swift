@@ -4,13 +4,12 @@ struct SettingRow: View {
     let title: String
     var icon: String? = nil
     var value: String? = nil
-    var emphasized = false
 
     var body: some View {
         HStack(spacing: 13) {
             if let icon {
                 Image(systemName: icon).frame(width: 24)
-                    .foregroundStyle(emphasized ? Ink.accent : Ink.secondary)
+                    .foregroundStyle(Ink.secondary)
             }
             Text(title).foregroundStyle(Ink.text).layoutPriority(1)
             Spacer(minLength: 0)
@@ -18,8 +17,8 @@ struct SettingRow: View {
                 Text(value).font(.subheadline).foregroundStyle(Ink.secondary)
                     .lineLimit(2).multilineTextAlignment(.trailing)
             }
-            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Ink.muted)
-        }.frame(minHeight: 58).contentShape(Rectangle())
+            RowChevron()
+        }.frame(minHeight: 56).contentShape(Rectangle())
     }
 }
 
@@ -33,14 +32,28 @@ struct SettingGroup<Content: View>: View {
 
 struct RecapQuestions: View {
     let questions: [String]
+
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 20) {
             ForEach(questions.indices, id: \.self) { index in
-                if index > 0 { Divider().padding(.leading, 42) }
-                RecapQuestionRow(number: index + 1, question: questions[index])
-                    .padding(.vertical, 15).frame(minHeight: 66)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(String(format: "%02d", index + 1)).font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Ink.accent)
+                    Text(questions[index]).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.accessibilityElement(children: .combine)
             }
-        }.padding(.horizontal, 4)
+        }
+    }
+}
+
+struct RecapAnswer: View {
+    let text: String
+
+    var body: some View {
+        Text(text).lineSpacing(4).multilineTextAlignment(.leading).padding(14)
+            .background(Ink.answer, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.leading, 30).frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
@@ -69,30 +82,13 @@ struct CategoryRow: View {
             } else {
                 Text("\(count) 场").font(.subheadline)
             }
-            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Ink.muted)
+            RowChevron()
         }.foregroundStyle(Ink.secondary).frame(minHeight: 66).contentShape(Rectangle())
     }
 }
 
 struct CategoryEmpty: View {
     var body: some View {
-        VStack(spacing: 32) {
-            ZStack {
-                ForEach(0..<3, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: 13) {
-                        Circle().fill(index == 2 ? Ink.accent : Ink.muted).frame(width: 12, height: 12)
-                        Capsule().frame(width: 105, height: 5)
-                        Capsule().frame(width: 72, height: 5)
-                    }.foregroundStyle(Ink.muted.opacity(0.55)).padding(20)
-                        .background(index == 2 ? Ink.panel : Ink.control, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Ink.canvas, lineWidth: 4))
-                        .offset(x: CGFloat(1 - index) * 16, y: CGFloat(index - 1) * 24)
-                }
-                Image(systemName: "tag.fill").foregroundStyle(Ink.onAccent)
-                    .frame(width: 52, height: 52).background(Ink.accent, in: Circle()).offset(x: 49, y: 55)
-            }.frame(height: 174).accessibilityHidden(true)
-            Text("同类备注在 3 场训练中确认后\n会自动归类")
-                .foregroundStyle(Ink.secondary).multilineTextAlignment(.center).lineSpacing(4)
-        }.frame(maxWidth: .infinity)
+        EmptyPanel(symbol: "tag", title: "暂无备注类别", message: "在三场训练中确认同类备注后，自动归类。")
     }
 }

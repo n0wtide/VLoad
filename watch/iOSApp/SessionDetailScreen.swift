@@ -8,6 +8,9 @@ struct SessionDetailScreen: View {
     @State private var editing: SessionDocument?
     @State private var correction: TimelineEvent?
     @State private var showUndone = false
+    private enum Section: String, CaseIterable { case performance = "表现", timeline = "时间轴", effort = "体能" }
+    @State private var section = Section.performance
+    @State private var focusEvent: String?
     @State private var grade: String?
     @State private var archive: RelayLine?
     @State private var error: String?
@@ -27,7 +30,7 @@ struct SessionDetailScreen: View {
                 review(document, analysis)
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) {
-                            Button("编辑") { editing = document }.foregroundStyle(Ink.text)
+                            Button(analysis.overview.srpe == nil ? "补评分" : "编辑") { editing = document }
                         }
                     }
                     .sheet(item: $correction) { event in
@@ -67,34 +70,58 @@ struct SessionDetailScreen: View {
     private func review(_ document: SessionDocument, _ analysis: SessionAnalysis) -> some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 22) {
                     ReviewSummary(document: document, overview: analysis.overview)
                     RecapLinks(store: sync.environment.store, session: id)
-                    BlockHeading("今日高光").padding(.top, 12)
-                    highlights(analysis, reader: reader)
-                    BlockHeading("色带战绩", "\(analysis.overview.distinctProblemCount) 条线路").padding(.top, 12)
-                    GradePanel(rows: analysis.gradeBands, selected: $grade)
-                    if analysis.issues.contains(.unknownGrade) {
-                        Text("未知色标沿用历史记录，不参与最高色带排名。").font(.caption).foregroundStyle(Ink.muted)
+                    Picker("训练详情", selection: $section) {
+                        ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.pickerStyle(.segmented).id("sections")
+                    switch section {
+                    case .performance:
+                        performance(analysis)
+                    case .timeline:
+                        timeline(analysis).onAppear {
+                            let target = focusEvent
+                            focusEvent = nil
+                            if let target { reader.scrollTo(target, anchor: .center) }
+                            else if grade != nil { reader.scrollTo("sections", anchor: .top) }
+                        }
+                    case .effort:
+                        BlockHeading("心率")
+                        HeartPanel(document: document, analysis: analysis, state: detail.heartRate) {
+                            Task { await detail.loadHeartRate() }
+                        }
+                        BlockHeading("时间与消耗")
+                        TrainingTimes(overview: analysis.overview)
                     }
-                    BlockHeading("心率与事件").padding(.top, 12)
-                    HeartPanel(document: document, analysis: analysis, state: detail.heartRate) {
-                        Task { await detail.loadHeartRate() }
-                    }
-                    timeline(analysis)
-                    BlockHeading("地形与技术", "按线路去重").padding(.top, 12)
-                    ProfilePanel(profile: analysis.profile)
-                    if analysis.issues.contains(.legacyDefaultAngle) {
-                        Text("旧场次的直壁可能是默认值。").font(.caption).foregroundStyle(Ink.muted)
-                    }
-                    pending(analysis)
                     if let error { Text(error).foregroundStyle(Ink.warning) }
-                }.padding(16)
+                }.padding(20)
             }
         }
     }
 
-    private func highlights(_ analysis: SessionAnalysis, reader: ScrollViewProxy) -> some View {
+    @ViewBuilder
+    private func performance(_ analysis: SessionAnalysis) -> some View {
+        if analysis.highlights.contains(where: { $0.kind != .sessionSummary }) {
+            highlights(analysis)
+        }
+        BlockHeading("难度分布", "\(analysis.overview.distinctProblemCount) 条线路")
+        GradePanel(rows: analysis.gradeBands, selected: Binding(get: { grade }, set: { value in
+            grade = value
+            section = .timeline
+        }))
+        if analysis.issues.contains(.unknownGrade) {
+            Text("未知色标不参与最高色带排名。").font(.caption).foregroundStyle(Ink.muted)
+        }
+        pending(analysis)
+        BlockHeading("地形与技术", "按线路去重")
+        ProfilePanel(profile: analysis.profile)
+        if analysis.issues.contains(.legacyDefaultAngle) {
+            Text("旧场次的直壁可能是默认值。").font(.caption).foregroundStyle(Ink.muted)
+        }
+    }
+
+    private func highlights(_ analysis: SessionAnalysis) -> some View {
         VStack(spacing: 0) {
             ForEach(analysis.highlights) { entry in
                 let event = analysis.timeline.last { row in
@@ -106,20 +133,19 @@ struct SessionDetailScreen: View {
                 Button {
                     guard let event else { return }
                     grade = nil
-                    Task { @MainActor in
-                        await Task.yield()
-                        withAnimation { reader.scrollTo(event.id, anchor: .center) }
-                    }
+                    focusEvent = event.id
+                    section = .timeline
                 } label: {
                     HStack(spacing: 10) {
-                        BandDot(band: event?.band, size: 11)
+                        if entry.gradeCode != nil { BandDot(band: event?.band, size: 11) }
+                        else { Image(systemName: "bolt").font(.footnote).foregroundStyle(Ink.accent) }
                         Text(entry.summary).font(.subheadline).multilineTextAlignment(.leading)
                         Spacer()
-                        if event != nil { Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.muted) }
+                        if event != nil { RowChevron() }
                     }.frame(minHeight: 48).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(event == nil)
             }
-        }.phoneCard(12)
+        }.padding(.horizontal, 16).padding(.vertical, 4).phoneCard(0)
     }
 
     private func timeline(_ analysis: SessionAnalysis) -> some View {
@@ -140,7 +166,7 @@ struct SessionDetailScreen: View {
                         TimelineRow(event: event, gap: gap)
                     }.buttonStyle(.plain).id(event.id)
                 }
-            }.padding(.horizontal, 4)
+            }
             if !undone.isEmpty {
                 Divider()
                 DisclosureGroup("查看 \(undone.count) 条已撤回记录", isExpanded: $showUndone) {
@@ -225,12 +251,9 @@ struct HeartPanel: View {
     private func fallback(_ message: String, retry: Bool = true) -> some View {
         HStack {
             Image(systemName: "heart").font(.title2).foregroundStyle(Ink.muted)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(message).font(.subheadline)
-                Text("仅显示手表已记录的摘要").font(.caption).foregroundStyle(Ink.muted)
-            }
+            Text(message).font(.subheadline)
             Spacer()
-            if retry { Button("重试", action: load).font(.footnote) }
+            if retry { Button("重试", action: load).font(.subheadline).frame(minHeight: 44) }
         }
     }
 

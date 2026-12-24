@@ -35,46 +35,49 @@ enum Ink {
         #endif
     }
 
-    static let canvas = pair(0xF5F5EF, 0x0B0C0E)
-    static let panel = pair(0xFFFFFF, 0x191B20)
-    static let edge = pair(0xDEE2D9, 0x2B2D33)
-    static let control = pair(0xE6EAE1, 0x292C32)
-    static let text = pair(0x172720, 0xF4F5F7)
-    static let secondary = pair(0x45574D, 0xB8BFCA)
-    static let muted = pair(0x59695F, 0x9DA5B3)
-    static let accent = pair(0x166044, 0xCAF56B)
-    static let onAccent = pair(0xFFFFFF, 0x101609)
-    static let answer = pair(0xE1EEDE, 0x23262B)
-    static let warning = pair(0x90420D, 0xFFB562)
-    static let danger = pair(0xAE2937, 0xFF828B)
-    static let repeatSend = pair(0x518DA0, 0xB8BFCA)
-    static let unfinished = pair(0xBA8450, 0x646D7A)
+    static let canvas = pair(0xFCFCFA, 0x101314)
+    static let panel = pair(0xF2F4F2, 0x1C2122)
+    static let control = pair(0xE7EBE9, 0x2D3435)
+    static let edge = pair(0xDCE1DF, 0x384142)
+    static let text = pair(0x192322, 0xF3F5F3)
+    static let secondary = pair(0x4A5858, 0xC2CBC9)
+    static let muted = pair(0x626F6E, 0xA2AEAC)
+    static let accent = pair(0x11605D, 0x91D4CB)
+    static let onAccent = pair(0xFFFFFF, 0x0D2B29)
+    static let answer = pair(0xE6F1EE, 0x1C3231)
+    static let track = pair(0xCBDCD8, 0x395351)
+    static let warning = pair(0x905019, 0xF0BA84)
+    static let danger = pair(0xAB3240, 0xFF969D)
     static let swatchEdge = pair(0x16281F, 0xFFFFFF)
 
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        .system(size: size, weight: weight, design: .rounded).monospacedDigit()
     }
 }
 
 extension View {
     func phoneCard(_ inset: CGFloat = 16) -> some View {
-        let border = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        return padding(inset).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ink.panel, in: border)
-            .overlay(border.strokeBorder(Ink.edge, lineWidth: 1))
+        padding(inset).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     func phonePage() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(Ink.text)
             .background(Ink.canvas.ignoresSafeArea())
+            .tint(Ink.accent)
     }
 
     func pill(active: Bool = false) -> some View {
         font(.subheadline.weight(.medium)).foregroundStyle(active ? Ink.accent : Ink.text)
-            .padding(.horizontal, 16).frame(minHeight: 35)
-            .background(active ? Ink.accent.opacity(0.12) : Ink.control, in: Capsule())
-            .overlay(Capsule().strokeBorder(active ? Ink.accent.opacity(0.5) : Ink.text.opacity(0.08)))
+            .padding(.horizontal, 13).padding(.vertical, 7)
+            .background(active ? Ink.answer : Ink.control, in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+    }
+
+    func pageTitle() -> some View {
+        font(.largeTitle.bold()).foregroundStyle(Ink.text)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -83,16 +86,24 @@ struct PhoneAction: ButtonStyle {
     var primary = true
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+        configuration.label.font(.headline).padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(primary ? Ink.onAccent : Ink.text)
-            .background(primary ? Ink.accent : Ink.control, in: Capsule())
-            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
+            .background(primary ? Ink.accent : Ink.control, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .opacity(enabled ? (configuration.isPressed ? 0.68 : 1) : 0.45)
+    }
+}
+
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+            .foregroundStyle(Ink.muted).accessibilityHidden(true)
     }
 }
 
 struct BlockHeading: View {
     let title: String
-    var hint = ""
+    let hint: String
 
     init(_ title: String, _ hint: String = "") {
         self.title = title
@@ -101,10 +112,10 @@ struct BlockHeading: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title3.bold())
-            Spacer()
+            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
             if !hint.isEmpty { Text(hint).font(.footnote.monospacedDigit()).foregroundStyle(Ink.muted) }
-        }.padding(.horizontal, 4)
+        }
     }
 }
 
@@ -114,11 +125,13 @@ struct EmptyPanel: View {
     let message: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.largeTitle).foregroundStyle(Ink.accent)
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 36, weight: .light))
+                .foregroundStyle(Ink.accent).padding(.bottom, 6).accessibilityHidden(true)
             Text(title).font(.headline)
-            Text(message).font(.subheadline).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
-        }.padding(.vertical, 22).frame(maxWidth: .infinity).phoneCard()
+            Text(message).font(.subheadline).foregroundStyle(Ink.secondary)
+                .multilineTextAlignment(.center).lineSpacing(3).frame(maxWidth: 244)
+        }.padding(.vertical, 44).frame(maxWidth: .infinity)
     }
 }
 
@@ -148,18 +161,6 @@ struct BandDot: View {
     }
 }
 
-struct BandBadge: View {
-    let band: GradeBand
-
-    var body: some View {
-        Text(band.shortTitle).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
-            .foregroundStyle(Color(vloadHex: band.textColorHex))
-            .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(band.swatch, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.swatchEdge.opacity(0.2)))
-    }
-}
-
 extension Date {
     func phoneDate(_ format: String) -> String {
         let formatter = DateFormatter()
@@ -168,9 +169,11 @@ extension Date {
         return formatter.string(from: self)
     }
 
-    var dayHeading: String {
-        let day = Calendar.current.isDateInToday(self) ? "今天" : phoneDate("EEE")
-        return phoneDate("MM/dd") + "   " + day
+    var journalDate: String {
+        if Calendar.current.isDateInToday(self) { return "今天" }
+        if Calendar.current.isDateInYesterday(self) { return "昨天" }
+        return phoneDate(Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year)
+                         ? "M月d日 EEE" : "yyyy年M月d日")
     }
 }
 
@@ -191,72 +194,189 @@ extension SessionOverview {
 
     static func duration(_ seconds: Int?) -> String {
         guard let seconds else { return "—" }
-        return seconds < 60 ? "\(seconds) 秒" : "\(seconds / 60) min"
+        return seconds < 60 ? "\(seconds) 秒" : "\(seconds / 60) 分钟"
     }
 }
 
 struct MetricStrip: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [(String, String)]
-    var size: CGFloat = 28
+    var size: CGFloat = 26
 
     var body: some View {
-        HStack(spacing: 0) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 6))
+        layout {
             ForEach(entries.indices, id: \.self) { index in
-                if index > 0 { Divider().frame(height: 46) }
-                VStack(spacing: 6) {
-                    Text(entries[index].0).font(Ink.number(size)).lineLimit(1).minimumScaleFactor(0.55)
-                    Text(entries[index].1).font(.caption).foregroundStyle(Ink.secondary)
-                }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+                let entry = entries[index]
+                if stacked {
+                    LabeledContent(entry.1, value: entry.0)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.0).font(Ink.number(size)).lineLimit(1).minimumScaleFactor(0.62)
+                        Text(entry.1).font(.footnote).foregroundStyle(Ink.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                }
             }
         }
     }
 }
 
-struct SessionCard: View {
+/// Each segment is one distinct problem. Dense sessions use a continuous arc.
+struct SendRing: View {
+    let overview: SessionOverview
+
+    var body: some View {
+        let total = overview.distinctProblemCount
+        ZStack {
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = size.width * 0.45
+                let stroke = StrokeStyle(lineWidth: size.width * 0.092, lineCap: .butt)
+                func arc(_ start: Double, _ end: Double, _ color: Color) {
+                    var path = Path()
+                    path.addArc(center: center, radius: radius, startAngle: .degrees(start - 90),
+                                endAngle: .degrees(end - 90), clockwise: false)
+                    context.stroke(path, with: .color(color), style: stroke)
+                }
+                if (2...32).contains(total) {
+                    let step = 360.0 / Double(total)
+                    let inset = min(1.6, step * 0.12)
+                    for i in 0..<total {
+                        arc(Double(i) * step + inset, Double(i + 1) * step - inset,
+                            i < overview.sentCount ? Ink.accent : Ink.track)
+                    }
+                } else {
+                    arc(0, 360, Ink.track)
+                    if let rate = overview.sendRate, rate > 0 { arc(0, 360 * rate, Ink.accent) }
+                }
+            }
+            VStack(spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(total == 0 ? "—" : "\(overview.sentCount)").font(Ink.number(28))
+                    if total > 0 { Text("/\(total)").font(Ink.number(16, .medium)).foregroundStyle(Ink.secondary) }
+                }.lineLimit(1).minimumScaleFactor(0.54)
+                Text("完攀").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary)
+            }.padding(.horizontal, 13)
+        }.frame(width: 96, height: 96)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(total == 0 ? "暂无线路" : "\(total) 条线路，完攀 \(overview.sentCount) 条")
+    }
+}
+
+struct SessionHeader: View {
+    let gym: String
+    let start: Date
+    let overview: SessionOverview
+    var detail = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(start.journalDate + "   " + overview.range(start: start))
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(Ink.secondary)
+                Spacer(minLength: 0)
+                if !detail { RowChevron() }
+            }
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(gym).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    if let band = overview.highestSentBand {
+                        HStack(spacing: 6) {
+                            BandDot(band: band, size: 10)
+                            Text("最高 \(band.shortTitle)").font(.subheadline).foregroundStyle(Ink.secondary)
+                        }.accessibilityElement(children: .ignore).accessibilityLabel("最高完攀 \(band.shortTitle)")
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                SendRing(overview: overview)
+            }
+            MetricStrip(entries: [(SessionOverview.duration(overview.activeSec), "有效时长"),
+                                  (overview.totalTries.display, "把数"), ("\(overview.flashCount)", "Flash")], size: 22)
+        }.multilineTextAlignment(.leading).contentShape(Rectangle())
+    }
+}
+
+struct SessionStatus: View {
     let item: SessionListItem
 
-    private var backup: String {
-        switch item.backup {
-        case .disabled: return "已保存在本机"
-        case .pending: return "待备份"
-        case .uploading: return "正在备份"
-        case .confirmed: return "已备份至 Windows"
-        case .failed: return "备份失败"
-        case .conflict: return "备份待核对"
-        case .unsupported: return "服务器暂不支持"
-        }
+    var body: some View {
+        HStack(spacing: 6) {
+            if item.hasNotes { Image(systemName: "note.text").accessibilityLabel("有备注") }
+            switch item.backup {
+            case .disabled: EmptyView()
+            case .confirmed: Image(systemName: "checkmark.icloud").accessibilityLabel("已备份至 Windows")
+            case .pending: Text("待备份")
+            case .uploading: Text("备份中")
+            case .failed: Text("备份失败").foregroundStyle(Ink.warning)
+            case .conflict: Text("备份待核对").foregroundStyle(Ink.warning)
+            case .unsupported: Text("不支持备份").foregroundStyle(Ink.warning)
+            }
+        }.font(.caption).foregroundStyle(Ink.secondary)
     }
+}
+
+struct JournalRow: View {
+    let item: SessionListItem
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let stats = item.overview
-        VStack(alignment: .leading, spacing: 15) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(item.gymSnapshot.displayTitle).font(.headline).multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Ink.muted)
-                }
-                Text("\(stats.range(start: item.startedAt))  ·  \(SessionOverview.duration(stats.activeSec))")
-                    .font(Ink.number(14, .medium)).foregroundStyle(Ink.secondary)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            VStack(spacing: 2) {
+                Text(item.startedAt.phoneDate("dd")).font(Ink.number(22, .medium))
+                Text(item.startedAt.phoneDate("EEE")).font(.caption).foregroundStyle(Ink.muted)
+            }.frame(minWidth: 32)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.gymSnapshot.displayTitle).font(.body.weight(.medium)).lineLimit(2)
+                Text([item.startedAt.phoneDate("HH:mm"), SessionOverview.duration(stats.activeSec),
+                      stats.totalTries.description].joined(separator: " · "))
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Ink.secondary)
+                SessionStatus(item: item)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 5) {
+                Text("\(stats.sentCount)/\(stats.distinctProblemCount)").font(Ink.number(18))
+                    .accessibilityLabel("完攀 \(stats.sentCount) 条，共 \(stats.distinctProblemCount) 条")
+                Text(stats.srpe.map { "sRPE \($0)" } ?? "待评分")
+                    .font(.caption).foregroundStyle(stats.srpe == nil ? Ink.accent : Ink.muted)
             }
-            MetricStrip(entries: [("\(stats.sentCount)/\(stats.distinctProblemCount)", "完攀线路"),
-                                  (stats.totalTries.display, "把数"), ("\(stats.flashCount)", "Flash")], size: 29)
-            HStack(spacing: 4) {
-                ForEach(item.gymSnapshot.sortedGradeBands) { band in BandDot(band: band, size: 10) }
-                Spacer(minLength: 4)
-                if let highest = stats.highestSentBand {
-                    Text("最高").foregroundStyle(Ink.secondary).font(.caption)
-                    BandBadge(band: highest)
-                }
+            if !typeSize.isAccessibilitySize { RowChevron() }
+        }.padding(.vertical, 16).multilineTextAlignment(.leading).contentShape(Rectangle())
+    }
+}
+
+struct RelayRow: View {
+    let band: GradeBand?
+    let grade: String
+    let angle: String
+    let gym: String
+    let tries: String
+    let last: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            BandDot(band: band, size: 16)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(grade + " · " + angle).font(.body.weight(.medium))
+                Text(gym).font(.subheadline).foregroundStyle(Ink.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(tries).font(.headline.monospacedDigit()).accessibilityLabel("累计 \(tries)")
+                Text(last.phoneDate(Calendar.current.isDateInToday(last) ? "HH:mm" : "MM/dd"))
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Ink.muted)
+                    .accessibilityLabel("最近尝试 \(last.journalDate) \(last.phoneDate("HH:mm"))")
             }
-            Divider()
-            HStack {
-                if let rating = stats.srpe { Text("sRPE \(rating)") }
-                else { Text("待填 sRPE  ›").foregroundStyle(Ink.accent) }
-                if item.hasNotes { Image(systemName: "note.text").accessibilityLabel("有备注") }
-                Spacer()
-                Label(backup, systemImage: "checkmark.circle.fill").foregroundStyle(Ink.muted)
-            }.font(.footnote.monospacedDigit())
-        }.phoneCard()
+            if !typeSize.isAccessibilitySize { RowChevron() }
+        }.multilineTextAlignment(.leading)
     }
 }
